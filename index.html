@@ -6,427 +6,475 @@
   <title>Rewind · One sale. Two payouts.</title>
   <style>
     :root {
-      --bg: #f3f4f6;
+      --bg: #f3f4f8;
       --ink: #111827;
-      --muted: #4b5563;
-      --line: #d1d5db;
-      --line-strong: #9ca3af;
+      --muted: #6b7280;
+      --line: #e5e7eb;
       --card: #ffffff;
-      --violet: #6d28d9;
-      --violet-2: #5b21b6;
-      --coral: #be123c;
-      --emerald: #047857;
-      --focus: 0 0 0 2px #fff, 0 0 0 4px #6d28d9;
+      --violet: #6d4aff;
+      --violet-2: #5b3ee0;
+      --coral: #e11d48;
+      --emerald: #059669;
+      --focus: 0 0 0 3px rgba(109, 74, 255, 0.28);
     }
-
     * { box-sizing: border-box; }
     html, body { margin: 0; min-height: 100%; }
     body {
       font-family: ui-sans-serif, "Segoe UI", Helvetica, Arial, sans-serif;
       color: var(--ink);
-      background: var(--bg);
+      background-color: var(--bg);
+      background-image: radial-gradient(#d9dce6 0.7px, transparent 0.7px);
+      background-size: 18px 18px;
       min-height: 100vh;
     }
-    button, select { font: inherit; }
-    button { cursor: pointer; }
-    button:focus-visible, select:focus-visible {
-      outline: none;
-      box-shadow: var(--focus);
-    }
-
-    .app {
-      width: min(1120px, calc(100% - 24px));
-      margin: 0 auto;
-      padding: 12px 0 16px;
-    }
+    button { font: inherit; cursor: pointer; }
+    button:focus-visible { outline: none; box-shadow: var(--focus); }
 
     .topbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding: 0 0 10px;
+      padding: 12px 22px;
+      background: #fff;
       border-bottom: 1px solid var(--line);
     }
-    .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    .mark { width: 22px; height: 22px; flex: none; }
-    .brand-name {
-      font-weight: 650;
-      letter-spacing: -0.02em;
-      font-size: 1rem;
-    }
-    .sandbox {
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .mark { width: 28px; height: 22px; flex: none; }
+    .brand-name { font-weight: 750; letter-spacing: -0.03em; font-size: 1.05rem; }
+    .pill {
       font-size: 0.75rem;
-      color: var(--muted);
+      color: #4b5563;
+      background: #f3f4f6;
+      border-radius: 999px;
+      padding: 4px 9px;
     }
-    .top-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-    .ghost {
-      border: 1px solid var(--line);
-      background: var(--card);
-      color: var(--ink);
-      border-radius: 4px;
-      padding: 6px 10px;
-      font-size: 0.84rem;
+    .top-actions { display: flex; align-items: center; gap: 6px; }
+    .icon-btn, .text-btn {
+      border: 0;
+      background: transparent;
+      color: #374151;
+      min-height: 34px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 8px;
     }
-    .ghost:hover { background: #f9fafb; }
-    .ghost[hidden] { display: none; }
+    .icon-btn { width: 34px; justify-content: center; padding: 0; }
+    .icon-btn:hover, .text-btn:hover { background: #f3f4f6; }
+    .text-btn { font-size: 0.9rem; }
 
-    .stage { padding-top: 14px; }
-    .headline-row {
+    .app { width: min(1080px, calc(100% - 28px)); margin: 0 auto; padding: 22px 0 18px; }
+    .intro {
       display: flex;
       justify-content: space-between;
-      gap: 16px;
+      gap: 18px;
       align-items: flex-end;
+    }
+    .crumb {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--muted);
+      font-size: 0.82rem;
+      margin-bottom: 8px;
     }
     h1 {
       margin: 0;
-      font-size: clamp(1.35rem, 2.2vw, 1.75rem);
-      font-weight: 650;
-      letter-spacing: -0.03em;
-      line-height: 1.15;
+      font-size: clamp(1.8rem, 3.4vw, 2.55rem);
+      letter-spacing: -0.045em;
+      line-height: 1.05;
+      font-weight: 750;
     }
-    .context {
-      margin: 6px 0 0;
-      color: var(--muted);
-      font-size: 0.95rem;
-      max-width: 42rem;
-      min-height: 2.4em;
+    h1 .accent { color: var(--violet); }
+    h1 .bad { color: var(--coral); }
+    h1 .good { color: var(--emerald); }
+    .context { margin: 8px 0 0; color: var(--muted); font-size: 0.98rem; min-height: 1.4em; }
+    .amount-picker { text-align: right; }
+    .amount-picker .label { display: block; color: var(--muted); font-size: 0.8rem; margin-bottom: 6px; }
+    .seg {
+      display: inline-flex;
+      background: #e8eaf1;
+      border: 1px solid #e1e4ee;
+      border-radius: 12px;
+      padding: 3px;
+      gap: 2px;
     }
-    .amount-picker { display: flex; flex-direction: column; gap: 4px; min-width: 120px; }
-    .amount-picker label {
-      font-size: 0.75rem;
-      color: var(--muted);
-    }
-    .amount-picker select {
-      border: 1px solid var(--line-strong);
-      border-radius: 4px;
-      padding: 6px 8px;
-      background: var(--card);
-      color: var(--ink);
+    .seg button {
+      border: 0;
+      background: transparent;
+      color: #6b7280;
+      min-width: 64px;
+      min-height: 32px;
+      border-radius: 9px;
       font-variant-numeric: tabular-nums;
+      font-weight: 650;
+    }
+    .seg button[aria-pressed="true"] {
+      background: #fff;
+      color: var(--ink);
+      box-shadow: 0 1px 2px rgba(17, 24, 39, 0.10);
     }
 
-    .scene {
-      margin-top: 14px;
-      display: grid;
-      grid-template-columns: 1.25fr 0.75fr;
-      gap: 16px;
-      align-items: start;
-    }
-    .path-card, .check-card {
+    .card {
+      margin-top: 18px;
       background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: 4px;
-      padding: 12px;
+      border: 1px solid #eceef3;
+      border-radius: 18px;
+      box-shadow: 0 10px 30px rgba(17, 24, 39, 0.05);
+      overflow: hidden;
     }
-    .path-wrap { position: relative; height: 196px; }
-    .path-svg { width: 100%; height: 100%; display: block; }
-    .anchors {
+    .path-wrap { height: 252px; padding: 10px 18px 0; }
+    .path-svg { width: 100%; height: 100%; display: block; overflow: visible; }
+    .metrics {
       display: grid;
       grid-template-columns: 1fr 1fr 1fr;
-      gap: 8px;
-      margin-top: 4px;
-      padding-top: 8px;
-      border-top: 1px solid var(--line);
-    }
-    .anchor { text-align: left; }
-    .anchor .label {
-      font-size: 0.75rem;
-      color: var(--muted);
-    }
-    .anchor .figure {
-      margin-top: 2px;
-      font-size: 1.7rem;
-      font-weight: 650;
-      letter-spacing: -0.03em;
-      font-variant-numeric: tabular-nums;
-      line-height: 1.1;
-    }
-    .anchor .sub { min-height: 1.15em; font-size: 0.78rem; color: var(--muted); }
-    .wallet-figure.bad, .check-balance.bad { color: var(--coral); }
-    .wallet-figure.good, .check-balance.good { color: var(--emerald); }
-
-    .check-card h2 {
-      margin: 0 0 10px;
-      font-size: 0.95rem;
-      font-weight: 650;
-    }
-    .check-grid { display: grid; gap: 0; }
-    .metric {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
       gap: 12px;
-      padding: 8px 0;
-      border-bottom: 1px solid var(--line);
+      padding: 4px 28px 18px;
+      text-align: center;
     }
-    .metric .k { font-size: 0.84rem; color: var(--muted); }
-    .metric .v {
-      font-size: 1.15rem;
-      font-weight: 650;
+    .metrics .k { color: var(--muted); font-size: 0.86rem; }
+    .metrics .v {
+      margin-top: 4px;
+      font-size: 2rem;
+      font-weight: 750;
+      letter-spacing: -0.04em;
       font-variant-numeric: tabular-nums;
     }
-    .decision {
-      margin-top: 10px;
-      padding: 8px 0 0;
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 6px;
+      border-radius: 999px;
+      padding: 4px 10px 4px 8px;
+      font-size: 0.82rem;
       font-weight: 650;
+      background: #f3f4f6;
+      color: #4b5563;
     }
-    .decision.pass { color: var(--emerald); }
-    .decision.fail { color: var(--coral); }
-    .decision.wait { color: var(--muted); }
-    .note { margin: 10px 0 0; color: var(--muted); font-size: 0.82rem; line-height: 1.4; min-height: 2.5em; }
-    .compare { display: none; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
-    .compare.show { display: grid; }
-    .compare .metric { display: block; border-bottom: 0; padding: 0; }
-    .compare .metric .v { display: block; margin-top: 2px; }
+    .status-pill svg { width: 14px; height: 14px; flex: none; }
+    .status-pill.good { background: #ecfdf5; color: var(--emerald); }
+    .status-pill.bad { background: #fff1f2; color: var(--coral); }
+    .wallet-figure.bad { color: var(--coral); }
+    .wallet-figure.good { color: var(--emerald); }
 
-    .controls {
-      margin-top: 12px;
+    .card-foot {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      min-height: 48px;
+      gap: 16px;
+      padding: 14px 18px;
+      border-top: 1px solid var(--line);
     }
+    .decision-block { display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
+    .decision-icon {
+      width: 28px; height: 28px; border-radius: 999px;
+      display: grid; place-items: center; flex: none; margin-top: 1px;
+      background: #f3f4f6; color: #6b7280; font-weight: 800;
+    }
+    .decision-icon.pass { background: #ecfdf5; color: var(--emerald); }
+    .decision-icon.fail { background: #fff1f2; color: var(--coral); }
+    .decision { font-weight: 750; }
+    .decision.pass { color: var(--ink); }
+    .decision.fail { color: var(--ink); }
+    .note { margin: 3px 0 0; color: var(--muted); font-size: 0.86rem; }
+    .compare { display: none; gap: 14px; margin-top: 6px; color: var(--muted); font-size: 0.84rem; }
+    .compare.show { display: flex; }
+    .compare strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+    .foot-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+    .ghost {
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      border-radius: 10px;
+      min-height: 40px;
+      padding: 0 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .ghost svg, .primary svg { width: 15px; height: 15px; flex: none; }
+    .ghost:hover { background: #f9fafb; }
+    .ghost[hidden] { display: none; }
     .primary {
       border: 0;
       background: var(--violet);
       color: #fff;
-      border-radius: 4px;
-      padding: 10px 14px;
-      font-weight: 650;
-      min-width: 148px;
+      border-radius: 10px;
+      min-height: 40px;
+      padding: 0 14px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
     }
     .primary:hover { background: var(--violet-2); }
-    .primary:disabled { opacity: 0.5; cursor: default; }
-    .secondary-row { display: flex; gap: 8px; flex-wrap: wrap; min-height: 32px; align-items: center; }
-    .status-line { min-height: 1.25em; color: var(--muted); font-size: 0.86rem; }
+    .primary:disabled { opacity: 0.55; cursor: default; }
+
+    .page-foot {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+    .hint {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 4px 8px;
+    }
 
     .overlay {
-      position: fixed;
-      inset: 0;
-      background: rgba(17, 24, 39, 0.4);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      z-index: 20;
+      position: fixed; inset: 0; background: rgba(17, 24, 39, 0.4);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 20;
     }
     .overlay.open { display: flex; }
     .dialog {
-      width: min(920px, 100%);
-      max-height: min(86vh, 760px);
-      overflow: auto;
-      background: #fff;
-      border: 1px solid var(--line);
-      border-radius: 4px;
-      padding: 16px;
+      width: min(920px, 100%); max-height: min(86vh, 760px); overflow: auto;
+      background: #fff; border-radius: 14px; padding: 16px;
     }
-    .dialog header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 10px;
-    }
-    .dialog h2 { margin: 0; font-size: 1.1rem; font-weight: 650; }
+    .dialog header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .dialog h2 { margin: 0; font-size: 1.1rem; }
     table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
-    th, td {
-      border-bottom: 1px solid var(--line);
-      text-align: left;
-      padding: 7px 6px;
-      vertical-align: top;
-      font-variant-numeric: tabular-nums;
-    }
-    th { color: var(--muted); font-size: 0.75rem; font-weight: 600; }
-    .tag { font-weight: 650; }
+    th, td { border-bottom: 1px solid var(--line); text-align: left; padding: 7px 6px; font-variant-numeric: tabular-nums; }
+    th { color: var(--muted); font-size: 0.75rem; }
+    .tag { font-weight: 700; }
     .tag.pass { color: var(--emerald); }
     .tag.fail { color: var(--coral); }
     .history { margin-top: 12px; font-size: 0.82rem; color: var(--muted); }
-    .sr-only {
-      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
-      overflow: hidden; clip: rect(0, 0, 0, 0); border: 0;
-    }
-    .token { opacity: 0; }
-    .crash-flash { opacity: 0; }
-    .retry-chip { opacity: 0; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+    .token { opacity: 0; transition: opacity 160ms ease; }
+    .crash-flash, .retry-chip { opacity: 0; transition: opacity 180ms ease; }
+    .service-ok, .service-down { transition: opacity 180ms ease; }
     .service-ok { opacity: 1; }
     .service-down { opacity: 0; }
 
-    @media (max-height: 760px) and (min-width: 861px) {
-      .path-wrap { height: 176px; }
-      .anchor .figure { font-size: 1.5rem; }
-    }
     @media (max-width: 860px) {
-      .scene { grid-template-columns: 1fr; }
-      .headline-row { flex-direction: column; align-items: stretch; }
-      .path-wrap { height: 188px; }
-      .controls { flex-direction: column-reverse; align-items: stretch; }
-      .primary { width: 100%; }
+      .intro, .card-foot, .page-foot { flex-direction: column; align-items: stretch; }
+      .amount-picker { text-align: left; }
+      .path-wrap { height: 214px; }
+      .metrics { grid-template-columns: 1fr; text-align: left; padding: 8px 18px 16px; }
+      .foot-actions { width: 100%; }
+      .primary { flex: 1; justify-content: center; }
     }
-    @media (max-width: 520px) {
-      .app { width: calc(100% - 16px); }
-      .topbar { align-items: flex-start; flex-direction: column; }
-      .path-wrap { height: 156px; }
-      .anchor .figure { font-size: 1.25rem; }
-      .anchor .label, .anchor .sub { font-size: 0.7rem; }
+    @media (max-width: 560px) {
+      .topbar { padding: 10px 12px; }
+      .pill { display: none; }
+      .metrics .v { font-size: 1.6rem; }
     }
     @media (prefers-reduced-motion: reduce) {
-      * { scroll-behavior: auto !important; }
+      .token, .crash-flash, .retry-chip, .service-ok, .service-down { transition: none; }
     }
   </style>
 </head>
 <body>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 36 24" aria-hidden="true">
+        <path d="M16 4 L6 12 L16 20" fill="none" stroke="#6d4aff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M28 4 L18 12 L28 20" fill="none" stroke="#6d4aff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div class="brand-name">Rewind</div>
+      <div class="pill">Seller payouts</div>
+      <div class="pill">Sandbox</div>
+    </div>
+    <div class="top-actions">
+      <button class="text-btn" id="btn-report" type="button">
+        <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5h6l2.5 2.5V13.5H4z" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M10 2.5V5h2.5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>
+        Test report
+      </button>
+      <button class="icon-btn" id="btn-restart" type="button" aria-label="Restart">
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 8A4.8 4.8 0 1 0 5 4.1" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M3 2.6v3.2h3.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+      </button>
+      <button class="icon-btn" id="btn-full" type="button" aria-label="Fullscreen">
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6V3h3M13 6V3h-3M3 10v3h3M13 10v3h-3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+  </header>
+
   <div class="app">
-    <header class="topbar">
-      <div class="brand">
-        <svg class="mark" viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="1" y="1" width="22" height="22" rx="3" fill="#111827"/>
-          <path d="M16 8.2A5.2 5.2 0 0 0 7.4 10" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>
-          <path d="M7 7.6v3.2h3.2" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M8 15.8A5.2 5.2 0 0 0 16.6 14" fill="none" stroke="#d1d5db" stroke-width="1.6" stroke-linecap="round"/>
-          <path d="M17 16.4v-3.2h-3.2" fill="none" stroke="#d1d5db" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <div class="intro">
+      <div>
+        <div class="crumb">Change #128 <span>/</span> Update seller payouts</div>
+        <h1 id="headline">One sale. <span class="accent">One payout.</span></h1>
+        <p class="context" id="context">The same order comes through twice. The seller gets paid once.</p>
+      </div>
+      <div class="amount-picker">
+        <span class="label" id="amount-label">Test order</span>
+        <div class="seg" id="amount" role="radiogroup" aria-labelledby="amount-label">
+          <button type="button" role="radio" data-value="5000" aria-pressed="true">$50</button>
+          <button type="button" role="radio" data-value="25000" aria-pressed="false">$250</button>
+          <button type="button" role="radio" data-value="100000" aria-pressed="false">$1,000</button>
+        </div>
+      </div>
+    </div>
+
+    <section class="card" aria-label="Marketplace release check">
+      <div class="path-wrap">
+        <svg class="path-svg" viewBox="0 0 920 248" role="img" aria-labelledby="path-title">
+          <title id="path-title">Storefront, payment service, and seller wallet</title>
+          <defs>
+            <linearGradient id="shopFront" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#f8f7ff"/><stop offset="1" stop-color="#ece9ff"/></linearGradient>
+            <linearGradient id="shopSide" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#c4b5fd"/><stop offset="1" stop-color="#8b7cf7"/></linearGradient>
+            <linearGradient id="shopRoof" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#ddd6fe"/><stop offset="1" stop-color="#c4b5fd"/></linearGradient>
+            <linearGradient id="serverTop" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#8b7cf7"/><stop offset="1" stop-color="#6d4aff"/></linearGradient>
+            <linearGradient id="serverCrash" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#fb7185"/><stop offset="1" stop-color="#e11d48"/></linearGradient>
+            <linearGradient id="walletBody" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#334155"/><stop offset="1" stop-color="#1e293b"/></linearGradient>
+            <linearGradient id="billA" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#6ee7b7"/><stop offset="1" stop-color="#34d399"/></linearGradient>
+            <linearGradient id="billB" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#a7f3d0"/><stop offset="1" stop-color="#6ee7b7"/></linearGradient>
+          </defs>
+
+          <path id="money-path" d="M258 122 H662" fill="none" stroke="none"/>
+          <path d="M258 122 H312" stroke="#c4b5fd" stroke-width="2" stroke-dasharray="5 6"/>
+          <path d="M344 122 H392" stroke="#c4b5fd" stroke-width="2" stroke-dasharray="5 6"/>
+          <circle cx="328" cy="122" r="11" fill="#fff" stroke="#ddd6fe"/>
+          <path d="M325 117 L332 122 L325 127" fill="none" stroke="#8b7cf7" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M530 122 H584" stroke="#c4b5fd" stroke-width="2" stroke-dasharray="5 6"/>
+          <path d="M616 122 H662" stroke="#c4b5fd" stroke-width="2" stroke-dasharray="5 6"/>
+          <circle cx="600" cy="122" r="11" fill="#fff" stroke="#ddd6fe"/>
+          <path d="M597 117 L604 122 L597 127" fill="none" stroke="#8b7cf7" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+
+          <g transform="translate(78 34)">
+            <ellipse cx="90" cy="168" rx="74" ry="11" fill="#6d4aff" opacity="0.12"/>
+            <path d="M22 150 L90 176 L164 150 L164 160 L90 186 L22 160 Z" fill="#ede9fe"/>
+            <path d="M30 78 L90 50 L150 78 L150 144 L90 170 L30 144 Z" fill="url(#shopFront)" stroke="#ddd6fe"/>
+            <path d="M150 78 L174 66 L174 132 L150 144 Z" fill="url(#shopSide)"/>
+            <path d="M30 78 L90 50 L150 78 L132 88 L90 68 L48 88 Z" fill="url(#shopRoof)"/>
+            <path d="M20 86 L90 52 L166 86 L154 98 L90 68 L34 98 Z" fill="#6d4aff"/>
+            <path d="M34 98 L48 91 L48 108 L41 116 L34 108 Z" fill="#fff"/>
+            <path d="M56 86 L70 79 L70 96 L63 104 L56 96 Z" fill="#ede9fe"/>
+            <path d="M78 74 L92 67 L92 84 L85 92 L78 84 Z" fill="#fff"/>
+            <path d="M100 62 L114 55 L114 72 L107 80 L100 72 Z" fill="#ede9fe"/>
+            <path d="M122 74 L136 81 L136 98 L129 106 L122 98 Z" fill="#fff"/>
+            <path d="M144 86 L156 92 L156 108 L150 114 L144 108 Z" fill="#ede9fe"/>
+            <rect x="48" y="108" width="30" height="24" rx="3" fill="#ddd6fe"/>
+            <rect x="90" y="108" width="30" height="24" rx="3" fill="#ddd6fe"/>
+            <rect x="72" y="134" width="28" height="32" rx="3" fill="#6d4aff"/>
+            <circle cx="94" cy="151" r="1.6" fill="#ede9fe"/>
+          </g>
+
+          <g id="service-ok" class="service-ok" transform="translate(366 40)">
+            <ellipse cx="94" cy="162" rx="70" ry="11" fill="#6d4aff" opacity="0.13"/>
+            <path d="M26 112 L94 82 L162 112 L94 142 Z" fill="#e0e7ff"/>
+            <path d="M26 112 L94 142 L94 158 L26 128 Z" fill="#c7d2fe"/>
+            <path d="M162 112 L94 142 L94 158 L162 128 Z" fill="#a5b4fc"/>
+            <circle cx="42" cy="128" r="2.2" fill="#818cf8"/>
+            <circle cx="50" cy="132" r="2.2" fill="#818cf8"/>
+            <path d="M26 90 L94 60 L162 90 L94 120 Z" fill="#eef2ff"/>
+            <path d="M26 90 L94 120 L94 136 L26 106 Z" fill="#c7d2fe"/>
+            <path d="M162 90 L94 120 L94 136 L162 106 Z" fill="#818cf8"/>
+            <circle cx="42" cy="106" r="2.2" fill="#6366f1"/>
+            <circle cx="50" cy="110" r="2.2" fill="#6366f1"/>
+            <path d="M26 66 L94 36 L162 66 L94 96 Z" fill="url(#serverTop)"/>
+            <path d="M26 66 L94 96 L94 112 L26 82 Z" fill="#5b3ee0"/>
+            <path d="M162 66 L94 96 L94 112 L162 82 Z" fill="#4c1d95"/>
+            <circle cx="42" cy="82" r="2.2" fill="#c4b5fd"/>
+            <circle cx="50" cy="86" r="2.2" fill="#c4b5fd"/>
+            <path d="M80 58 L70 68 L80 78" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M108 58 L118 68 L108 78" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </g>
+          <g id="service-down" class="service-down" transform="translate(366 40)">
+            <ellipse cx="94" cy="162" rx="70" ry="11" fill="#e11d48" opacity="0.13"/>
+            <path d="M26 112 L94 82 L162 112 L94 142 Z" fill="#ffe4e6"/>
+            <path d="M26 112 L94 142 L94 158 L26 128 Z" fill="#fecdd3"/>
+            <path d="M162 112 L94 142 L94 158 L162 128 Z" fill="#fda4af"/>
+            <circle cx="42" cy="128" r="2.2" fill="#fb7185"/>
+            <circle cx="50" cy="132" r="2.2" fill="#fb7185"/>
+            <path d="M26 90 L94 60 L162 90 L94 120 Z" fill="#fff1f2"/>
+            <path d="M26 90 L94 120 L94 136 L26 106 Z" fill="#fecdd3"/>
+            <path d="M162 90 L94 120 L94 136 L162 106 Z" fill="#fb7185"/>
+            <circle cx="42" cy="106" r="2.2" fill="#e11d48"/>
+            <circle cx="50" cy="110" r="2.2" fill="#e11d48"/>
+            <path d="M26 66 L94 36 L162 66 L94 96 Z" fill="url(#serverCrash)"/>
+            <path d="M26 66 L94 96 L94 112 L26 82 Z" fill="#be123c"/>
+            <path d="M162 66 L94 96 L94 112 L162 82 Z" fill="#9f1239"/>
+            <circle cx="42" cy="82" r="2.2" fill="#fecdd3"/>
+            <circle cx="50" cy="86" r="2.2" fill="#fecdd3"/>
+            <path d="M80 58 L70 68 L80 78" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M108 58 L118 68 L108 78" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="154" cy="38" r="14" fill="#e11d48" stroke="#fff" stroke-width="3"/>
+            <text x="154" y="43" text-anchor="middle" font-size="15" font-weight="800" fill="#fff">!</text>
+          </g>
+
+          <g transform="translate(666 48)">
+            <ellipse cx="90" cy="154" rx="72" ry="11" fill="#0f172a" opacity="0.12"/>
+            <path d="M86 22 L142 12 L154 38 L98 48 Z" fill="url(#billA)"/>
+            <path d="M74 32 L132 22 L144 48 L86 58 Z" fill="url(#billB)"/>
+            <path d="M92 28 H128" stroke="#059669" stroke-width="1.4" opacity="0.45"/>
+            <path d="M22 62 L122 42 L158 66 L158 126 L122 150 L22 130 Z" fill="url(#walletBody)"/>
+            <path d="M158 66 L176 56 L176 116 L158 126 Z" fill="#0f172a"/>
+            <path d="M22 84 H158" stroke="#475569" stroke-width="2"/>
+            <path d="M22 62 L122 42 L158 66 L122 78 L22 78 Z" fill="#1e293b"/>
+            <rect x="112" y="90" width="50" height="30" rx="9" fill="#0f172a"/>
+            <circle cx="137" cy="105" r="6.5" fill="#fbbf24"/>
+            <circle cx="137" cy="105" r="2.4" fill="#f59e0b"/>
+          </g>
+
+          <g id="crash-flash" class="crash-flash">
+            <rect x="390" y="70" width="148" height="132" rx="18" fill="none" stroke="#e11d48" stroke-width="2"/>
+          </g>
+          <g id="retry-chip" class="retry-chip">
+            <text x="756" y="36" text-anchor="middle" font-size="12" font-weight="700" fill="#e11d48">Retry credit</text>
+          </g>
+          <g id="token" class="token">
+            <circle r="8" fill="#6d4aff"/>
+            <path d="M-2 -3 L3 0 L-2 3" fill="none" stroke="#fff" stroke-width="1.5"/>
+          </g>
         </svg>
-        <div class="brand-name">Rewind</div>
-        <div class="sandbox">Sandbox</div>
       </div>
-      <div class="top-actions">
-        <button class="ghost" id="btn-report" type="button">Test report</button>
-        <button class="ghost" id="btn-restart" type="button">Restart</button>
-        <button class="ghost" id="btn-full" type="button">Fullscreen</button>
-      </div>
-    </header>
 
-    <main class="stage">
-      <div class="headline-row">
+      <div class="metrics">
         <div>
-          <h1 id="headline">One sale. One payout.</h1>
-          <p class="context" id="context">A customer paid for one order. Sending the same order again left the seller with one payout.</p>
+          <div class="k">Order total</div>
+          <div class="v" id="order-amount">$50</div>
         </div>
-        <div class="amount-picker">
-          <label for="amount">Order amount</label>
-          <select id="amount">
-            <option value="5000" selected>$50</option>
-            <option value="25000">$250</option>
-            <option value="100000">$1,000</option>
-          </select>
-        </div>
-      </div>
-
-      <section class="scene" aria-label="Marketplace release check">
-        <div class="path-card">
-          <div class="path-wrap">
-            <svg class="path-svg" viewBox="0 0 680 196" role="img" aria-labelledby="path-title">
-              <title id="path-title">Storefront, payment service, and seller wallet</title>
-              <path id="money-path" d="M168 92 H512" fill="none" stroke="none"/>
-              <path d="M168 92 H268" fill="none" stroke="#9ca3af" stroke-width="1.5"/>
-              <path d="M412 92 H500" fill="none" stroke="#9ca3af" stroke-width="1.5"/>
-              <path d="M258 87 L268 92 L258 97" fill="none" stroke="#9ca3af" stroke-width="1.5"/>
-              <path d="M490 87 L500 92 L490 97" fill="none" stroke="#9ca3af" stroke-width="1.5"/>
-
-              <g transform="translate(36 28)">
-                <rect x="8" y="46" width="116" height="86" fill="#fff" stroke="#111827" stroke-width="1.5"/>
-                <path d="M4 46 H128 L118 28 H14 Z" fill="#f3f4f6" stroke="#111827" stroke-width="1.5"/>
-                <rect x="22" y="62" width="28" height="22" fill="#f3f4f6" stroke="#111827" stroke-width="1.25"/>
-                <rect x="58" y="62" width="28" height="22" fill="#f3f4f6" stroke="#111827" stroke-width="1.25"/>
-                <rect x="50" y="96" width="28" height="36" fill="#fff" stroke="#111827" stroke-width="1.25"/>
-                <text x="66" y="42" text-anchor="middle" font-size="10" fill="#111827">Store</text>
-              </g>
-
-              <g id="service-ok" class="service-ok" transform="translate(268 40)">
-                <rect x="8" y="18" width="128" height="96" rx="2" fill="#fff" stroke="#111827" stroke-width="1.5"/>
-                <rect x="20" y="32" width="104" height="44" fill="#f3f4f6" stroke="#111827" stroke-width="1.25"/>
-                <circle cx="72" cy="94" r="6" fill="#fff" stroke="#111827" stroke-width="1.25"/>
-                <text x="72" y="58" text-anchor="middle" font-size="11" fill="#111827">Payment</text>
-              </g>
-              <g id="service-down" class="service-down" transform="translate(268 40)">
-                <rect x="8" y="18" width="128" height="96" rx="2" fill="#fff" stroke="#be123c" stroke-width="1.5"/>
-                <rect x="20" y="32" width="104" height="44" fill="#fff1f2" stroke="#be123c" stroke-width="1.25"/>
-                <path d="M48 42 L96 66 M96 42 L48 66" stroke="#be123c" stroke-width="1.5"/>
-                <circle cx="72" cy="94" r="6" fill="#fff" stroke="#be123c" stroke-width="1.25"/>
-                <text x="72" y="58" text-anchor="middle" font-size="11" fill="#be123c">Stopped</text>
-              </g>
-
-              <g transform="translate(500 48)">
-                <rect x="10" y="28" width="112" height="72" rx="2" fill="#fff" stroke="#111827" stroke-width="1.5"/>
-                <path d="M10 46 H122" stroke="#111827" stroke-width="1.25"/>
-                <rect x="86" y="54" width="44" height="24" fill="#f3f4f6" stroke="#111827" stroke-width="1.25"/>
-                <circle cx="108" cy="66" r="4" fill="#fff" stroke="#111827" stroke-width="1.25"/>
-                <rect x="24" y="16" width="52" height="18" fill="#fff" stroke="#111827" stroke-width="1.25"/>
-                <text x="66" y="118" text-anchor="middle" font-size="10" fill="#111827">Wallet</text>
-              </g>
-
-              <g id="crash-flash" class="crash-flash">
-                <rect x="274" y="56" width="132" height="100" fill="none" stroke="#be123c" stroke-width="1.5"/>
-              </g>
-              <g id="retry-chip" class="retry-chip">
-                <text x="556" y="28" text-anchor="middle" font-size="11" fill="#be123c">Retry credit</text>
-              </g>
-
-              <g id="token" class="token">
-                <circle r="7" fill="#111827"/>
-                <text y="3.5" text-anchor="middle" font-size="9" fill="#fff">$</text>
-              </g>
-            </svg>
-          </div>
-          <div class="anchors">
-            <div class="anchor">
-              <div class="label">Order</div>
-              <div class="figure" id="order-amount">$50</div>
-              <div class="sub" id="order-id">Order A-1042</div>
-            </div>
-            <div class="anchor">
-              <div class="label">Payment service</div>
-              <div class="figure" id="service-state" style="font-size:1.05rem;padding-top:8px;">Ready</div>
-              <div class="sub" id="service-sub">Waiting</div>
-            </div>
-            <div class="anchor">
-              <div class="label">Seller wallet</div>
-              <div class="figure wallet-figure" id="wallet-amount">$0</div>
-              <div class="sub" id="wallet-sub">No credit yet</div>
-            </div>
-          </div>
-        </div>
-
-        <aside class="check-card">
-          <h2>Release check</h2>
-          <div class="check-grid">
-            <div class="metric">
-              <div class="k">Order</div>
-              <div class="v" id="check-order">$50</div>
-            </div>
-            <div class="metric">
-              <div class="k">Seller balance</div>
-              <div class="v check-balance" id="check-balance">$0</div>
-            </div>
-          </div>
-          <div class="decision wait" id="decision">Running check</div>
-          <div class="compare" id="compare">
-            <div class="metric">
-              <div class="k">Before fix</div>
-              <div class="v" id="before-amount">$0</div>
-            </div>
-            <div class="metric">
-              <div class="k">After fix</div>
-              <div class="v" id="after-amount">$0</div>
-            </div>
-          </div>
-          <p class="note" id="check-note">This sandbox uses a made-up order and a local seller ledger. No real money moves.</p>
-        </aside>
-      </section>
-
-      <div class="controls">
         <div>
-          <div class="status-line" id="status-line">Checking a completed order.</div>
-          <div class="secondary-row">
-            <button class="ghost" id="btn-skip" type="button" hidden>Skip to result</button>
-            <button class="ghost" id="btn-replay" type="button" hidden>Replay this result</button>
-            <button class="ghost" id="btn-view-report" type="button" hidden>View the report</button>
+          <div class="k">Payment service</div>
+          <div class="status-pill" id="service-pill"><span id="service-icon" aria-hidden="true"></span><span id="service-state">Ready</span></div>
+          <div class="sr-only" id="service-sub">Waiting</div>
+        </div>
+        <div>
+          <div class="k">Seller balance</div>
+          <div class="v wallet-figure" id="wallet-amount">$0</div>
+          <div class="sr-only" id="wallet-sub">No credit yet</div>
+        </div>
+      </div>
+
+      <div class="card-foot">
+        <div class="decision-block">
+          <div class="decision-icon" id="decision-icon">•</div>
+          <div>
+            <div class="decision wait" id="decision">Running check</div>
+            <p class="note" id="check-note">Simulated order. No real money moves.</p>
+            <div class="compare" id="compare">
+              <span>Before fix <strong id="before-amount">$0</strong></span>
+              <span>After fix <strong id="after-amount">$0</strong></span>
+            </div>
           </div>
         </div>
-        <button class="primary" id="btn-primary" type="button">Simulate crash</button>
+        <div class="foot-actions">
+          <button class="ghost" id="btn-skip" type="button" hidden>Skip to result</button>
+          <button class="ghost" id="btn-replay" type="button" hidden>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 8A4.8 4.8 0 1 0 5 4.1" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M3 2.6v3.2h3.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+            Replay
+          </button>
+          <button class="ghost" id="btn-view-report" type="button" hidden>View the report</button>
+          <button class="primary" id="btn-primary" type="button">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.2 1.8 L4.4 8.6 H8 L6.8 14.2 L11.8 7.2 H8.1 Z" fill="currentColor"/></svg>
+            <span>Simulate crash</span>
+          </button>
+        </div>
       </div>
-    </main>
+    </section>
+
+    <div class="page-foot">
+      <div>Simulated order · No real money moves</div>
+      <div class="hint" id="status-line">Space · Simulate crash</div>
+    </div>
   </div>
 
   <div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="report-title" hidden>
@@ -439,14 +487,7 @@
       <div style="overflow:auto;margin-top:10px;">
         <table>
           <thead>
-            <tr>
-              <th>Handler</th>
-              <th>Case</th>
-              <th>Credits</th>
-              <th>Balance</th>
-              <th>Complete</th>
-              <th>Result</th>
-            </tr>
+            <tr><th>Handler</th><th>Case</th><th>Credits</th><th>Balance</th><th>Complete</th><th>Result</th></tr>
           </thead>
           <tbody id="report-body"></tbody>
         </table>
@@ -454,7 +495,6 @@
       <div class="history" id="report-history"></div>
     </div>
   </div>
-
   <div class="sr-only" id="live" aria-live="polite"></div>
 
   <script>
@@ -686,13 +726,13 @@
       context: document.getElementById("context"),
       amount: document.getElementById("amount"),
       orderAmount: document.getElementById("order-amount"),
-      checkOrder: document.getElementById("check-order"),
       wallet: document.getElementById("wallet-amount"),
-      checkBalance: document.getElementById("check-balance"),
       walletSub: document.getElementById("wallet-sub"),
       serviceState: document.getElementById("service-state"),
       serviceSub: document.getElementById("service-sub"),
+      servicePill: document.getElementById("service-pill"),
       decision: document.getElementById("decision"),
+      decisionIcon: document.getElementById("decision-icon"),
       note: document.getElementById("check-note"),
       status: document.getElementById("status-line"),
       primary: document.getElementById("btn-primary"),
@@ -714,88 +754,58 @@
       path: document.getElementById("money-path"),
       serviceOk: document.getElementById("service-ok"),
       serviceDown: document.getElementById("service-down"),
+      serviceIcon: document.getElementById("service-icon"),
       crashFlash: document.getElementById("crash-flash"),
       retryChip: document.getElementById("retry-chip")
     };
 
-    const state = {
-      amountCents: 5000,
-      scene: "opening",
-      busy: false,
-      runId: 0,
-      lastCrashBalance: 0,
-      timers: []
-    };
+    const state = { amountCents: 5000, scene: "opening", busy: false, runId: 0, timers: [] };
 
     function reducedMotion() {
       return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     }
-
-    function overlayOpen() {
-      return els.overlay.classList.contains("open");
-    }
-
-    function clearTimers() {
-      state.timers.forEach(function (id) { clearTimeout(id); });
-      state.timers = [];
-    }
-
+    function overlayOpen() { return els.overlay.classList.contains("open"); }
+    function clearTimers() { state.timers.forEach(function (id) { clearTimeout(id); }); state.timers = []; }
     function later(runId, ms, fn) {
-      const id = setTimeout(function () {
-        if (runId !== state.runId) return;
-        fn();
-      }, ms);
+      const id = setTimeout(function () { if (runId !== state.runId) return; fn(); }, ms);
       state.timers.push(id);
     }
-
     function setDecision(kind, text) {
       els.decision.className = "decision " + kind;
       els.decision.textContent = text;
+      els.decisionIcon.className = "decision-icon" + (kind === "pass" || kind === "fail" ? " " + kind : "");
+      els.decisionIcon.textContent = kind === "pass" ? "✓" : kind === "fail" ? "!" : "•";
     }
-
     function setWallet(cents, tone) {
-      const text = engine.money(cents);
-      els.wallet.textContent = text;
-      els.checkBalance.textContent = text;
+      els.wallet.textContent = engine.money(cents);
       els.wallet.classList.remove("bad", "good");
-      els.checkBalance.classList.remove("bad", "good");
-      if (tone) {
-        els.wallet.classList.add(tone);
-        els.checkBalance.classList.add(tone);
-      }
+      if (tone) els.wallet.classList.add(tone);
     }
-
-    function setOrder(cents) {
-      const text = engine.money(cents);
-      els.orderAmount.textContent = text;
-      els.checkOrder.textContent = text;
+    function setOrder(cents) { els.orderAmount.textContent = engine.money(cents); }
+    const ICON_CHECK = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5.2 8.1 L7.1 10 L10.8 6.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const ICON_ALERT = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 4.8 V8.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11" r="0.8" fill="currentColor"/></svg>';
+    const ICON_BOLT = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.2 1.8 L4.4 8.6 H8 L6.8 14.2 L11.8 7.2 H8.1 Z" fill="currentColor"/></svg>';
+    const ICON_SHIELD = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8 L13.2 3.6 V7.6 C13.2 10.8 11.1 13.2 8 14.2 C4.9 13.2 2.8 10.8 2.8 7.6 V3.6 Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+    function setPrimary(label, icon) {
+      els.primary.innerHTML = (icon || "") + "<span>" + label + "</span>";
     }
-
-    function setService(ok, label, sub) {
+    function setService(ok, label, sub, tone) {
       els.serviceOk.style.opacity = ok ? "1" : "0";
       els.serviceDown.style.opacity = ok ? "0" : "1";
       els.serviceState.textContent = label;
       els.serviceSub.textContent = sub;
+      els.servicePill.className = "status-pill" + (tone ? " " + tone : "");
+      els.serviceIcon.innerHTML = tone === "good" ? ICON_CHECK : tone === "bad" ? ICON_ALERT : "";
     }
-
-    function announce(text) {
-      els.live.textContent = text;
-    }
-
-    function hideToken() {
-      els.token.style.opacity = "0";
-    }
-
-    function setRetryChip(on) {
-      els.retryChip.style.opacity = on ? "1" : "0";
-    }
+    function announce(text) { els.live.textContent = text; }
+    function hideToken() { els.token.style.opacity = "0"; }
+    function setRetryChip(on) { els.retryChip.style.opacity = on ? "1" : "0"; }
+    function flashCrash(on) { els.crashFlash.style.opacity = on ? "1" : "0"; }
+    function setHeadline(html) { els.headline.innerHTML = html; }
+    function setHint(text) { els.status.textContent = "Space · " + text; }
 
     function moveToken(runId, duration, done) {
-      if (reducedMotion() || duration <= 0) {
-        hideToken();
-        done();
-        return;
-      }
+      if (reducedMotion() || duration <= 0) { hideToken(); done(); return; }
       const path = els.path;
       const length = path.getTotalLength();
       const start = performance.now();
@@ -806,16 +816,9 @@
         const point = path.getPointAtLength(length * t);
         els.token.setAttribute("transform", "translate(" + point.x + " " + point.y + ")");
         if (t < 1) requestAnimationFrame(frame);
-        else {
-          hideToken();
-          done();
-        }
+        else { hideToken(); done(); }
       }
       requestAnimationFrame(frame);
-    }
-
-    function flashCrash(on) {
-      els.crashFlash.style.opacity = on ? "1" : "0";
     }
 
     function fillReport() {
@@ -823,56 +826,48 @@
       els.reportBody.innerHTML = rows.map(function (row) {
         const handler = engine.handlers.filter(function (h) { return h.id === row.handlerId; })[0].label;
         const scenario = engine.scenarios.filter(function (s) { return s.id === row.scenarioId; })[0].label;
-        return "<tr>" +
-          "<td>" + handler + "</td>" +
-          "<td>" + scenario + "</td>" +
-          "<td>" + row.final.creditCount + "</td>" +
-          "<td>" + engine.money(row.final.balanceCents) + "</td>" +
-          "<td>" + (row.final.completed ? "Yes" : "No") + "</td>" +
-          "<td><span class='tag " + (row.pass ? "pass" : "fail") + "'>" + (row.pass ? "Pass" : "Fail") + "</span></td>" +
-          "</tr>";
+        return "<tr><td>" + handler + "</td><td>" + scenario + "</td><td>" + row.final.creditCount +
+          "</td><td>" + engine.money(row.final.balanceCents) + "</td><td>" + (row.final.completed ? "Yes" : "No") +
+          "</td><td><span class='tag " + (row.pass ? "pass" : "fail") + "'>" + (row.pass ? "Pass" : "Fail") + "</span></td></tr>";
       }).join("");
-
       const crash = engine.runCase("creditFirst", state.amountCents, "interrupt_between");
       const afterCrash = crash.afterCrash.after;
-      els.reportHistory.textContent =
-        "Crash replay for order " + crash.orderId +
+      els.reportHistory.textContent = "Crash replay for order " + crash.orderId +
         ": after the interruption the ledger held " + engine.money(afterCrash.balanceCents) +
-        " with " + afterCrash.creditCount + " credit and " +
-        (afterCrash.completed ? "a" : "no") + " completion record. After retry the seller balance was " +
-        engine.money(crash.final.balanceCents) + ".";
+        " with " + afterCrash.creditCount + " credit and " + (afterCrash.completed ? "a" : "no") +
+        " completion record. After retry the seller balance was " + engine.money(crash.final.balanceCents) + ".";
     }
-
     function openReport() {
       fillReport();
       els.overlay.hidden = false;
       els.overlay.classList.add("open");
       els.closeReport.focus();
     }
-
     function closeReport() {
       els.overlay.classList.remove("open");
       els.overlay.hidden = true;
     }
-
     function setBusy(busy) {
       state.busy = busy;
       els.skip.hidden = !busy;
       els.primary.disabled = busy;
     }
+    function setAmountButtons(cents) {
+      els.amount.querySelectorAll("[data-value]").forEach(function (button) {
+        button.setAttribute("aria-pressed", Number(button.getAttribute("data-value")) === cents ? "true" : "false");
+      });
+    }
 
     function showOpeningResult(run) {
       setOrder(run.amountCents);
       setWallet(run.final.balanceCents, "good");
-      els.walletSub.textContent = "One credit recorded";
-      setService(true, "Ready", "Order completed");
-      setDecision("pass", "Check passed");
-      els.headline.textContent = "One sale. One payout.";
-      els.context.textContent = "A customer paid " + engine.money(run.amountCents) +
-        ". Sending the same order again left the seller with one payout.";
-      els.note.textContent = "The ordinary check passed. This is a sandbox with a made-up order. No real money moves.";
-      els.status.textContent = "The seller wallet matches the order.";
-      els.primary.textContent = "Simulate crash";
+      setService(true, "Complete", "Order completed", "good");
+      setDecision("pass", "Standard checks passed");
+      setHeadline('One sale. <span class="accent">One payout.</span>');
+      els.context.textContent = "The same order comes through twice. The seller gets paid once.";
+      els.note.textContent = "Now test a crash after payment, before the receipt is saved.";
+      setHint("Simulate crash");
+      setPrimary("Simulate crash", ICON_BOLT);
       els.primary.disabled = false;
       els.replay.hidden = false;
       els.viewReport.hidden = true;
@@ -883,17 +878,15 @@
     }
 
     function showCrashResult(run) {
-      state.lastCrashBalance = run.final.balanceCents;
       setOrder(run.amountCents);
       setWallet(run.final.balanceCents, "bad");
-      els.walletSub.textContent = engine.money(run.excessCents) + " extra from the retry";
-      setService(true, "Retried", "Same order sent twice");
+      setService(false, "Paid twice", "Same order sent twice", "bad");
       setDecision("fail", "Release blocked");
-      els.headline.textContent = "One sale. Two payouts.";
-      els.context.textContent = "The payment service credited the seller, crashed before recording the finish, then tried the same order again.";
-      els.note.textContent = "This is a simulated pre-release decision in the sandbox. Rewind did not block a real software change.";
-      els.status.textContent = "The extra credit came from the retry, not from a second sale.";
-      els.primary.textContent = "Test the fix";
+      setHeadline('One sale. <span class="bad">Two payouts.</span>');
+      els.context.textContent = "The service paid the seller, crashed, then paid again on retry.";
+      els.note.textContent = "This change would overpay the seller by " + engine.money(run.excessCents) + " on a single order.";
+      setHint("Test the fix");
+      setPrimary("Test the fix", ICON_SHIELD);
       els.primary.disabled = false;
       els.replay.hidden = false;
       els.viewReport.hidden = true;
@@ -906,15 +899,13 @@
     function showFixResult(run, crashBalance) {
       setOrder(run.amountCents);
       setWallet(run.final.balanceCents, "good");
-      els.walletSub.textContent = "One credit recorded";
-      setService(true, "Ready", "Retry kept one payout");
-      setDecision("pass", "Check passed");
-      els.headline.textContent = "Same crash. One payout.";
-      els.context.textContent = "The developer supplied a sample fix that saves the credit and the receipt together. Rewind tested that fix. It does not rewrite the marketplace application.";
-      els.note.textContent = "Before the fix the seller had " + engine.money(crashBalance) +
-        ". After the sample fix the seller has " + engine.money(run.final.balanceCents) + ".";
-      els.status.textContent = "Same crash point. One payout remained.";
-      els.primary.textContent = "Simulate crash";
+      setService(true, "Complete", "Retry kept one payout", "good");
+      setDecision("pass", "Standard checks passed");
+      setHeadline('Same crash. <span class="good">One payout.</span>');
+      els.context.textContent = "The developer supplied a sample fix. Rewind tested that fix. It does not rewrite the marketplace application.";
+      els.note.textContent = "The sample fix saved the credit and the receipt together. The seller was paid once.";
+      setHint("Simulate crash");
+      setPrimary("Simulate crash", ICON_BOLT);
       els.primary.disabled = false;
       els.replay.hidden = false;
       els.viewReport.hidden = false;
@@ -934,37 +925,20 @@
       els.compare.classList.remove("show");
       setOrder(run.amountCents);
       setWallet(0, null);
-      els.walletSub.textContent = "No credit yet";
       setService(true, "Working", "First delivery");
       setDecision("wait", "Running check");
-      els.headline.textContent = "One sale. One payout.";
-      els.context.textContent = "A customer paid " + engine.money(run.amountCents) + ". The seller wallet updates as the order is delivered.";
-      els.note.textContent = "This sandbox uses a made-up order and a local seller ledger. No real money moves.";
-      els.status.textContent = "Delivering the order.";
-      els.primary.textContent = "Simulate crash";
+      setHeadline('One sale. <span class="accent">One payout.</span>');
+      els.context.textContent = "The same order comes through twice. The seller gets paid once.";
+      els.note.textContent = "Simulated order. No real money moves.";
+      setHint("Skip to result");
       flashCrash(false);
       setRetryChip(false);
-
-      const finish = function () {
-        if (runId !== state.runId) return;
-        setBusy(false);
-        showOpeningResult(run);
-      };
-
-      if (reducedMotion()) {
-        finish();
-        return;
-      }
-
+      const finish = function () { if (runId !== state.runId) return; setBusy(false); showOpeningResult(run); };
+      if (reducedMotion()) { finish(); return; }
       moveToken(runId, 1800, function () {
-        const first = run.observations[0].after.balanceCents;
-        setWallet(first, null);
-        els.walletSub.textContent = "First delivery";
+        setWallet(run.observations[0].after.balanceCents, null);
         setService(true, "Working", "Same order again");
-        els.status.textContent = "Sending the same order again.";
-        later(runId, 500, function () {
-          moveToken(runId, 1800, finish);
-        });
+        later(runId, 500, function () { moveToken(runId, 1800, finish); });
       });
     }
 
@@ -977,39 +951,24 @@
       els.compare.classList.remove("show");
       setOrder(run.amountCents);
       setWallet(0, null);
-      els.walletSub.textContent = "Fresh wallet";
       setService(true, "Working", "Fresh isolated run");
       setDecision("wait", "Running check");
-      els.headline.textContent = "One sale. Two payouts.";
-      els.context.textContent = "This run starts from an empty wallet. The order amount stays " + engine.money(run.amountCents) + ".";
-      els.note.textContent = "The order amount stays the same. Any extra wallet credit comes from a retry.";
-      els.status.textContent = "Replaying the same order.";
-      els.primary.textContent = "Test the fix";
+      setHeadline('One sale. <span class="bad">Two payouts.</span>');
+      els.context.textContent = "The service paid the seller, crashed, then paid again on retry.";
+      els.note.textContent = "The order total stays the same. Any extra wallet credit comes from a retry.";
+      setHint("Skip to result");
       flashCrash(false);
       setRetryChip(false);
-
-      const finish = function () {
-        if (runId !== state.runId) return;
-        setBusy(false);
-        showCrashResult(run);
-      };
-
-      if (reducedMotion()) {
-        finish();
-        return;
-      }
-
+      const finish = function () { if (runId !== state.runId) return; setBusy(false); showCrashResult(run); };
+      if (reducedMotion()) { finish(); return; }
       moveToken(runId, 1700, function () {
         setWallet(afterCrash.balanceCents, null);
-        els.walletSub.textContent = "Credit arrived";
-        setService(false, "Crashed", "Finish was not recorded");
+        setService(false, "Crashed", "Finish was not recorded", "bad");
         flashCrash(true);
-        els.status.textContent = "The service crashed after crediting the seller.";
         later(runId, 1100, function () {
           flashCrash(false);
           setService(true, "Retrying", "Same order, second attempt");
           setRetryChip(true);
-          els.status.textContent = "The retry is sending the same order again.";
           moveToken(runId, 1700, finish);
         });
       });
@@ -1025,37 +984,23 @@
       els.viewReport.hidden = true;
       setOrder(run.amountCents);
       setWallet(0, null);
-      els.walletSub.textContent = "Fresh wallet";
       setService(true, "Working", "Sample fix in place");
       setDecision("wait", "Running check");
-      els.headline.textContent = "Same crash. One payout.";
+      setHeadline('Same crash. <span class="good">One payout.</span>');
       els.context.textContent = "The developer supplied a sample fix. Rewind is testing it with the same order, amount, and crash point.";
       els.note.textContent = "The sample fix saves the credit and the receipt together. An incomplete save is rolled back.";
-      els.status.textContent = "Saving the credit and the receipt together.";
-      els.primary.textContent = "Simulate crash";
+      setHint("Skip to result");
       els.compare.classList.add("show");
       els.beforeAmount.textContent = engine.money(crashBalance);
       els.afterAmount.textContent = "—";
       flashCrash(false);
       setRetryChip(false);
-
-      const finish = function () {
-        if (runId !== state.runId) return;
-        setBusy(false);
-        showFixResult(run, crashBalance);
-      };
-
-      if (reducedMotion()) {
-        finish();
-        return;
-      }
-
+      const finish = function () { if (runId !== state.runId) return; setBusy(false); showFixResult(run, crashBalance); };
+      if (reducedMotion()) { finish(); return; }
       moveToken(runId, 1500, function () {
-        setService(false, "Crashed", "Incomplete save rolled back");
+        setService(false, "Crashed", "Incomplete save rolled back", "bad");
         flashCrash(true);
         setWallet(afterCrash.balanceCents, null);
-        els.walletSub.textContent = "No partial credit kept";
-        els.status.textContent = "The incomplete change was rolled back.";
         later(runId, 1100, function () {
           flashCrash(false);
           setService(true, "Retrying", "Same order again");
@@ -1069,12 +1014,10 @@
       hideToken();
       state.runId += 1;
       state.scene = scene;
-      const runId = state.runId;
-      if (scene === "opening") playOpening(runId);
-      else if (scene === "crash") playCrash(runId);
-      else playFix(runId);
+      if (scene === "opening") playOpening(state.runId);
+      else if (scene === "crash") playCrash(state.runId);
+      else playFix(state.runId);
     }
-
     function skipToResult() {
       if (!state.busy) return;
       clearTimers();
@@ -1086,72 +1029,54 @@
       else if (state.scene === "crash") showCrashResult(stories.crash);
       else showFixResult(stories.fix, stories.crash.final.balanceCents);
     }
-
+    function setAmount(cents, rerun) {
+      state.amountCents = cents;
+      setAmountButtons(cents);
+      if (rerun) startScene("opening");
+    }
     function restartAll() {
       closeReport();
-      state.amountCents = 5000;
-      els.amount.value = "5000";
+      setAmount(5000, false);
       startScene("opening");
     }
-
     function advance() {
       if (overlayOpen()) return;
-      if (state.busy) {
-        skipToResult();
-        return;
-      }
+      if (state.busy) { skipToResult(); return; }
       if (state.scene === "opening" || state.scene === "fix") startScene("crash");
       else startScene("fix");
     }
-
     function isTypingTarget(target) {
       if (!target) return false;
       const tag = target.tagName;
       return tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA" || target.isContentEditable;
     }
 
-    els.primary.addEventListener("click", function () {
-      if (state.busy) return;
-      advance();
-    });
+    els.primary.addEventListener("click", function () { if (!state.busy) advance(); });
     els.skip.addEventListener("click", skipToResult);
-    els.replay.addEventListener("click", function () {
-      if (state.busy) return;
-      startScene(state.scene);
-    });
+    els.replay.addEventListener("click", function () { if (!state.busy) startScene(state.scene); });
     els.viewReport.addEventListener("click", openReport);
     els.reportBtn.addEventListener("click", openReport);
     els.closeReport.addEventListener("click", closeReport);
-    els.overlay.addEventListener("click", function (event) {
-      if (event.target === els.overlay) closeReport();
-    });
+    els.overlay.addEventListener("click", function (event) { if (event.target === els.overlay) closeReport(); });
     els.restart.addEventListener("click", restartAll);
     els.full.addEventListener("click", function () {
       const node = document.documentElement;
       if (!document.fullscreenElement && node.requestFullscreen) node.requestFullscreen();
       else if (document.exitFullscreen) document.exitFullscreen();
     });
-    els.amount.addEventListener("change", function () {
-      state.amountCents = Number(els.amount.value);
-      startScene("opening");
+    els.amount.addEventListener("click", function (event) {
+      const button = event.target.closest("[data-value]");
+      if (!button) return;
+      setAmount(Number(button.getAttribute("data-value")), true);
     });
-
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape") {
-        if (overlayOpen()) {
-          event.preventDefault();
-          closeReport();
-        }
+        if (overlayOpen()) { event.preventDefault(); closeReport(); }
         return;
       }
       if (isTypingTarget(event.target) || overlayOpen()) return;
-      if (event.key === " " || event.code === "Space") {
-        event.preventDefault();
-        advance();
-      } else if (event.key === "r" || event.key === "R") {
-        event.preventDefault();
-        restartAll();
-      }
+      if (event.key === " " || event.code === "Space") { event.preventDefault(); advance(); }
+      else if (event.key === "r" || event.key === "R") { event.preventDefault(); restartAll(); }
     });
 
     startScene("opening");
