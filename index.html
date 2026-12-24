@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rewind · One sale. Two payouts.</title>
+  <style>
+    :root {
+      --bg: #f3f4f6;
+      --ink: #111827;
+      --muted: #4b5563;
+      --line: #d1d5db;
+      --line-strong: #9ca3af;
+      --card: #ffffff;
+      --violet: #6d28d9;
+      --violet-2: #5b21b6;
+      --coral: #be123c;
+      --emerald: #047857;
+      --focus: 0 0 0 2px #fff, 0 0 0 4px #6d28d9;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      font-family: ui-sans-serif, "Segoe UI", Helvetica, Arial, sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+      min-height: 100vh;
+    }
+    button, select { font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, select:focus-visible {
+      outline: none;
+      box-shadow: var(--focus);
+    }
+
+    .app {
+      width: min(1120px, calc(100% - 24px));
+      margin: 0 auto;
+      padding: 12px 0 16px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 0 10px;
+      border-bottom: 1px solid var(--line);
+    }
+    .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .mark { width: 22px; height: 22px; flex: none; }
+    .brand-name {
+      font-weight: 650;
+      letter-spacing: -0.02em;
+      font-size: 1rem;
+    }
+    .sandbox {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    .top-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+    .ghost {
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--ink);
+      border-radius: 4px;
+      padding: 6px 10px;
+      font-size: 0.84rem;
+    }
+    .ghost:hover { background: #f9fafb; }
+    .ghost[hidden] { display: none; }
+
+    .stage { padding-top: 14px; }
+    .headline-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: flex-end;
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(1.35rem, 2.2vw, 1.75rem);
+      font-weight: 650;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+    }
+    .context {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+      max-width: 42rem;
+      min-height: 2.4em;
+    }
+    .amount-picker { display: flex; flex-direction: column; gap: 4px; min-width: 120px; }
+    .amount-picker label {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    .amount-picker select {
+      border: 1px solid var(--line-strong);
+      border-radius: 4px;
+      padding: 6px 8px;
+      background: var(--card);
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .scene {
+      margin-top: 14px;
+      display: grid;
+      grid-template-columns: 1.25fr 0.75fr;
+      gap: 16px;
+      align-items: start;
+    }
+    .path-card, .check-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 12px;
+    }
+    .path-wrap { position: relative; height: 196px; }
+    .path-svg { width: 100%; height: 100%; display: block; }
+    .anchors {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+      margin-top: 4px;
+      padding-top: 8px;
+      border-top: 1px solid var(--line);
+    }
+    .anchor { text-align: left; }
+    .anchor .label {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    .anchor .figure {
+      margin-top: 2px;
+      font-size: 1.7rem;
+      font-weight: 650;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+    }
+    .anchor .sub { min-height: 1.15em; font-size: 0.78rem; color: var(--muted); }
+    .wallet-figure.bad, .check-balance.bad { color: var(--coral); }
+    .wallet-figure.good, .check-balance.good { color: var(--emerald); }
+
+    .check-card h2 {
+      margin: 0 0 10px;
+      font-size: 0.95rem;
+      font-weight: 650;
+    }
+    .check-grid { display: grid; gap: 0; }
+    .metric {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .metric .k { font-size: 0.84rem; color: var(--muted); }
+    .metric .v {
+      font-size: 1.15rem;
+      font-weight: 650;
+      font-variant-numeric: tabular-nums;
+    }
+    .decision {
+      margin-top: 10px;
+      padding: 8px 0 0;
+      font-weight: 650;
+    }
+    .decision.pass { color: var(--emerald); }
+    .decision.fail { color: var(--coral); }
+    .decision.wait { color: var(--muted); }
+    .note { margin: 10px 0 0; color: var(--muted); font-size: 0.82rem; line-height: 1.4; min-height: 2.5em; }
+    .compare { display: none; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
+    .compare.show { display: grid; }
+    .compare .metric { display: block; border-bottom: 0; padding: 0; }
+    .compare .metric .v { display: block; margin-top: 2px; }
+
+    .controls {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 48px;
+    }
+    .primary {
+      border: 0;
+      background: var(--violet);
+      color: #fff;
+      border-radius: 4px;
+      padding: 10px 14px;
+      font-weight: 650;
+      min-width: 148px;
+    }
+    .primary:hover { background: var(--violet-2); }
+    .primary:disabled { opacity: 0.5; cursor: default; }
+    .secondary-row { display: flex; gap: 8px; flex-wrap: wrap; min-height: 32px; align-items: center; }
+    .status-line { min-height: 1.25em; color: var(--muted); font-size: 0.86rem; }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(17, 24, 39, 0.4);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 20;
+    }
+    .overlay.open { display: flex; }
+    .dialog {
+      width: min(920px, 100%);
+      max-height: min(86vh, 760px);
+      overflow: auto;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 16px;
+    }
+    .dialog header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    .dialog h2 { margin: 0; font-size: 1.1rem; font-weight: 650; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    th, td {
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      padding: 7px 6px;
+      vertical-align: top;
+      font-variant-numeric: tabular-nums;
+    }
+    th { color: var(--muted); font-size: 0.75rem; font-weight: 600; }
+    .tag { font-weight: 650; }
+    .tag.pass { color: var(--emerald); }
+    .tag.fail { color: var(--coral); }
+    .history { margin-top: 12px; font-size: 0.82rem; color: var(--muted); }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0, 0, 0, 0); border: 0;
+    }
+    .token { opacity: 0; }
+    .crash-flash { opacity: 0; }
+    .retry-chip { opacity: 0; }
+    .service-ok { opacity: 1; }
+    .service-down { opacity: 0; }
+
+    @media (max-height: 760px) and (min-width: 861px) {
+      .path-wrap { height: 176px; }
+      .anchor .figure { font-size: 1.5rem; }
+    }
+    @media (max-width: 860px) {
+      .scene { grid-template-columns: 1fr; }
+      .headline-row { flex-direction: column; align-items: stretch; }
+      .path-wrap { height: 188px; }
+      .controls { flex-direction: column-reverse; align-items: stretch; }
+      .primary { width: 100%; }
+    }
+    @media (max-width: 520px) {
+      .app { width: calc(100% - 16px); }
+      .topbar { align-items: flex-start; flex-direction: column; }
+      .path-wrap { height: 156px; }
+      .anchor .figure { font-size: 1.25rem; }
+      .anchor .label, .anchor .sub { font-size: 0.7rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <svg class="mark" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="1" y="1" width="22" height="22" rx="3" fill="#111827"/>
+          <path d="M16 8.2A5.2 5.2 0 0 0 7.4 10" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>
+          <path d="M7 7.6v3.2h3.2" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M8 15.8A5.2 5.2 0 0 0 16.6 14" fill="none" stroke="#d1d5db" stroke-width="1.6" stroke-linecap="round"/>
+          <path d="M17 16.4v-3.2h-3.2" fill="none" stroke="#d1d5db" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div class="brand-name">Rewind</div>
+        <div class="sandbox">Sandbox</div>
+      </div>
+      <div class="top-actions">
+        <button class="ghost" id="btn-report" type="button">Test report</button>
+        <button class="ghost" id="btn-restart" type="button">Restart</button>
+        <button class="ghost" id="btn-full" type="button">Fullscreen</button>
+      </div>
+    </header>
+
+    <main class="stage">
+      <div class="headline-row">
+        <div>
+          <h1 id="headline">One sale. One payout.</h1>
+          <p class="context" id="context">A customer paid for one order. Sending the same order again left the seller with one payout.</p>
+        </div>
+        <div class="amount-picker">
+          <label for="amount">Order amount</label>
+          <select id="amount">
+            <option value="5000" selected>$50</option>
+            <option value="25000">$250</option>
+            <option value="100000">$1,000</option>
+          </select>
+        </div>
+      </div>
+
+      <section class="scene" aria-label="Marketplace release check">
+        <div class="path-card">
+          <div class="path-wrap">
+            <svg class="path-svg" viewBox="0 0 680 196" role="img" aria-labelledby="path-title">
+              <title id="path-title">Storefront, payment service, and seller wallet</title>
+              <path id="money-path" d="M168 92 H512" fill="none" stroke="none"/>
+              <path d="M168 92 H268" fill="none" stroke="#9ca3af" stroke-width="1.5"/>
+              <path d="M412 92 H500" fill="none" stroke="#9ca3af" stroke-width="1.5"/>
+              <path d="M258 87 L268 92 L258 97" fill="none" stroke="#9ca3af" stroke-width="1.5"/>
+              <path d="M490 87 L500 92 L490 97" fill="none" stroke="#9ca3af" stroke-width="1.5"/>
+
+              <g transform="translate(36 28)">
+                <rect x="8" y="46" width="116" height="86" fill="#fff" stroke="#111827" stroke-width="1.5"/>
+                <path d="M4 46 H128 L118 28 H14 Z" fill="#f3f4f6" stroke="#111827" stroke-width="1.5"/>
+                <rect x="22" y="62" width="28" height="22" fill="#f3f4f6" stroke="#111827" stroke-width="1.25"/>
+                <rect x="58" y="62" width="28" height="22" fill="#f3f4f6" stroke="#111827" stroke-width="1.25"/>
+                <rect x="50" y="96" width="28" height="36" fill="#fff" stroke="#111827" stroke-width="1.25"/>
+                <text x="66" y="42" text-anchor="middle" font-size="10" fill="#111827">Store</text>
+              </g>
+
+              <g id="service-ok" class="service-ok" transform="translate(268 40)">
+                <rect x="8" y="18" width="128" height="96" rx="2" fill="#fff" stroke="#111827" stroke-width="1.5"/>
+                <rect x="20" y="32" width="104" height="44" fill="#f3f4f6" stroke="#111827" stroke-width="1.25"/>
+                <circle cx="72" cy="94" r="6" fill="#fff" stroke="#111827" stroke-width="1.25"/>
+                <text x="72" y="58" text-anchor="middle" font-size="11" fill="#111827">Payment</text>
+              </g>
+              <g id="service-down" class="service-down" transform="translate(268 40)">
+                <rect x="8" y="18" width="128" height="96" rx="2" fill="#fff" stroke="#be123c" stroke-width="1.5"/>
+                <rect x="20" y="32" width="104" height="44" fill="#fff1f2" stroke="#be123c" stroke-width="1.25"/>
+                <path d="M48 42 L96 66 M96 42 L48 66" stroke="#be123c" stroke-width="1.5"/>
+                <circle cx="72" cy="94" r="6" fill="#fff" stroke="#be123c" stroke-width="1.25"/>
+                <text x="72" y="58" text-anchor="middle" font-size="11" fill="#be123c">Stopped</text>
+              </g>
+
+              <g transform="translate(500 48)">
+                <rect x="10" y="28" width="112" height="72" rx="2" fill="#fff" stroke="#111827" stroke-width="1.5"/>
+                <path d="M10 46 H122" stroke="#111827" stroke-width="1.25"/>
+                <rect x="86" y="54" width="44" height="24" fill="#f3f4f6" stroke="#111827" stroke-width="1.25"/>
+                <circle cx="108" cy="66" r="4" fill="#fff" stroke="#111827" stroke-width="1.25"/>
+                <rect x="24" y="16" width="52" height="18" fill="#fff" stroke="#111827" stroke-width="1.25"/>
+                <text x="66" y="118" text-anchor="middle" font-size="10" fill="#111827">Wallet</text>
+              </g>
+
+              <g id="crash-flash" class="crash-flash">
+                <rect x="274" y="56" width="132" height="100" fill="none" stroke="#be123c" stroke-width="1.5"/>
+              </g>
+              <g id="retry-chip" class="retry-chip">
+                <text x="556" y="28" text-anchor="middle" font-size="11" fill="#be123c">Retry credit</text>
+              </g>
+
+              <g id="token" class="token">
+                <circle r="7" fill="#111827"/>
+                <text y="3.5" text-anchor="middle" font-size="9" fill="#fff">$</text>
+              </g>
+            </svg>
+          </div>
+          <div class="anchors">
+            <div class="anchor">
+              <div class="label">Order</div>
+              <div class="figure" id="order-amount">$50</div>
+              <div class="sub" id="order-id">Order A-1042</div>
+            </div>
+            <div class="anchor">
+              <div class="label">Payment service</div>
+              <div class="figure" id="service-state" style="font-size:1.05rem;padding-top:8px;">Ready</div>
+              <div class="sub" id="service-sub">Waiting</div>
+            </div>
+            <div class="anchor">
+              <div class="label">Seller wallet</div>
+              <div class="figure wallet-figure" id="wallet-amount">$0</div>
+              <div class="sub" id="wallet-sub">No credit yet</div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="check-card">
+          <h2>Release check</h2>
+          <div class="check-grid">
+            <div class="metric">
+              <div class="k">Order</div>
+              <div class="v" id="check-order">$50</div>
+            </div>
+            <div class="metric">
+              <div class="k">Seller balance</div>
+              <div class="v check-balance" id="check-balance">$0</div>
+            </div>
+          </div>
+          <div class="decision wait" id="decision">Running check</div>
+          <div class="compare" id="compare">
+            <div class="metric">
+              <div class="k">Before fix</div>
+              <div class="v" id="before-amount">$0</div>
+            </div>
+            <div class="metric">
+              <div class="k">After fix</div>
+              <div class="v" id="after-amount">$0</div>
+            </div>
+          </div>
+          <p class="note" id="check-note">This sandbox uses a made-up order and a local seller ledger. No real money moves.</p>
+        </aside>
+      </section>
+
+      <div class="controls">
+        <div>
+          <div class="status-line" id="status-line">Checking a completed order.</div>
+          <div class="secondary-row">
+            <button class="ghost" id="btn-skip" type="button" hidden>Skip to result</button>
+            <button class="ghost" id="btn-replay" type="button" hidden>Replay this result</button>
+            <button class="ghost" id="btn-view-report" type="button" hidden>View the report</button>
+          </div>
+        </div>
+        <button class="primary" id="btn-primary" type="button">Simulate crash</button>
+      </div>
+    </main>
+  </div>
+
+  <div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="report-title" hidden>
+    <div class="dialog">
+      <header>
+        <h2 id="report-title">Test report</h2>
+        <button class="ghost" id="btn-close-report" type="button">Close</button>
+      </header>
+      <p class="note">Each row is a fresh isolated ledger. Amounts come from the recorded credits, not from the animation. A passing case needs one credit, the exact order amount, and a completion record.</p>
+      <div style="overflow:auto;margin-top:10px;">
+        <table>
+          <thead>
+            <tr>
+              <th>Handler</th>
+              <th>Case</th>
+              <th>Credits</th>
+              <th>Balance</th>
+              <th>Complete</th>
+              <th>Result</th>
+            </tr>
+          </thead>
+          <tbody id="report-body"></tbody>
+        </table>
+      </div>
+      <div class="history" id="report-history"></div>
+    </div>
+  </div>
+
+  <div class="sr-only" id="live" aria-live="polite"></div>
+
+  <script>
+  /* REWIND_ENGINE_START */
+  (function (root) {
+    const ORDER_ID = "A-1042";
+
+    function money(cents) {
+      const sign = cents < 0 ? "-" : "";
+      const abs = Math.abs(cents);
+      const dollars = Math.floor(abs / 100);
+      const rem = abs % 100;
+      const grouped = String(dollars).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+      return rem === 0 ? sign + "$" + grouped : sign + "$" + grouped + "." + String(rem).padStart(2, "0");
+    }
+
+    function createStore() {
+      return {
+        balanceCents: 0,
+        credits: [],
+        completed: Object.create(null),
+        history: []
+      };
+    }
+
+    function snapshot(store) {
+      return {
+        balanceCents: store.balanceCents,
+        creditCount: store.credits.length,
+        completed: Boolean(store.completed[ORDER_ID]),
+        credits: store.credits.map(function (c) { return { orderId: c.orderId, amountCents: c.amountCents }; })
+      };
+    }
+
+    function record(store, entry) {
+      store.history.push(entry);
+    }
+
+    function alreadyComplete(store, order) {
+      return Boolean(store.completed[order.id]);
+    }
+
+    function commitCredit(store, order) {
+      store.balanceCents += order.amountCents;
+      store.credits.push({ orderId: order.id, amountCents: order.amountCents });
+      record(store, { type: "credit", orderId: order.id, amountCents: order.amountCents, balanceCents: store.balanceCents });
+    }
+
+    function commitComplete(store, order) {
+      store.completed[order.id] = true;
+      record(store, { type: "complete", orderId: order.id });
+    }
+
+    function skipIfComplete(store, order) {
+      if (!alreadyComplete(store, order)) return false;
+      record(store, { type: "skip", orderId: order.id, reason: "already complete" });
+      return true;
+    }
+
+    const handlers = {
+      creditFirst: function (store, order, interruptAt) {
+        if (skipIfComplete(store, order)) return { interrupted: false, skipped: true };
+        if (interruptAt === "before") {
+          record(store, { type: "interrupt", at: "before" });
+          return { interrupted: true };
+        }
+        commitCredit(store, order);
+        if (interruptAt === "between") {
+          record(store, { type: "interrupt", at: "between" });
+          return { interrupted: true };
+        }
+        commitComplete(store, order);
+        if (interruptAt === "after") {
+          record(store, { type: "interrupt", at: "after" });
+          return { interrupted: true };
+        }
+        record(store, { type: "reply", orderId: order.id });
+        return { interrupted: false };
+      },
+      markerFirst: function (store, order, interruptAt) {
+        if (skipIfComplete(store, order)) return { interrupted: false, skipped: true };
+        if (interruptAt === "before") {
+          record(store, { type: "interrupt", at: "before" });
+          return { interrupted: true };
+        }
+        commitComplete(store, order);
+        if (interruptAt === "between") {
+          record(store, { type: "interrupt", at: "between" });
+          return { interrupted: true };
+        }
+        commitCredit(store, order);
+        if (interruptAt === "after") {
+          record(store, { type: "interrupt", at: "after" });
+          return { interrupted: true };
+        }
+        record(store, { type: "reply", orderId: order.id });
+        return { interrupted: false };
+      },
+      atomic: function (store, order, interruptAt) {
+        if (skipIfComplete(store, order)) return { interrupted: false, skipped: true };
+        if (interruptAt === "before") {
+          record(store, { type: "interrupt", at: "before" });
+          return { interrupted: true };
+        }
+        if (interruptAt === "between") {
+          record(store, { type: "begin", orderId: order.id });
+          record(store, { type: "interrupt", at: "between", rolledBack: true });
+          record(store, { type: "rollback", orderId: order.id });
+          return { interrupted: true, rolledBack: true };
+        }
+        const pendingBalance = store.balanceCents + order.amountCents;
+        const pendingCredits = store.credits.concat([{ orderId: order.id, amountCents: order.amountCents }]);
+        store.balanceCents = pendingBalance;
+        store.credits = pendingCredits;
+        store.completed[order.id] = true;
+        record(store, { type: "credit", orderId: order.id, amountCents: order.amountCents, balanceCents: store.balanceCents });
+        record(store, { type: "complete", orderId: order.id });
+        if (interruptAt === "after") {
+          record(store, { type: "interrupt", at: "after" });
+          return { interrupted: true };
+        }
+        record(store, { type: "reply", orderId: order.id });
+        return { interrupted: false };
+      }
+    };
+
+    const HANDLER_META = [
+      { id: "creditFirst", label: "Credit first, then record" },
+      { id: "markerFirst", label: "Record first, then credit" },
+      { id: "atomic", label: "Save both together" }
+    ];
+
+    const SCENARIOS = [
+      { id: "success", label: "One delivery", interruptAt: null, redeliver: false },
+      { id: "redelivery", label: "Same order sent again", interruptAt: null, redeliver: true },
+      { id: "interrupt_before", label: "Crash before any save", interruptAt: "before", redeliver: false },
+      { id: "interrupt_between", label: "Crash between the two saves", interruptAt: "between", redeliver: false },
+      { id: "interrupt_after", label: "Crash after saving, before reply", interruptAt: "after", redeliver: false }
+    ];
+
+    function runCase(handlerId, amountCents, scenarioId) {
+      const handler = handlers[handlerId];
+      const scenario = SCENARIOS.filter(function (s) { return s.id === scenarioId; })[0];
+      const store = createStore();
+      const order = { id: ORDER_ID, amountCents: amountCents };
+      const observations = [];
+
+      function deliver(interruptAt, phase) {
+        const before = snapshot(store);
+        const result = handler(store, order, interruptAt);
+        const after = snapshot(store);
+        observations.push({
+          phase: phase,
+          interruptAt: interruptAt,
+          before: before,
+          after: after,
+          result: result
+        });
+        return after;
+      }
+
+      if (scenario.id === "success") {
+        deliver(null, "deliver");
+      } else if (scenario.id === "redelivery") {
+        deliver(null, "deliver");
+        deliver(null, "redeliver");
+      } else {
+        deliver(scenario.interruptAt, "attempt");
+        const afterCrash = snapshot(store);
+        observations.push({ phase: "after-crash", after: afterCrash });
+        deliver(null, "retry");
+      }
+
+      const finalState = snapshot(store);
+      const expectedBalance = amountCents;
+      const pass = finalState.creditCount === 1 &&
+        finalState.balanceCents === expectedBalance &&
+        finalState.completed === true;
+
+      return {
+        handlerId: handlerId,
+        scenarioId: scenarioId,
+        orderId: ORDER_ID,
+        amountCents: amountCents,
+        expectedBalance: expectedBalance,
+        observations: observations,
+        history: store.history.slice(),
+        afterCrash: observations.filter(function (o) { return o.phase === "after-crash"; })[0] || null,
+        final: finalState,
+        pass: pass,
+        excessCents: finalState.balanceCents - expectedBalance
+      };
+    }
+
+    function runAll(amountCents) {
+      const results = [];
+      HANDLER_META.forEach(function (handler) {
+        SCENARIOS.forEach(function (scenario) {
+          results.push(runCase(handler.id, amountCents, scenario.id));
+        });
+      });
+      return results;
+    }
+
+    function storyRuns(amountCents) {
+      return {
+        opening: runCase("creditFirst", amountCents, "redelivery"),
+        crash: runCase("creditFirst", amountCents, "interrupt_between"),
+        fix: runCase("atomic", amountCents, "interrupt_between")
+      };
+    }
+
+    root.RewindEngine = {
+      ORDER_ID: ORDER_ID,
+      money: money,
+      handlers: HANDLER_META,
+      scenarios: SCENARIOS,
+      runCase: runCase,
+      runAll: runAll,
+      storyRuns: storyRuns
+    };
+  })(typeof window !== "undefined" ? window : globalThis);
+  /* REWIND_ENGINE_END */
+
+  (function () {
+    const engine = window.RewindEngine;
+    const els = {
+      headline: document.getElementById("headline"),
+      context: document.getElementById("context"),
+      amount: document.getElementById("amount"),
+      orderAmount: document.getElementById("order-amount"),
+      checkOrder: document.getElementById("check-order"),
+      wallet: document.getElementById("wallet-amount"),
+      checkBalance: document.getElementById("check-balance"),
+      walletSub: document.getElementById("wallet-sub"),
+      serviceState: document.getElementById("service-state"),
+      serviceSub: document.getElementById("service-sub"),
+      decision: document.getElementById("decision"),
+      note: document.getElementById("check-note"),
+      status: document.getElementById("status-line"),
+      primary: document.getElementById("btn-primary"),
+      skip: document.getElementById("btn-skip"),
+      replay: document.getElementById("btn-replay"),
+      viewReport: document.getElementById("btn-view-report"),
+      reportBtn: document.getElementById("btn-report"),
+      restart: document.getElementById("btn-restart"),
+      full: document.getElementById("btn-full"),
+      overlay: document.getElementById("overlay"),
+      closeReport: document.getElementById("btn-close-report"),
+      reportBody: document.getElementById("report-body"),
+      reportHistory: document.getElementById("report-history"),
+      compare: document.getElementById("compare"),
+      beforeAmount: document.getElementById("before-amount"),
+      afterAmount: document.getElementById("after-amount"),
+      live: document.getElementById("live"),
+      token: document.getElementById("token"),
+      path: document.getElementById("money-path"),
+      serviceOk: document.getElementById("service-ok"),
+      serviceDown: document.getElementById("service-down"),
+      crashFlash: document.getElementById("crash-flash"),
+      retryChip: document.getElementById("retry-chip")
+    };
+
+    const state = {
+      amountCents: 5000,
+      scene: "opening",
+      busy: false,
+      runId: 0,
+      lastCrashBalance: 0,
+      timers: []
+    };
+
+    function reducedMotion() {
+      return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    }
+
+    function overlayOpen() {
+      return els.overlay.classList.contains("open");
+    }
+
+    function clearTimers() {
+      state.timers.forEach(function (id) { clearTimeout(id); });
+      state.timers = [];
+    }
+
+    function later(runId, ms, fn) {
+      const id = setTimeout(function () {
+        if (runId !== state.runId) return;
+        fn();
+      }, ms);
+      state.timers.push(id);
+    }
+
+    function setDecision(kind, text) {
+      els.decision.className = "decision " + kind;
+      els.decision.textContent = text;
+    }
+
+    function setWallet(cents, tone) {
+      const text = engine.money(cents);
+      els.wallet.textContent = text;
+      els.checkBalance.textContent = text;
+      els.wallet.classList.remove("bad", "good");
+      els.checkBalance.classList.remove("bad", "good");
+      if (tone) {
+        els.wallet.classList.add(tone);
+        els.checkBalance.classList.add(tone);
+      }
+    }
+
+    function setOrder(cents) {
+      const text = engine.money(cents);
+      els.orderAmount.textContent = text;
+      els.checkOrder.textContent = text;
+    }
+
+    function setService(ok, label, sub) {
+      els.serviceOk.style.opacity = ok ? "1" : "0";
+      els.serviceDown.style.opacity = ok ? "0" : "1";
+      els.serviceState.textContent = label;
+      els.serviceSub.textContent = sub;
+    }
+
+    function announce(text) {
+      els.live.textContent = text;
+    }
+
+    function hideToken() {
+      els.token.style.opacity = "0";
+    }
+
+    function setRetryChip(on) {
+      els.retryChip.style.opacity = on ? "1" : "0";
+    }
+
+    function moveToken(runId, duration, done) {
+      if (reducedMotion() || duration <= 0) {
+        hideToken();
+        done();
+        return;
+      }
+      const path = els.path;
+      const length = path.getTotalLength();
+      const start = performance.now();
+      els.token.style.opacity = "1";
+      function frame(now) {
+        if (runId !== state.runId) return;
+        const t = Math.min(1, (now - start) / duration);
+        const point = path.getPointAtLength(length * t);
+        els.token.setAttribute("transform", "translate(" + point.x + " " + point.y + ")");
+        if (t < 1) requestAnimationFrame(frame);
+        else {
+          hideToken();
+          done();
+        }
+      }
+      requestAnimationFrame(frame);
+    }
+
+    function flashCrash(on) {
+      els.crashFlash.style.opacity = on ? "1" : "0";
+    }
+
+    function fillReport() {
+      const rows = engine.runAll(state.amountCents);
+      els.reportBody.innerHTML = rows.map(function (row) {
+        const handler = engine.handlers.filter(function (h) { return h.id === row.handlerId; })[0].label;
+        const scenario = engine.scenarios.filter(function (s) { return s.id === row.scenarioId; })[0].label;
+        return "<tr>" +
+          "<td>" + handler + "</td>" +
+          "<td>" + scenario + "</td>" +
+          "<td>" + row.final.creditCount + "</td>" +
+          "<td>" + engine.money(row.final.balanceCents) + "</td>" +
+          "<td>" + (row.final.completed ? "Yes" : "No") + "</td>" +
+          "<td><span class='tag " + (row.pass ? "pass" : "fail") + "'>" + (row.pass ? "Pass" : "Fail") + "</span></td>" +
+          "</tr>";
+      }).join("");
+
+      const crash = engine.runCase("creditFirst", state.amountCents, "interrupt_between");
+      const afterCrash = crash.afterCrash.after;
+      els.reportHistory.textContent =
+        "Crash replay for order " + crash.orderId +
+        ": after the interruption the ledger held " + engine.money(afterCrash.balanceCents) +
+        " with " + afterCrash.creditCount + " credit and " +
+        (afterCrash.completed ? "a" : "no") + " completion record. After retry the seller balance was " +
+        engine.money(crash.final.balanceCents) + ".";
+    }
+
+    function openReport() {
+      fillReport();
+      els.overlay.hidden = false;
+      els.overlay.classList.add("open");
+      els.closeReport.focus();
+    }
+
+    function closeReport() {
+      els.overlay.classList.remove("open");
+      els.overlay.hidden = true;
+    }
+
+    function setBusy(busy) {
+      state.busy = busy;
+      els.skip.hidden = !busy;
+      els.primary.disabled = busy;
+    }
+
+    function showOpeningResult(run) {
+      setOrder(run.amountCents);
+      setWallet(run.final.balanceCents, "good");
+      els.walletSub.textContent = "One credit recorded";
+      setService(true, "Ready", "Order completed");
+      setDecision("pass", "Check passed");
+      els.headline.textContent = "One sale. One payout.";
+      els.context.textContent = "A customer paid " + engine.money(run.amountCents) +
+        ". Sending the same order again left the seller with one payout.";
+      els.note.textContent = "The ordinary check passed. This is a sandbox with a made-up order. No real money moves.";
+      els.status.textContent = "The seller wallet matches the order.";
+      els.primary.textContent = "Simulate crash";
+      els.primary.disabled = false;
+      els.replay.hidden = false;
+      els.viewReport.hidden = true;
+      els.compare.classList.remove("show");
+      flashCrash(false);
+      setRetryChip(false);
+      announce("One sale. One payout. Seller balance " + engine.money(run.final.balanceCents) + ". Check passed.");
+    }
+
+    function showCrashResult(run) {
+      state.lastCrashBalance = run.final.balanceCents;
+      setOrder(run.amountCents);
+      setWallet(run.final.balanceCents, "bad");
+      els.walletSub.textContent = engine.money(run.excessCents) + " extra from the retry";
+      setService(true, "Retried", "Same order sent twice");
+      setDecision("fail", "Release blocked");
+      els.headline.textContent = "One sale. Two payouts.";
+      els.context.textContent = "The payment service credited the seller, crashed before recording the finish, then tried the same order again.";
+      els.note.textContent = "This is a simulated pre-release decision in the sandbox. Rewind did not block a real software change.";
+      els.status.textContent = "The extra credit came from the retry, not from a second sale.";
+      els.primary.textContent = "Test the fix";
+      els.primary.disabled = false;
+      els.replay.hidden = false;
+      els.viewReport.hidden = true;
+      els.compare.classList.remove("show");
+      flashCrash(false);
+      setRetryChip(true);
+      announce("One sale. Two payouts. Seller balance " + engine.money(run.final.balanceCents) + ". Release blocked.");
+    }
+
+    function showFixResult(run, crashBalance) {
+      setOrder(run.amountCents);
+      setWallet(run.final.balanceCents, "good");
+      els.walletSub.textContent = "One credit recorded";
+      setService(true, "Ready", "Retry kept one payout");
+      setDecision("pass", "Check passed");
+      els.headline.textContent = "Same crash. One payout.";
+      els.context.textContent = "The developer supplied a sample fix that saves the credit and the receipt together. Rewind tested that fix. It does not rewrite the marketplace application.";
+      els.note.textContent = "Before the fix the seller had " + engine.money(crashBalance) +
+        ". After the sample fix the seller has " + engine.money(run.final.balanceCents) + ".";
+      els.status.textContent = "Same crash point. One payout remained.";
+      els.primary.textContent = "Simulate crash";
+      els.primary.disabled = false;
+      els.replay.hidden = false;
+      els.viewReport.hidden = false;
+      els.compare.classList.add("show");
+      els.beforeAmount.textContent = engine.money(crashBalance);
+      els.afterAmount.textContent = engine.money(run.final.balanceCents);
+      flashCrash(false);
+      setRetryChip(false);
+      announce("Same crash. One payout. Seller balance " + engine.money(run.final.balanceCents) + ". Check passed.");
+    }
+
+    function playOpening(runId) {
+      const run = engine.storyRuns(state.amountCents).opening;
+      setBusy(true);
+      els.replay.hidden = true;
+      els.viewReport.hidden = true;
+      els.compare.classList.remove("show");
+      setOrder(run.amountCents);
+      setWallet(0, null);
+      els.walletSub.textContent = "No credit yet";
+      setService(true, "Working", "First delivery");
+      setDecision("wait", "Running check");
+      els.headline.textContent = "One sale. One payout.";
+      els.context.textContent = "A customer paid " + engine.money(run.amountCents) + ". The seller wallet updates as the order is delivered.";
+      els.note.textContent = "This sandbox uses a made-up order and a local seller ledger. No real money moves.";
+      els.status.textContent = "Delivering the order.";
+      els.primary.textContent = "Simulate crash";
+      flashCrash(false);
+      setRetryChip(false);
+
+      const finish = function () {
+        if (runId !== state.runId) return;
+        setBusy(false);
+        showOpeningResult(run);
+      };
+
+      if (reducedMotion()) {
+        finish();
+        return;
+      }
+
+      moveToken(runId, 1800, function () {
+        const first = run.observations[0].after.balanceCents;
+        setWallet(first, null);
+        els.walletSub.textContent = "First delivery";
+        setService(true, "Working", "Same order again");
+        els.status.textContent = "Sending the same order again.";
+        later(runId, 500, function () {
+          moveToken(runId, 1800, finish);
+        });
+      });
+    }
+
+    function playCrash(runId) {
+      const run = engine.storyRuns(state.amountCents).crash;
+      const afterCrash = run.afterCrash.after;
+      setBusy(true);
+      els.replay.hidden = true;
+      els.viewReport.hidden = true;
+      els.compare.classList.remove("show");
+      setOrder(run.amountCents);
+      setWallet(0, null);
+      els.walletSub.textContent = "Fresh wallet";
+      setService(true, "Working", "Fresh isolated run");
+      setDecision("wait", "Running check");
+      els.headline.textContent = "One sale. Two payouts.";
+      els.context.textContent = "This run starts from an empty wallet. The order amount stays " + engine.money(run.amountCents) + ".";
+      els.note.textContent = "The order amount stays the same. Any extra wallet credit comes from a retry.";
+      els.status.textContent = "Replaying the same order.";
+      els.primary.textContent = "Test the fix";
+      flashCrash(false);
+      setRetryChip(false);
+
+      const finish = function () {
+        if (runId !== state.runId) return;
+        setBusy(false);
+        showCrashResult(run);
+      };
+
+      if (reducedMotion()) {
+        finish();
+        return;
+      }
+
+      moveToken(runId, 1700, function () {
+        setWallet(afterCrash.balanceCents, null);
+        els.walletSub.textContent = "Credit arrived";
+        setService(false, "Crashed", "Finish was not recorded");
+        flashCrash(true);
+        els.status.textContent = "The service crashed after crediting the seller.";
+        later(runId, 1100, function () {
+          flashCrash(false);
+          setService(true, "Retrying", "Same order, second attempt");
+          setRetryChip(true);
+          els.status.textContent = "The retry is sending the same order again.";
+          moveToken(runId, 1700, finish);
+        });
+      });
+    }
+
+    function playFix(runId) {
+      const stories = engine.storyRuns(state.amountCents);
+      const run = stories.fix;
+      const crashBalance = stories.crash.final.balanceCents;
+      const afterCrash = run.afterCrash.after;
+      setBusy(true);
+      els.replay.hidden = true;
+      els.viewReport.hidden = true;
+      setOrder(run.amountCents);
+      setWallet(0, null);
+      els.walletSub.textContent = "Fresh wallet";
+      setService(true, "Working", "Sample fix in place");
+      setDecision("wait", "Running check");
+      els.headline.textContent = "Same crash. One payout.";
+      els.context.textContent = "The developer supplied a sample fix. Rewind is testing it with the same order, amount, and crash point.";
+      els.note.textContent = "The sample fix saves the credit and the receipt together. An incomplete save is rolled back.";
+      els.status.textContent = "Saving the credit and the receipt together.";
+      els.primary.textContent = "Simulate crash";
+      els.compare.classList.add("show");
+      els.beforeAmount.textContent = engine.money(crashBalance);
+      els.afterAmount.textContent = "—";
+      flashCrash(false);
+      setRetryChip(false);
+
+      const finish = function () {
+        if (runId !== state.runId) return;
+        setBusy(false);
+        showFixResult(run, crashBalance);
+      };
+
+      if (reducedMotion()) {
+        finish();
+        return;
+      }
+
+      moveToken(runId, 1500, function () {
+        setService(false, "Crashed", "Incomplete save rolled back");
+        flashCrash(true);
+        setWallet(afterCrash.balanceCents, null);
+        els.walletSub.textContent = "No partial credit kept";
+        els.status.textContent = "The incomplete change was rolled back.";
+        later(runId, 1100, function () {
+          flashCrash(false);
+          setService(true, "Retrying", "Same order again");
+          moveToken(runId, 1700, finish);
+        });
+      });
+    }
+
+    function startScene(scene) {
+      clearTimers();
+      hideToken();
+      state.runId += 1;
+      state.scene = scene;
+      const runId = state.runId;
+      if (scene === "opening") playOpening(runId);
+      else if (scene === "crash") playCrash(runId);
+      else playFix(runId);
+    }
+
+    function skipToResult() {
+      if (!state.busy) return;
+      clearTimers();
+      hideToken();
+      state.runId += 1;
+      setBusy(false);
+      const stories = engine.storyRuns(state.amountCents);
+      if (state.scene === "opening") showOpeningResult(stories.opening);
+      else if (state.scene === "crash") showCrashResult(stories.crash);
+      else showFixResult(stories.fix, stories.crash.final.balanceCents);
+    }
+
+    function restartAll() {
+      closeReport();
+      state.amountCents = 5000;
+      els.amount.value = "5000";
+      startScene("opening");
+    }
+
+    function advance() {
+      if (overlayOpen()) return;
+      if (state.busy) {
+        skipToResult();
+        return;
+      }
+      if (state.scene === "opening" || state.scene === "fix") startScene("crash");
+      else startScene("fix");
+    }
+
+    function isTypingTarget(target) {
+      if (!target) return false;
+      const tag = target.tagName;
+      return tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA" || target.isContentEditable;
+    }
+
+    els.primary.addEventListener("click", function () {
+      if (state.busy) return;
+      advance();
+    });
+    els.skip.addEventListener("click", skipToResult);
+    els.replay.addEventListener("click", function () {
+      if (state.busy) return;
+      startScene(state.scene);
+    });
+    els.viewReport.addEventListener("click", openReport);
+    els.reportBtn.addEventListener("click", openReport);
+    els.closeReport.addEventListener("click", closeReport);
+    els.overlay.addEventListener("click", function (event) {
+      if (event.target === els.overlay) closeReport();
+    });
+    els.restart.addEventListener("click", restartAll);
+    els.full.addEventListener("click", function () {
+      const node = document.documentElement;
+      if (!document.fullscreenElement && node.requestFullscreen) node.requestFullscreen();
+      else if (document.exitFullscreen) document.exitFullscreen();
+    });
+    els.amount.addEventListener("change", function () {
+      state.amountCents = Number(els.amount.value);
+      startScene("opening");
+    });
+
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") {
+        if (overlayOpen()) {
+          event.preventDefault();
+          closeReport();
+        }
+        return;
+      }
+      if (isTypingTarget(event.target) || overlayOpen()) return;
+      if (event.key === " " || event.code === "Space") {
+        event.preventDefault();
+        advance();
+      } else if (event.key === "r" || event.key === "R") {
+        event.preventDefault();
+        restartAll();
+      }
+    });
+
+    startScene("opening");
+  })();
+  </script>
+</body>
+</html>
