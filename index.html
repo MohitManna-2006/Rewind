@@ -8,7 +8,7 @@
     :root {
       --bg: #f3f4f8;
       --ink: #111827;
-      --muted: #6b7280;
+      --muted: #4b5563;
       --line: #e5e7eb;
       --card: #ffffff;
       --violet: #6d4aff;
@@ -28,14 +28,14 @@
       min-height: 100vh;
     }
     button { font: inherit; cursor: pointer; }
-    button:focus-visible { outline: none; box-shadow: var(--focus); }
+    button:focus-visible, .tl:focus-visible, summary:focus-visible { outline: none; box-shadow: var(--focus); }
 
     .topbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding: 12px 22px;
+      padding: 10px 22px;
       background: #fff;
       border-bottom: 1px solid var(--line);
     }
@@ -44,7 +44,7 @@
     .brand-name { font-weight: 750; letter-spacing: -0.03em; font-size: 1.05rem; }
     .pill {
       font-size: 0.75rem;
-      color: #4b5563;
+      color: #374151;
       background: #f3f4f6;
       border-radius: 999px;
       padding: 4px 9px;
@@ -54,35 +54,51 @@
       border: 0;
       background: transparent;
       color: #374151;
-      min-height: 34px;
+      min-height: 40px;
       border-radius: 8px;
       display: inline-flex;
       align-items: center;
       gap: 6px;
       padding: 0 8px;
     }
-    .icon-btn { width: 34px; justify-content: center; padding: 0; }
+    .icon-btn { width: 40px; justify-content: center; padding: 0; }
     .icon-btn:hover, .text-btn:hover { background: #f3f4f6; }
     .text-btn { font-size: 0.9rem; }
 
-    .app { width: min(1080px, calc(100% - 28px)); margin: 0 auto; padding: 22px 0 18px; }
+    .app { width: min(1140px, calc(100% - 28px)); margin: 0 auto; padding: 14px 0 12px; }
     .intro {
       display: flex;
       justify-content: space-between;
       gap: 18px;
       align-items: flex-end;
     }
-    .crumb {
-      display: flex;
+    .change-line {
+      display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
+      border: 0;
+      background: transparent;
+      color: #374151;
+      font-size: 0.92rem;
+      padding: 0;
+      min-height: 32px;
+      margin-bottom: 6px;
+    }
+    .change-line svg { width: 16px; height: 16px; color: var(--violet); }
+    .change-line strong { color: var(--ink); font-weight: 650; }
+    .change-line .quiet { color: var(--violet-2); font-weight: 650; }
+    .kicker {
+      display: none;
+      margin: 0 0 4px;
       color: var(--muted);
       font-size: 0.82rem;
-      margin-bottom: 8px;
+      font-weight: 650;
+      letter-spacing: 0.01em;
     }
+    .kicker.show { display: block; }
     h1 {
       margin: 0;
-      font-size: clamp(1.8rem, 3.4vw, 2.55rem);
+      font-size: 40px;
       letter-spacing: -0.045em;
       line-height: 1.05;
       font-weight: 750;
@@ -90,7 +106,7 @@
     h1 .accent { color: var(--violet); }
     h1 .bad { color: var(--coral); }
     h1 .good { color: var(--emerald); }
-    .context { margin: 8px 0 0; color: var(--muted); font-size: 0.98rem; min-height: 1.4em; }
+    .context { margin: 8px 0 0; color: #374151; font-size: 17px; min-height: 1.45em; max-width: 62ch; }
     .amount-picker { text-align: right; }
     .amount-picker .label { display: block; color: var(--muted); font-size: 0.8rem; margin-bottom: 6px; }
     .seg {
@@ -104,9 +120,9 @@
     .seg button {
       border: 0;
       background: transparent;
-      color: #6b7280;
+      color: #4b5563;
       min-width: 64px;
-      min-height: 32px;
+      min-height: 40px;
       border-radius: 9px;
       font-variant-numeric: tabular-nums;
       font-weight: 650;
@@ -118,78 +134,148 @@
     }
 
     .card {
-      margin-top: 18px;
+      margin-top: 14px;
       background: var(--card);
       border: 1px solid #eceef3;
       border-radius: 18px;
       box-shadow: 0 10px 30px rgba(17, 24, 39, 0.05);
       overflow: hidden;
     }
-    .path-wrap { height: 252px; padding: 10px 18px 0; }
+    .path-wrap { height: 188px; padding: 6px 18px 0; }
     .path-svg { width: 100%; height: 100%; display: block; overflow: visible; }
     .metrics {
       display: grid;
       grid-template-columns: 1fr 1fr 1fr;
       gap: 12px;
-      padding: 4px 28px 18px;
+      padding: 2px 28px 12px;
       text-align: center;
     }
-    .metrics .k { color: var(--muted); font-size: 0.86rem; }
+    .metrics .k { color: var(--muted); font-size: 0.9rem; }
     .metrics .v {
-      margin-top: 4px;
-      font-size: 2rem;
+      margin-top: 2px;
+      font-size: 44px;
       font-weight: 750;
       letter-spacing: -0.04em;
       font-variant-numeric: tabular-nums;
+      line-height: 1.05;
     }
-    .status-pill {
+    .status-pill, .receipt-pill {
       display: inline-flex;
       align-items: center;
       gap: 6px;
       margin-top: 6px;
       border-radius: 999px;
       padding: 4px 10px 4px 8px;
-      font-size: 0.82rem;
+      font-size: 0.86rem;
       font-weight: 650;
       background: #f3f4f6;
-      color: #4b5563;
+      color: #374151;
     }
-    .status-pill svg { width: 14px; height: 14px; flex: none; }
-    .status-pill.good { background: #ecfdf5; color: var(--emerald); }
-    .status-pill.bad { background: #fff1f2; color: var(--coral); }
+    .status-pill svg, .receipt-pill svg { width: 14px; height: 14px; flex: none; }
+    .status-pill.good, .receipt-pill.good { background: #ecfdf5; color: #047857; }
+    .status-pill.bad, .receipt-pill.bad { background: #fff1f2; color: #be123c; }
     .wallet-figure.bad { color: var(--coral); }
     .wallet-figure.good { color: var(--emerald); }
+
+    .compare-stage { display: none; padding: 10px 18px 4px; }
+    .compare-stage.show { display: block; }
+    .stage-single.hide { display: none; }
+    .compare-order {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.95rem;
+      margin-bottom: 10px;
+    }
+    .compare-order strong {
+      display: block;
+      color: var(--ink);
+      font-size: 24px;
+      letter-spacing: -0.04em;
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+    .lanes {
+      display: grid;
+      grid-template-columns: 1fr 1px 1fr;
+      gap: 18px;
+      align-items: stretch;
+    }
+    .lane-rule { background: #eceef3; }
+    .lane { text-align: center; min-width: 0; }
+    .lane-label {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .lane-art { width: min(240px, 100%); height: 72px; display: block; margin: 0 auto; }
+    .lane-balance {
+      margin-top: 4px;
+      font-size: 40px;
+      font-weight: 750;
+      letter-spacing: -0.04em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+    }
+    .lane-balance.bad { color: var(--coral); }
+    .lane-balance.good { color: var(--emerald); }
+    .lane-status {
+      margin-top: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.95rem;
+      font-weight: 700;
+    }
+    .lane-status.bad { color: #be123c; }
+    .lane-status.good { color: #047857; }
+    .compare-table {
+      display: none;
+      width: min(640px, 100%);
+      margin: 8px auto 2px;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    .compare-table.show { display: table; }
+    .compare-table th, .compare-table td {
+      border-bottom: 1px solid var(--line);
+      padding: 4px 8px;
+      text-align: left;
+      font-variant-numeric: tabular-nums;
+    }
+    .compare-table th { color: var(--muted); font-size: 0.8rem; font-weight: 650; }
 
     .card-foot {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 16px;
-      padding: 14px 18px;
+      padding: 12px 18px;
       border-top: 1px solid var(--line);
     }
     .decision-block { display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
     .decision-icon {
       width: 28px; height: 28px; border-radius: 999px;
       display: grid; place-items: center; flex: none; margin-top: 1px;
-      background: #f3f4f6; color: #6b7280; font-weight: 800;
+      background: #f3f4f6; color: #4b5563; font-weight: 800;
     }
     .decision-icon.pass { background: #ecfdf5; color: var(--emerald); }
     .decision-icon.fail { background: #fff1f2; color: var(--coral); }
     .decision { font-weight: 750; }
-    .decision.pass { color: var(--ink); }
-    .decision.fail { color: var(--ink); }
-    .note { margin: 3px 0 0; color: var(--muted); font-size: 0.86rem; }
-    .compare { display: none; gap: 14px; margin-top: 6px; color: var(--muted); font-size: 0.84rem; }
-    .compare.show { display: flex; }
-    .compare strong { color: var(--ink); font-variant-numeric: tabular-nums; }
-    .foot-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+    .note { margin: 3px 0 0; color: var(--muted); font-size: 0.92rem; min-height: 1.3em; }
+    .scan-meter { display: none; margin-top: 8px; }
+    .scan-meter.show { display: block; }
+    .scan-meter .bar {
+      height: 4px; border-radius: 999px; background: #e8eaf1; overflow: hidden; margin-top: 6px;
+    }
+    .scan-meter .bar div { height: 100%; width: 0; background: var(--violet); }
+    .foot-actions { display: flex; align-items: center; gap: 8px; flex: none; flex-wrap: wrap; justify-content: flex-end; }
     .ghost {
       border: 1px solid var(--line);
       background: #fff;
       color: var(--ink);
       border-radius: 10px;
-      min-height: 40px;
+      min-height: 42px;
       padding: 0 12px;
       display: inline-flex;
       align-items: center;
@@ -197,14 +283,14 @@
     }
     .ghost svg, .primary svg { width: 15px; height: 15px; flex: none; }
     .ghost:hover { background: #f9fafb; }
-    .ghost[hidden] { display: none; }
+    .ghost[hidden], .primary[hidden], .link-btn[hidden] { display: none; }
     .primary {
       border: 0;
       background: var(--violet);
       color: #fff;
       border-radius: 10px;
-      min-height: 40px;
-      padding: 0 14px;
+      min-height: 44px;
+      padding: 0 16px;
       font-weight: 700;
       display: inline-flex;
       align-items: center;
@@ -217,9 +303,9 @@
       display: flex;
       justify-content: space-between;
       gap: 12px;
-      margin-top: 12px;
+      margin-top: 10px;
       color: var(--muted);
-      font-size: 0.8rem;
+      font-size: 0.82rem;
     }
     .hint {
       background: #fff;
@@ -238,14 +324,14 @@
       background: #fff; border-radius: 14px; padding: 16px;
     }
     .dialog header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-    .dialog h2 { margin: 0; font-size: 1.1rem; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    .dialog h2 { margin: 0; font-size: 1.15rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
     th, td { border-bottom: 1px solid var(--line); text-align: left; padding: 7px 6px; font-variant-numeric: tabular-nums; }
     th { color: var(--muted); font-size: 0.75rem; }
     .tag { font-weight: 700; }
     .tag.pass { color: var(--emerald); }
     .tag.fail { color: var(--coral); }
-    .history { margin-top: 12px; font-size: 0.82rem; color: var(--muted); }
+    .history { margin-top: 12px; font-size: 0.86rem; color: var(--muted); }
     .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
     .token { opacity: 0; transition: opacity 160ms ease; }
     .crash-flash, .retry-chip { opacity: 0; transition: opacity 180ms ease; }
@@ -253,25 +339,425 @@
     .service-ok { opacity: 1; }
     .service-down { opacity: 0; }
 
+    .player {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px 2px;
+      border-top: 1px solid var(--line);
+    }
+    .player .icon-btn { border: 1px solid var(--line); background: #fff; }
+    .player .icon-btn:disabled { opacity: 0.5; cursor: default; }
+    .player .icon-btn svg { width: 14px; height: 14px; }
+    .tl {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+      height: 50px;
+      border-radius: 8px;
+      touch-action: none;
+      cursor: pointer;
+      outline: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .tl[aria-disabled="true"] { cursor: default; }
+    .tl-rail {
+      position: absolute; left: 10px; right: 10px; top: 12px; height: 4px;
+      border-radius: 999px; background: #e8eaf1; overflow: hidden;
+    }
+    .tl-fill { height: 100%; width: 0; background: var(--violet); }
+    .tl-marks { position: absolute; left: 10px; right: 10px; top: 0; bottom: 0; pointer-events: none; }
+    .tl-mark {
+      position: absolute; top: 10px; width: 8px; height: 8px; margin-left: -4px;
+      border-radius: 999px; background: #fff; border: 2px solid #c4b5fd;
+    }
+    .tl-mark.done { background: var(--violet); border-color: var(--violet); }
+    .tl-mark.crash { width: 12px; height: 12px; margin-left: -6px; top: 8px; border-color: var(--coral); background: #fff1f2; }
+    .tl-mark.crash.done { background: var(--coral); }
+    .tl-mark.result { border-radius: 3px; }
+    .tl-mark.current { box-shadow: 0 0 0 3px rgba(109, 74, 255, 0.28); }
+    .tl-tag {
+      position: absolute; top: 28px; transform: translateX(-50%);
+      font-size: 15px; font-weight: 700; white-space: nowrap; color: var(--violet);
+    }
+    .tl-tag.start { transform: translateX(0); }
+    .tl-tag.end { transform: translateX(-100%); }
+    .tl-tag.crash { color: var(--coral); }
+    .tl-thumb {
+      position: absolute; top: 5px; left: 10px; width: 18px; height: 18px; margin-left: -9px;
+      border-radius: 999px; background: #fff; border: 2px solid var(--violet);
+      box-shadow: 0 1px 3px rgba(17, 24, 39, 0.18);
+    }
+    .tl[aria-disabled="true"] .tl-thumb { border-color: #c4b5fd; }
+    .speed { display: inline-flex; gap: 2px; }
+    .speed button {
+      border: 1px solid var(--line);
+      background: #fff;
+      min-width: 40px;
+      min-height: 36px;
+      border-radius: 8px;
+      color: #4b5563;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+    .speed button[aria-pressed="true"] { color: var(--ink); border-color: #c4b5fd; background: #f5f3ff; }
+    .caption-line {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 4px 18px 8px;
+      min-height: 3.1em;
+    }
+    .caption-line .cap {
+      font-size: 16px;
+      color: var(--ink);
+      line-height: 1.35;
+    }
+    .caption-line .cap.crash { color: #be123c; }
+    .caption-line .step {
+      color: var(--muted);
+      font-size: 0.8rem;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .scan-dialog, .pr-dialog { width: min(680px, 100%); }
+    .scan-bar, .report-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+    .scan-bar .seg button, .report-bar .seg button { min-width: 0; padding: 0 12px; }
+    .scan-progress { height: 4px; border-radius: 999px; background: #e8eaf1; margin-top: 12px; overflow: hidden; }
+    .scan-progress div { height: 100%; width: 0; background: var(--violet); }
+    .scan-progress.found div { background: var(--coral); }
+    .scan-progress.clean div { background: var(--emerald); }
+    .scan-summary { margin: 10px 0 4px; font-weight: 650; min-height: 1.4em; }
+    .scan-grid td { padding: 5px 4px; }
+    .scan-grid td:first-child { color: var(--ink); }
+    .case-btn {
+      width: 100%; min-height: 40px; border-radius: 9px; border: 1px solid var(--line);
+      background: #fff; color: var(--muted); font-weight: 650; font-size: 0.8rem;
+      font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    }
+    .case-btn:hover:not(:disabled) { background: #f9fafb; }
+    .case-btn:disabled { cursor: default; }
+    .case-btn.checking { color: var(--violet); border-color: #c4b5fd; background: #f5f3ff; }
+    .case-btn.pass { color: var(--emerald); }
+    .case-btn.fail { color: var(--coral); background: #fff1f2; border-color: #fecdd3; }
+    .link-btn { border: 0; background: none; color: var(--violet-2); font-weight: 650; padding: 2px 0; border-radius: 4px; text-underline-offset: 3px; }
+    .link-btn:hover { text-decoration: underline; }
+    .report-row { cursor: pointer; }
+    .report-detail { display: none; background: #f9fafb; }
+    .report-detail.open { display: table-row; }
+    .pr-meta { color: var(--muted); font-size: 0.9rem; margin: 0 0 8px; }
+    .pr-icon { width: 16px; height: 16px; margin-right: 8px; vertical-align: -2px; color: var(--violet); }
+    .pr-branch { display: inline-flex; align-items: center; gap: 6px; }
+    .pr-row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+    .pr-status { font-weight: 750; }
+    .pr-status.fail { color: var(--coral); }
+    .pr-status.pass { color: var(--emerald); }
+    .filter-label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 0.88rem; }
+
+    #rw-evidence { margin-top: 16px; max-width: 46ch; }
+    #rw-evidence summary { cursor: pointer; font-weight: 650; color: #5236cf; }
+    #rw-evidence p, #rw-evidence li { font-size: 0.92rem; color: #374151; }
+    #rw-evidence ul { margin: 8px 0; padding-left: 18px; }
+    #rw-evidence .ev-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    #rw-evidence button { min-height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid #ddd6fe; background: #fff; color: #3f2bb8; font-weight: 650; }
+    #rw-guide [hidden], #rw-evidence[hidden], #rw-ai[hidden] { display: none !important; }
+
     @media (max-width: 860px) {
       .intro, .card-foot, .page-foot { flex-direction: column; align-items: stretch; }
       .amount-picker { text-align: left; }
-      .path-wrap { height: 214px; }
-      .metrics { grid-template-columns: 1fr; text-align: left; padding: 8px 18px 16px; }
+      .path-wrap { height: 168px; }
+      .metrics { grid-template-columns: 1fr 1.2fr 1fr; text-align: center; padding: 4px 10px 12px; }
+      .metrics .v, .lane-balance { font-size: 32px; }
+      h1 { font-size: 30px; }
       .foot-actions { width: 100%; }
       .primary { flex: 1; justify-content: center; }
+      .lanes { grid-template-columns: 1fr; gap: 10px; }
+      .lane-rule { display: none; }
+      .lane {
+        display: grid;
+        grid-template-columns: 92px 1fr auto;
+        gap: 10px;
+        align-items: center;
+        text-align: left;
+        padding: 8px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .lane-label { grid-column: 1 / -1; margin: 0; }
+      .lane-art { width: 92px; height: 64px; margin: 0; }
+      .lane-balance { margin: 0; font-size: 28px; text-align: right; }
+      .player { flex-wrap: wrap; }
+      .player .tl { order: 5; flex: 1 1 100%; width: 100%; }
+      .player .speed { margin-left: auto; }
+      .caption-line { flex-direction: column; gap: 2px; }
     }
     @media (max-width: 560px) {
-      .topbar { padding: 10px 12px; }
+      .topbar { padding: 8px 12px; }
       .pill { display: none; }
-      .metrics .v { font-size: 1.6rem; }
+      .hint { display: none; }
+      .context { font-size: 16px; }
+      .app { padding-top: 8px; }
+      .change-line { font-size: 0.84rem; margin-bottom: 4px; }
+      h1 { font-size: 28px; }
+      .path-wrap { height: 118px; }
+      .metrics { padding: 2px 10px 8px; }
+      .metrics .v, .lane-balance { font-size: 28px; }
+      .caption-line { min-height: 1.5em; padding: 2px 12px 6px; }
+      .card-foot { padding: 8px 12px; }
+      .page-foot { margin-top: 6px; }
+      .tl-tag { display: none; }
+      .tl { height: 28px; }
+    }
+    @media (max-height: 760px) {
+      .app { padding-top: 8px; }
+      .path-wrap { height: 148px; }
+      h1 { font-size: 32px; }
+      .metrics .v { font-size: 34px; }
+      .card { margin-top: 8px; }
+      .lane-art { height: 46px; }
+      .lane-balance { font-size: 30px; }
+      .lane-label { margin-bottom: 4px; }
+      .compare-order { margin-bottom: 2px; }
+      .compare-order strong { font-size: 20px; }
+      .compare-table { margin-top: 4px; }
+      .compare-table th, .compare-table td { padding: 2px 8px; }
+      .caption-line { min-height: 1.5em; padding-bottom: 2px; }
+      .card-foot { padding: 8px 16px; }
+      .page-foot { margin-top: 4px; }
+      .compare-stage { padding: 4px 16px 2px; }
+      .lane-status { margin-top: 2px; }
+      .tl-tag { font-size: 13px; }
+      body.is-compare .page-foot { display: none; }
     }
     @media (prefers-reduced-motion: reduce) {
       .token, .crash-flash, .retry-chip, .service-ok, .service-down { transition: none; }
     }
+
+/* The walkthrough is separate from the live payment and report views. */
+#rw-open, #rw-explain, #rw-guide { --rw-indigo:var(--violet,#6241ec);--rw-ink:#17182c;--rw-text:#51556d; }
+#rw-open {font-weight:500;color:#3f4356;white-space:nowrap}
+#rw-open:hover {color:var(--rw-indigo);background:#f2efff}
+#rw-open svg {height:17px;width:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#rw-open:disabled {opacity:.55;cursor:default}
+.rw-decision-head {display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 12px}
+#rw-explain{background:none;color:#5236cf;cursor:pointer;border:none;border-radius:4px;font-size:.89rem;line-height:1.4;letter-spacing:-.015em;font-weight:600;text-underline-offset:3px;padding:1px 0}
+#rw-explain:hover {text-decoration:underline}
+#rw-explain[hidden]{display:none}
+body:has(#rw-guide[open]) {overflow:hidden}
+#rw-guide{width:min(904px,calc(100vw - 48px));max-width:none;max-height:calc(100dvh - 40px);margin:auto;padding:0;border-radius:24px;border:0;background:#fff;color:var(--rw-ink);overscroll-behavior:contain;box-shadow:0 35px 95px -20px #0c0a3740,0 2px 6px #21165712;letter-spacing:-.02em;line-height:1.45}
+#rw-guide::backdrop{background:rgba(25,26,53,.34);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
+#rw-guide[open]{animation:rw-in .22s cubic-bezier(.22,.7,.2,1) both}
+@keyframes rw-in{from{opacity:0;transform:translateY(9px) scale(.99)}to{opacity:1;transform:none}}
+#rw-guide .rw-view{display:grid;grid-template-columns:55fr 45fr;min-height:436px;isolation:isolate}
+#rw-guide .rw-copy{padding:42px 38px 42px 46px;display:flex;flex-direction:column;justify-content:center;min-width:0}
+#rw-guide .rw-brand{display:flex;align-items:center;gap:8px;letter-spacing:-.045em;font-weight:750;font-size:1.2rem}
+#rw-guide .rw-brand svg{width:26px;height:21px;stroke:var(--rw-indigo);fill:none;stroke-width:3.1;stroke-linecap:round;stroke-linejoin:round}
+#rw-guide .rw-brand small{letter-spacing:-.01em;font-size:.85rem;color:#62647c;margin-left:7px;border-left:1px solid #dddeeb;padding-left:14px;font-weight:500}
+#rw-guide h2{margin:27px 0 14px;font-size:clamp(2.15rem,4.1vw,2.74rem);font-weight:740;letter-spacing:-.056em;line-height:1.095;text-wrap:balance}
+#rw-guide h2 span {color:var(--rw-tone);white-space:nowrap}
+#rw-guide .rw-copy p{font-size:1.055rem;color:var(--rw-text);line-height:1.55;letter-spacing:-.018em;margin:0;max-width:42ch}
+#rw-guide .rw-copy p+p{margin-top:17px}
+#rw-guide .rw-copy strong{color:var(--rw-ink);font-weight:660}
+#rw-guide .rw-end{display:flex;gap:17px;align-items:center;flex-wrap:wrap;margin-top:27px}
+#rw-guide button{display:inline-flex;align-items:center;justify-content:center;border:none;font-family:inherit;letter-spacing:-.02em}
+#rw-guide button:focus-visible,#rw-explain:focus-visible,#rw-open:focus-visible{outline:3px solid #a494ff;outline-offset:3px;box-shadow:none}
+#rw-guide #rw-close{position:absolute;top:17px;right:17px;width:36px;height:36px;padding:0;border-radius:50%;background:#ffffffcf;color:#444862;z-index:5;border:1px solid #d5d5ebba}
+#rw-guide #rw-close:hover{background:#fff;color:var(--rw-indigo)}
+#rw-guide #rw-close svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-width:1.8}
+#rw-guide #rw-start{border-radius:11px;min-height:48px;padding:11px 22px;color:white;background:var(--rw-indigo);font-size:1rem;font-weight:650;gap:9px;box-shadow:0 4px 10px #4d319a1f}
+#rw-guide #rw-start svg{stroke:none;fill:currentColor;width:16px;height:16px}
+#rw-guide #rw-start:hover{background:#4930cd}
+#rw-guide #rw-small{font-size:.84rem;color:#6a6d83;letter-spacing:-.01em}
+#rw-guide .rw-desk{position:relative;display:grid;align-items:center;justify-items:center;background-color:#efedff;background-image:radial-gradient(#cbc6f4 0.8px,transparent 1px);background-size:16px 16px;overflow:hidden;isolation:isolate;padding:52px 25px;border-left:1px solid #e7e4fc}
+#rw-guide .rw-paper{position:relative;width:min(252px,89%);transform:rotate(4deg);filter:drop-shadow(0 13px 15px #32225d1c) drop-shadow(0 3px 2px #38245214)}
+#rw-guide .rw-paper::before{position:absolute;content:"";background:#c8beff;inset:2% 1% 0;transform:rotate(-12deg) translate(-4px,4px);z-index:-1;border-radius:6px}
+#rw-guide .rw-ticket{background:white;border-radius:8px 8px 0 0;position:relative;padding:24px 23px 19px}
+#rw-guide .rw-ticket::after{content:"";position:absolute;left:0;right:0;top:calc(100% - 1px);height:9px;background:linear-gradient(135deg,#fff 50%,transparent 51%) 0 0/14px 12px repeat-x,linear-gradient(225deg,#fff 50%,transparent 51%) 0 0/14px 12px repeat-x}
+#rw-guide .rw-name{display:flex;align-items:center;gap:9px;color:#22233a;font-size:1rem;font-weight:700;letter-spacing:-.03em;padding-bottom:16px;border-bottom:1px dashed #c9c9db;margin-bottom:15px}
+#rw-guide .rw-name svg{width:24px;height:24px;stroke:var(--rw-indigo);stroke-linecap:round;stroke-linejoin:round;stroke-width:1.65;fill:none}
+#rw-guide .rw-line{display:flex;align-items:baseline;justify-content:space-between;gap:6px;font-size:.907rem;color:#535769;margin-top:9px}
+#rw-guide .rw-line b{font-variant-numeric:tabular-nums;font-weight:620;color:#22253b}
+#rw-guide .rw-rule{border-top:1px dashed #c9c9db;margin:16px 0}
+#rw-guide .rw-total-label{display:block;font-size:.9rem;color:#555974;letter-spacing:-.015em}
+#rw-guide .rw-value{font-size:2.67rem;color:var(--rw-tone);font-weight:750;letter-spacing:-.062em;line-height:1.16;margin:4px 0 0}
+#rw-guide .rw-tag{font-size:.845rem;font-weight:650;color:var(--rw-tone);margin:5px 0 17px}
+#rw-guide .rw-scan{height:22px;opacity:.66;background:repeating-linear-gradient(90deg,#262639 0 2px,transparent 2px 5px,#262639 5px 6px,transparent 6px 9px,#262639 9px 12px,transparent 12px 14px,#262639 14px 15px,transparent 15px 18px,#262639 18px 22px,transparent 22px 23px,#262639 23px 25px,transparent 25px 28px,#262639 28px 29px,transparent 29px 31px)}
+#rw-guide[data-rw="intro"]{--rw-tone:var(--rw-indigo)}
+#rw-guide[data-rw="problem"]{--rw-tone:#c7354e}
+#rw-guide[data-rw="verified"]{--rw-tone:#047956}
+#rw-guide[data-rw="problem"] .rw-desk{background-color:#fff1f1;background-image:radial-gradient(#f2c8d1 .8px,transparent 1px);border-color:#f7dce1}
+#rw-guide[data-rw="problem"] .rw-paper::before{background:#ffc2ce}
+#rw-guide[data-rw="verified"] .rw-desk{background-color:#e2f8ef;background-image:radial-gradient(#afdfcd .8px,transparent 1px);border-color:#d1eee3}
+#rw-guide[data-rw="verified"] .rw-paper::before{background:#9de2c7}
+#rw-guide .rw-name svg{stroke:var(--rw-tone)}
+@media(max-width:900px){
+ #rw-guide .rw-copy{padding:32px}#rw-guide .rw-desk{padding:51px 16px}
+ #rw-guide .rw-paper{width:min(235px,91%)}#rw-guide .rw-end{gap:12px}
+ #rw-guide h2{font-size:2.2rem}#rw-guide .rw-copy p{font-size:1rem}
+ .topbar .pill{display:none}
+}
+@media(max-width:710px){
+ #rw-guide{width:min(94vw,475px);border-radius:20px;max-height:94dvh}
+ #rw-guide .rw-view{display:flex;flex-direction:column;min-height:auto}
+ #rw-guide .rw-copy{padding:28px 24px 24px;display:contents}
+ #rw-guide .rw-brand{margin:21px 55px 0 22px}
+ #rw-guide .rw-brand small{font-size:.8rem}
+ #rw-guide h2{margin:22px 22px 12px;font-size:clamp(1.65rem,7.3vw,2.2rem);line-height:1.09}
+ #rw-guide .rw-copy p{margin:0 22px;font-size:.96rem;line-height:1.48;max-width:none}
+ #rw-guide .rw-copy p+p{margin-top:13px}
+ #rw-guide .rw-desk{margin-top:18px;order:3;border:0;padding:15px 21px}
+ #rw-guide .rw-paper{transform:none;width:100%;filter:drop-shadow(0 4px 4px #38245212)}
+ #rw-guide .rw-paper::before,#rw-guide .rw-ticket::after,#rw-guide .rw-scan,#rw-guide .rw-name,#rw-guide .rw-rule{display:none}
+ #rw-guide .rw-ticket{border-radius:10px;display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;align-items:center;padding:13px 14px;min-height:90px}
+ #rw-guide .rw-ticket .rw-line{grid-column:1;font-size:.81rem;margin:0}
+ #rw-guide .rw-line:nth-child(2){grid-row:1/3;align-self:start;padding-top:7px}
+ #rw-guide .rw-line:nth-child(3){grid-row:2/4;align-self:end;padding-bottom:7px}
+ #rw-guide .rw-ticket .rw-total-label,#rw-guide .rw-value,#rw-guide .rw-tag{grid-column:2;text-align:center;margin:0}
+ #rw-guide .rw-total-label{grid-row:1;font-size:.75rem}#rw-guide .rw-value{grid-row:2;font-size:1.58rem}#rw-guide .rw-tag{grid-row:3;font-size:.73rem}
+ #rw-guide .rw-end{order:4;justify-content:space-between;margin:18px 22px 22px;gap:8px}
+ #rw-guide #rw-start{min-height:44px;padding-inline:16px}#rw-guide #rw-small{font-size:.76rem}
+ #rw-guide #rw-close{inset:14px 14px auto auto}
+ .top-actions #rw-open span,.tools #rw-open span{display:none}
+ .top-actions #rw-open,.tools #rw-open{width:34px;justify-content:center;padding:0}
+}
+@media(max-width:475px){
+ #btn-report,#btn-scan{font-size:0;width:34px;justify-content:center;gap:0}
+ #btn-report svg,#btn-scan svg{width:18px;height:18px}
+ .topbar .top-actions{gap:1px}.topbar .brand{gap:3px}
+ .topbar .top-actions button{flex:none}
+ .card-foot .foot-actions{flex-wrap:wrap}
+ .card-foot .foot-actions .primary{min-width:134px}
+ .rw-decision-head{gap:2px 9px}#rw-explain{font-size:.81rem}
+}
+@media(max-width:365px){
+ #rw-guide .rw-desk{padding:11px}#rw-guide .rw-ticket{padding:12px 7px;gap:2px 4px}
+ #rw-guide .rw-line{font-size:.75rem!important}#rw-guide #rw-small{display:none}
+ #rw-guide .rw-brand small{margin-left:1px;padding-left:6px}
+ #rw-guide #rw-start{width:100%}
+}
+@media(max-height:580px) and (min-width:711px){
+ #rw-guide .rw-copy{padding-block:20px}
+ #rw-guide h2{margin:14px 0 10px;font-size:2rem}
+ #rw-guide .rw-end{margin-top:17px}#rw-guide .rw-view{min-height:auto}
+ #rw-guide .rw-desk{padding:25px 10px}
+}
+@media(prefers-reduced-motion:reduce){#rw-guide[open]{animation:none}}
+
+    body.presentation .app { width: min(1240px, calc(100% - 28px)); }
+    body.presentation .page-foot .hint { display: none; }
+    body:has(#overlay.open), body:has(#scan-overlay.open), body:has(#pr-overlay.open) { overflow: hidden; }
+    #btn-report:disabled, #btn-scan:disabled { opacity: .55; cursor: default; }
+
+    .mode-switch { display: inline-flex; background: #e8eaf1; border-radius: 10px; padding: 3px; gap: 2px; }
+    .mode-switch button { border: 0; background: transparent; min-height: 34px; padding: 0 10px; border-radius: 8px; color: #4b5563; font-weight: 650; }
+    .mode-switch button[aria-pressed="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(17,24,39,.1); }
+    body.market-mode #btn-scan, body.market-mode #btn-report, body.market-mode #classic-app { display: none; }
+    @media (max-width: 860px) {
+      .topbar { flex-wrap: wrap; }
+      .mode-switch { order: 3; width: 100%; justify-content: stretch; }
+      .mode-switch button { flex: 1; }
+    }
+    .market { width: min(1180px, calc(100% - 28px)); margin: 0 auto; padding: 14px 0 24px; }
+    .market[hidden], .classic-wrap[hidden], .market-controls[hidden], #market-compare[hidden] { display: none !important; }
+    .market-hero { display: flex; justify-content: space-between; gap: 18px; align-items: flex-start; margin-bottom: 12px; }
+    .market-hero .market-toolbar { padding: 0; border: 0; }
+    .market-hero-actions { display: flex; gap: 8px; flex: none; }
+    .market-hero h1 { font-size: 32px; margin: 4px 0 0; }
+    .market-hero .context { max-width: 68ch; }
+    .badges { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .badge { font-size: 0.75rem; font-weight: 700; border-radius: 999px; padding: 4px 9px; background: #eef2ff; color: #4338ca; }
+    .badge.payout { background: #ecfdf5; color: #047857; }
+    .market-card { background: #fff; border: 1px solid #eceef3; border-radius: 18px; box-shadow: 0 10px 30px rgba(17,24,39,.05); overflow: hidden; }
+    #market-canvas { width: 100%; height: 280px; display: block; }
+    .market-toolbar, .market-controls, .market-grid { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .market-toolbar { justify-content: space-between; padding: 12px 16px; border-top: 1px solid var(--line); }
+    .market-controls { padding: 12px 16px 16px; border-top: 1px solid var(--line); }
+    .market-controls label { display: flex; flex-direction: column; gap: 4px; font-size: 0.78rem; color: var(--muted); font-weight: 650; }
+    .market-controls input, .market-controls select { min-height: 36px; border: 1px solid var(--line); border-radius: 8px; padding: 0 8px; font: inherit; }
+    .market-controls input[type="checkbox"] { min-height: 18px; width: 18px; padding: 0; }
+    .market-controls label:has(input[type="checkbox"]) { flex-direction: row; align-items: center; gap: 8px; min-height: 36px; }
+    .market-metrics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 12px 0; }
+    .metric-card { background: #fff; border: 1px solid #eceef3; border-radius: 14px; padding: 12px; }
+    .metric-card .k { color: var(--muted); font-size: 0.78rem; font-weight: 650; }
+    .metric-card .pair { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 1.15rem; font-weight: 750; font-variant-numeric: tabular-nums; }
+    .metric-card .bad { color: var(--coral); }
+    .metric-card .good { color: var(--emerald); }
+    .metric-card .sub { color: var(--muted); font-size: 0.72rem; margin-top: 4px; }
+    .market-grid { align-items: stretch; }
+    .market-panel { flex: 1 1 320px; background: #fff; border: 1px solid #eceef3; border-radius: 14px; padding: 14px; min-height: 220px; }
+    .heat-group { margin-bottom: 12px; }
+    .heat-label { font-size: 0.82rem; font-weight: 700; margin-bottom: 6px; }
+    .heat-cells { display: flex; flex-wrap: wrap; gap: 4px; }
+    .heat-cell { width: 28px; height: 28px; border: 0; border-radius: 6px; background: #fff1f2; color: #be123c; font-size: 0.68rem; font-weight: 700; }
+    .heat-cell.missing { background: #fff7ed; color: #c2410c; }
+    .heat-cell.cancelled { background: #f5f3ff; color: #6d28d9; }
+    .heat-cell.active { outline: 2px solid var(--violet); }
+    .heat-map { display: grid; grid-template-columns: repeat(auto-fill, minmax(14px, 1fr)); gap: 3px; margin: 8px 0 14px; }
+    .heat-dot { width: 100%; aspect-ratio: 1; border: 0; border-radius: 3px; padding: 0; background: #d1fae5; }
+    .heat-dot.fail-duplicate-credit { background: #fb7185; }
+    .heat-dot.fail-missing-credit { background: #fb923c; }
+    .heat-dot.fail-cancelled-paid { background: #a78bfa; }
+    .heat-dot.active { outline: 2px solid #111827; }
+    #market-scrub { width: 100%; margin-top: 8px; }
+    .event-list { margin: 8px 0; padding-left: 18px; max-height: 120px; overflow: auto; }
+    .event-list .current { color: var(--violet); font-weight: 700; }
+    .inspect-head, .inspect-ledger, .inspect-actions { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .inspect-ledger { margin-top: 10px; }
+    .inspect-ledger div { flex: 1; background: #f8fafc; border-radius: 10px; padding: 8px; }
+    .inspect-ledger strong { display: block; font-size: 1.2rem; }
+    #market-compare { margin-top: 10px; padding: 10px; border-radius: 10px; background: #f5f3ff; }
+    @media (max-width: 860px) {
+      .market-hero, .market-metrics { grid-template-columns: 1fr; display: grid; }
+      .market-hero-actions { justify-content: flex-start; }
+      #market-canvas { height: 260px; }
+      .market-hero h1 { font-size: 28px; }
+    }
+
   </style>
 </head>
 <body>
+<dialog id="rw-guide" aria-labelledby="rw-title" aria-describedby="rw-body rw-watch" data-rw="intro">
+  <button type="button" id="rw-close" aria-label="Close explanation"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  <div class="rw-view">
+    <div class="rw-copy">
+      <div class="rw-brand"><svg viewBox="0 0 32 24" aria-hidden="true"><path d="M15 3 4 12l11 9M28 3l-11 9 11 9"/></svg>Rewind<small id="rw-kicker">How it works</small></div>
+      <h2 id="rw-title"></h2>
+      <p id="rw-body"></p>
+      <p id="rw-watch"></p>
+      <details id="rw-evidence" hidden>
+        <summary>Show evidence</summary>
+        <p id="rw-evidence-source">Explanation from test results</p>
+        <p id="rw-evidence-body"></p>
+        <ul id="rw-evidence-list"></ul>
+        <div class="ev-actions">
+          <button type="button" id="rw-jump">Jump to event</button>
+          <button type="button" id="rw-ai" hidden>Explain with AI</button>
+        </div>
+        <p id="rw-ai-note"></p>
+      </details>
+      <div class="rw-end">
+        <button type="button" id="rw-start" autofocus><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3 2.7q0-1.5 1.4-.8l9.2 5.2q1.4.9 0 1.8l-9.2 5.2q-1.4.7-1.4-.8Z"/></svg><span>Start demo</span></button>
+        <span id="rw-small">Simulated order · No real money moves</span>
+      </div>
+    </div>
+    <div class="rw-desk">
+      <div class="rw-paper">
+        <div class="rw-ticket">
+          <div class="rw-name"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10v10h16V10M2 9l2-6h16l2 6a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0Zm6 11v-5h4v5m3-5h2"/></svg>Test receipt</div>
+          <div class="rw-line"><span id="rw-l1"></span><b id="rw-n1"></b></div>
+          <div class="rw-line"><span id="rw-l2"></span><b id="rw-n2"></b></div>
+          <div class="rw-rule"></div>
+          <span class="rw-total-label" id="rw-label"></span>
+          <div class="rw-value" id="rw-value"></div>
+          <div class="rw-tag" id="rw-tag"></div>
+          <div class="rw-scan" aria-hidden="true"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</dialog>
+
   <header class="topbar">
     <div class="brand">
       <svg class="mark" viewBox="0 0 36 24" aria-hidden="true">
@@ -282,8 +768,16 @@
       <div class="pill">Seller payouts</div>
       <div class="pill">Sandbox</div>
     </div>
+    <div class="mode-switch" role="group" aria-label="Rewind mode">
+      <button type="button" id="btn-classic" aria-pressed="true">Classic demo</button>
+      <button type="button" id="btn-market" aria-pressed="false">Marketplace</button>
+    </div>
     <div class="top-actions">
-      <button class="text-btn" id="btn-report" type="button">
+      <button class="text-btn" id="btn-scan" aria-label="Find failures" aria-haspopup="dialog" type="button">
+        <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.3" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.2 10.2 L13.4 13.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        Find failures
+      </button>
+      <button class="text-btn" id="btn-report" aria-label="Test report" type="button">
         <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5h6l2.5 2.5V13.5H4z" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M10 2.5V5h2.5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>
         Test report
       </button>
@@ -296,26 +790,32 @@
     </div>
   </header>
 
-  <div class="app">
+  <div class="app classic-wrap" id="classic-app">
     <div class="intro">
       <div>
-        <div class="crumb">Change #128 <span>/</span> Update seller payouts</div>
+        <button class="change-line" id="change-line" type="button" aria-haspopup="dialog">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="4" cy="4" r="1.6" fill="currentColor"/><circle cx="4" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="8" r="1.6" fill="currentColor"/><path d="M4 5.6v4.8M5.4 4.8 10.6 7.4" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>
+          <strong>Change #128 · Update seller payouts</strong>
+          <span class="quiet">View pull request</span>
+        </button>
+        <p class="kicker" id="kicker">Replaying failed check</p>
         <h1 id="headline">One sale. <span class="accent">One payout.</span></h1>
-        <p class="context" id="context">The same order comes through twice. The seller gets paid once.</p>
+        <p class="context" id="context">The marketplace’s usual check is running.</p>
       </div>
       <div class="amount-picker">
         <span class="label" id="amount-label">Test order</span>
         <div class="seg" id="amount" role="radiogroup" aria-labelledby="amount-label">
-          <button type="button" role="radio" data-value="5000" aria-pressed="true">$50</button>
-          <button type="button" role="radio" data-value="25000" aria-pressed="false">$250</button>
-          <button type="button" role="radio" data-value="100000" aria-pressed="false">$1,000</button>
+          <button type="button" role="radio" aria-checked="true" data-value="5000" aria-pressed="true">$50</button>
+          <button type="button" role="radio" aria-checked="false" data-value="25000" aria-pressed="false">$250</button>
+          <button type="button" role="radio" aria-checked="false" data-value="100000" aria-pressed="false">$1,000</button>
         </div>
       </div>
     </div>
 
     <section class="card" aria-label="Marketplace release check">
-      <div class="path-wrap">
-        <svg class="path-svg" viewBox="0 0 920 248" role="img" aria-labelledby="path-title">
+      <div class="stage-single" id="stage-single">
+        <div class="path-wrap">
+          <svg class="path-svg" viewBox="0 0 920 248" role="img" aria-labelledby="path-title">
           <title id="path-title">Storefront, payment service, and seller wallet</title>
           <defs>
             <linearGradient id="shopFront" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#f8f7ff"/><stop offset="1" stop-color="#ece9ff"/></linearGradient>
@@ -425,23 +925,108 @@
             <path d="M-2 -3 L3 0 L-2 3" fill="none" stroke="#fff" stroke-width="1.5"/>
           </g>
         </svg>
+        </div>
+
+        <div class="metrics">
+          <div>
+            <div class="k">Order total</div>
+            <div class="v" id="order-amount">$50</div>
+          </div>
+          <div>
+            <div class="k">Payment service</div>
+            <div class="status-pill" id="service-pill"><span id="service-icon" aria-hidden="true"></span><span id="service-state">Ready</span></div>
+            <div class="receipt-pill" id="receipt-pill"><span id="receipt-state">Receipt missing</span></div>
+            <div class="sr-only" id="service-sub">Waiting</div>
+          </div>
+          <div>
+            <div class="k">Seller balance</div>
+            <div class="v wallet-figure" id="wallet-amount">$0</div>
+            <div class="sr-only" id="wallet-sub">No credit yet</div>
+          </div>
+        </div>
       </div>
 
-      <div class="metrics">
-        <div>
-          <div class="k">Order total</div>
-          <div class="v" id="order-amount">$50</div>
+      <div class="compare-stage" id="stage-compare" hidden>
+        <div class="compare-order">Same order. Same crash.<strong id="compare-total">$50</strong></div>
+        <div class="lanes">
+          <div class="lane" id="lane-before">
+            <div class="lane-label">Before fix</div>
+            <svg class="lane-art" viewBox="0 0 220 92" aria-hidden="true">
+              <g id="before-service-ok">
+                <path d="M28 58 L78 36 L128 58 L78 80 Z" fill="#8b7cf7"/>
+                <path d="M28 58 L78 80 L78 88 L28 66 Z" fill="#5b3ee0"/>
+                <path d="M128 58 L78 80 L78 88 L128 66 Z" fill="#4c1d95"/>
+              </g>
+              <g id="before-service-down" opacity="0">
+                <path d="M28 58 L78 36 L128 58 L78 80 Z" fill="#fb7185"/>
+                <path d="M28 58 L78 80 L78 88 L28 66 Z" fill="#be123c"/>
+                <path d="M128 58 L78 80 L78 88 L128 66 Z" fill="#9f1239"/>
+                <circle cx="122" cy="30" r="9" fill="#e11d48"/>
+                <text x="122" y="34" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">!</text>
+              </g>
+              <path d="M148 28 L188 20 L198 38 L158 46 Z" fill="#6ee7b7"/>
+              <path d="M142 52 L198 42 L210 58 L210 78 L188 88 L142 80 Z" fill="#1e293b"/>
+              <rect x="176" y="62" width="24" height="14" rx="5" fill="#0f172a"/>
+              <circle cx="188" cy="69" r="3.2" fill="#fbbf24"/>
+            </svg>
+            <div class="receipt-pill" id="before-receipt">Receipt missing</div>
+            <div class="lane-balance" id="before-balance">$0</div>
+            <div class="lane-status" id="before-status">Waiting</div>
+          </div>
+          <div class="lane-rule" aria-hidden="true"></div>
+          <div class="lane" id="lane-after">
+            <div class="lane-label">Developer’s fix</div>
+            <svg class="lane-art" viewBox="0 0 220 92" aria-hidden="true">
+              <g id="after-service-ok">
+                <path d="M28 58 L78 36 L128 58 L78 80 Z" fill="#8b7cf7"/>
+                <path d="M28 58 L78 80 L78 88 L28 66 Z" fill="#5b3ee0"/>
+                <path d="M128 58 L78 80 L78 88 L128 66 Z" fill="#4c1d95"/>
+              </g>
+              <g id="after-service-down" opacity="0">
+                <path d="M28 58 L78 36 L128 58 L78 80 Z" fill="#fb7185"/>
+                <path d="M28 58 L78 80 L78 88 L28 66 Z" fill="#be123c"/>
+                <path d="M128 58 L78 80 L78 88 L128 66 Z" fill="#9f1239"/>
+                <circle cx="122" cy="30" r="9" fill="#e11d48"/>
+                <text x="122" y="34" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">!</text>
+              </g>
+              <path d="M148 28 L188 20 L198 38 L158 46 Z" fill="#6ee7b7"/>
+              <path d="M142 52 L198 42 L210 58 L210 78 L188 88 L142 80 Z" fill="#1e293b"/>
+              <rect x="176" y="62" width="24" height="14" rx="5" fill="#0f172a"/>
+              <circle cx="188" cy="69" r="3.2" fill="#fbbf24"/>
+            </svg>
+            <div class="receipt-pill" id="after-receipt">Receipt missing</div>
+            <div class="lane-balance" id="after-balance">$0</div>
+            <div class="lane-status" id="after-status">Waiting</div>
+          </div>
         </div>
-        <div>
-          <div class="k">Payment service</div>
-          <div class="status-pill" id="service-pill"><span id="service-icon" aria-hidden="true"></span><span id="service-state">Ready</span></div>
-          <div class="sr-only" id="service-sub">Waiting</div>
+        <table class="compare-table" id="compare-table">
+          <thead><tr><th>Metric</th><th>Before fix</th><th>After fix</th></tr></thead>
+          <tbody id="compare-metrics"></tbody>
+        </table>
+      </div>
+
+      <div class="player" id="replay" aria-label="Replay timeline" role="group">
+        <button class="icon-btn" id="tl-prev" type="button" aria-label="Previous step" disabled>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8 10 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="icon-btn" id="tl-play" type="button" aria-label="Play replay" disabled></button>
+        <button class="icon-btn" id="tl-next" type="button" aria-label="Next step" disabled>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="tl" id="tl-track" role="slider" tabindex="0" aria-label="Replay step" aria-valuemin="1" aria-valuemax="1" aria-valuenow="1" aria-valuetext="Recording the run" aria-disabled="true">
+          <div class="tl-rail"><div class="tl-fill" id="tl-fill"></div></div>
+          <div class="tl-marks" id="tl-marks"></div>
+          <div class="tl-thumb" id="tl-thumb"></div>
         </div>
-        <div>
-          <div class="k">Seller balance</div>
-          <div class="v wallet-figure" id="wallet-amount">$0</div>
-          <div class="sr-only" id="wallet-sub">No credit yet</div>
+        <div class="speed" id="tl-speed" role="radiogroup" aria-label="Playback speed">
+          <button type="button" data-speed="0.5" aria-pressed="false">0.5×</button>
+          <button type="button" data-speed="1" aria-pressed="true">1×</button>
+          <button type="button" data-speed="2" aria-pressed="false">2×</button>
         </div>
+      </div>
+      <div class="caption-line">
+        <div class="cap" id="tl-caption">The timeline unlocks when the run finishes.</div>
+        <div class="step" id="tl-count"></div>
       </div>
 
       <div class="card-foot">
@@ -450,22 +1035,20 @@
           <div>
             <div class="decision wait" id="decision">Running check</div>
             <p class="note" id="check-note">Simulated order. No real money moves.</p>
-            <div class="compare" id="compare">
-              <span>Before fix <strong id="before-amount">$0</strong></span>
-              <span>After fix <strong id="after-amount">$0</strong></span>
+            <div class="scan-meter" id="scan-meter">
+              <div id="scan-meter-label">Checking this change · 0 of 15</div>
+              <div class="bar"><div id="scan-meter-fill"></div></div>
             </div>
           </div>
         </div>
         <div class="foot-actions">
           <button class="ghost" id="btn-skip" type="button" hidden>Skip to result</button>
-          <button class="ghost" id="btn-replay" type="button" hidden>
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 8A4.8 4.8 0 1 0 5 4.1" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M3 2.6v3.2h3.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
-            Replay
-          </button>
+          <button class="ghost" id="btn-practice" type="button" hidden>Practice a crash</button>
+          <button class="link-btn" id="btn-all-checks" type="button" hidden>View all 15 checks</button>
+          <button class="ghost" id="btn-replay-compare" type="button" hidden>Replay comparison</button>
           <button class="ghost" id="btn-view-report" type="button" hidden>View the report</button>
           <button class="primary" id="btn-primary" type="button">
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.2 1.8 L4.4 8.6 H8 L6.8 14.2 L11.8 7.2 H8.1 Z" fill="currentColor"/></svg>
-            <span>Simulate crash</span>
+            <span>Start demo</span>
           </button>
         </div>
       </div>
@@ -473,8 +1056,82 @@
 
     <div class="page-foot">
       <div>Simulated order · No real money moves</div>
-      <div class="hint" id="status-line">Space · Simulate crash</div>
+      <div class="hint" id="status-line">Space · Start demo</div>
     </div>
+  </div>
+
+  <div class="market" id="market-app" hidden>
+    <div class="market-hero">
+      <div>
+        <p class="kicker show" id="market-kicker">Real retail source</p>
+        <h1 id="market-title">These invoices are real. The payouts are not.</h1>
+        <p class="context" id="market-body">Rewind starts from UCI Online Retail II invoice amounts, quantities, timestamps and cancellations.</p>
+        <div class="badges">
+          <span class="badge" id="badge-workload">Real retail source</span>
+          <span class="badge payout" id="badge-payout">Simulated payout results</span>
+        </div>
+      </div>
+      <div class="market-hero-actions">
+        <button class="ghost" id="market-to-guided" type="button">Guided mode</button>
+        <button class="ghost" id="market-to-sandbox" type="button">Sandbox</button>
+      </div>
+    </div>
+    <div class="market-card">
+      <canvas id="market-canvas" width="960" height="320" aria-label="Virtual marketplace"></canvas>
+      <div class="market-toolbar">
+        <div class="market-toolbar">
+          <button class="ghost" id="market-pause" type="button">Pause</button>
+          <button class="ghost" id="market-restart" type="button">Restart workload</button>
+        </div>
+        <button class="primary" id="market-primary" type="button">Build a retail workload</button>
+      </div>
+      <div class="market-controls" id="market-sandbox" hidden>
+        <label>Seed <input id="market-seed" type="number" value="128"></label>
+        <label>Orders
+          <select id="market-size">
+            <option value="10">10</option>
+            <option value="100" selected>100</option>
+            <option value="1000">1,000</option>
+            <option value="10000">10,000</option>
+          </select>
+        </label>
+        <label>Distribution
+          <select id="market-dist">
+            <option value="retail">Real retail source</option>
+            <option value="synthetic">Synthetic workload</option>
+          </select>
+        </label>
+        <label>Crash timing
+          <select id="market-crash">
+            <option value="none">None</option>
+            <option value="before">Before payment</option>
+            <option value="between" selected>Between saves</option>
+            <option value="after">Lost acknowledgment</option>
+            <option value="mixed">Mixed</option>
+          </select>
+        </label>
+        <label>Duplicate deliveries % <input id="market-dup" type="number" min="0" max="100" value="18"></label>
+        <label>Retry delay ms <input id="market-retry" type="number" min="0" max="5000" value="400"></label>
+        <label>Lost acks % <input id="market-ack" type="number" min="0" max="100" value="8"></label>
+        <label>Min order £ <input id="market-min" type="number" min="1" max="5000" value="5"></label>
+        <label>Max order £ <input id="market-max" type="number" min="5" max="20000" value="2500"></label>
+        <label><input id="market-burst" type="checkbox" checked> Burst traffic</label>
+      </div>
+    </div>
+    <div class="market-metrics" id="market-metrics"></div>
+    <div class="market-grid">
+      <div class="market-panel">
+        <strong>Failure heatmap</strong>
+        <div id="market-heatmap"></div>
+      </div>
+      <div class="market-panel">
+        <strong>Order investigation</strong>
+        <div id="market-inspect"></div>
+        <div id="market-compare" hidden></div>
+      </div>
+    </div>
+    <p class="note" id="market-note">Simulated payout results only. Public retail invoices are not payout failures, and incorrect credit is not recovered money. Source: Chen, D. (2012). Online Retail II. UCI Machine Learning Repository. CC BY 4.0.</p>
+    <div id="market-guided" hidden></div>
   </div>
 
   <div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="report-title" hidden>
@@ -483,11 +1140,21 @@
         <h2 id="report-title">Test report</h2>
         <button class="ghost" id="btn-close-report" type="button">Close</button>
       </header>
-      <p class="note">Each row is a fresh isolated ledger. Amounts come from the recorded credits, not from the animation. A passing case needs one credit, the exact order amount, and a completion record.</p>
+      <p class="note" id="report-scope">Each row is a fresh isolated ledger. Amounts come from the recorded credits.</p>
+      <div class="report-bar">
+        <div class="seg" id="report-scope-switch" role="group" aria-label="Report scope">
+          <button type="button" data-scope="change" aria-pressed="true">Change #128</button>
+          <button type="button" data-scope="fix" aria-pressed="false">Developer’s fix</button>
+          <button type="button" data-scope="compare" aria-pressed="false">Compare versions</button>
+          <button type="button" data-scope="full" aria-pressed="false">Full regression</button>
+        </div>
+        <label class="filter-label"><input type="checkbox" id="failures-only"> Failures only</label>
+      </div>
+      <p class="scan-summary" id="report-summary"></p>
       <div style="overflow:auto;margin-top:10px;">
         <table>
           <thead>
-            <tr><th>Handler</th><th>Case</th><th>Credits</th><th>Balance</th><th>Complete</th><th>Result</th></tr>
+            <tr><th>Handler</th><th>Case</th><th>Amount</th><th>Credits</th><th>Balance</th><th>Complete</th><th>Result</th></tr>
           </thead>
           <tbody id="report-body"></tbody>
         </table>
@@ -495,7 +1162,57 @@
       <div class="history" id="report-history"></div>
     </div>
   </div>
+  <div class="overlay" id="scan-overlay" role="dialog" aria-modal="true" aria-labelledby="scan-title" hidden>
+    <div class="dialog scan-dialog">
+      <header>
+        <h2 id="scan-title">All 15 checks</h2>
+        <button class="ghost" id="btn-close-scan" type="button">Close</button>
+      </header>
+      <p class="note">Rewind sends one simulated order through every delivery pattern and crash point at each test amount. Each case starts from a fresh ledger.</p>
+      <div class="scan-bar">
+        <div class="seg" id="scan-version" role="group" aria-label="Version to scan">
+          <button type="button" data-handler="creditFirst" aria-pressed="true">Change #128</button>
+          <button type="button" data-handler="markerFirst" aria-pressed="false">Alternative implementation</button>
+          <button type="button" data-handler="atomic" aria-pressed="false">Developer’s fix</button>
+        </div>
+        <button class="ghost" id="btn-rescan" type="button">Scan again</button>
+      </div>
+      <div class="scan-progress" id="scan-progress"><div id="scan-fill"></div></div>
+      <p class="scan-summary" id="scan-summary"></p>
+      <div style="overflow:auto;">
+        <table class="scan-grid">
+          <thead><tr><th>Case</th><th>$50</th><th>$250</th><th>$1,000</th></tr></thead>
+          <tbody id="scan-body"></tbody>
+        </table>
+      </div>
+      <p class="note">Select any case to replay it on the stage.</p>
+    </div>
+  </div>
+  <div class="overlay" id="pr-overlay" role="dialog" aria-modal="true" aria-labelledby="pr-title" hidden>
+    <div class="dialog pr-dialog">
+      <header>
+        <h2 id="pr-title"><svg class="pr-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="4" cy="3.5" r="1.6" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="4" cy="12.5" r="1.6" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="12" cy="12.5" r="1.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M4 5.2v5.6M4 8h5.2a2.8 2.8 0 0 1 2.8 2.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>GitHub preview · Sandbox</h2>
+        <button class="ghost" id="btn-close-pr" type="button">Close</button>
+      </header>
+      <p class="pr-meta">Example repository · marketplace / payments</p>
+      <div class="pr-row"><span>Pull request</span><strong id="pr-number">#128 · Update seller payouts</strong></div>
+      <div class="pr-row"><span>Source and target</span><span class="pr-branch"><code>update-seller-payouts</code> <span aria-hidden="true">→</span> <code>main</code></span></div>
+      <div class="pr-row"><span>Check</span><span>Rewind · Seller payouts</span></div>
+      <div class="pr-row"><span>Check state</span><strong class="pr-status" id="pr-status">Waiting</strong></div>
+      <div class="pr-row"><span>Evidence</span><span id="pr-evidence">No scan yet</span></div>
+      <div class="scan-bar">
+        <div class="seg" id="pr-version" role="group" aria-label="Preview version">
+          <button type="button" data-handler="creditFirst" aria-pressed="true">Change #128</button>
+          <button type="button" data-handler="markerFirst" aria-pressed="false">Alternative implementation</button>
+          <button type="button" data-handler="atomic" aria-pressed="false">Developer’s fix</button>
+        </div>
+      </div>
+      <p style="margin-top:14px;"><button class="primary" id="pr-action" type="button">View reproduction</button></p>
+      <p class="note">This sandbox shows how Rewind would report a check on a pull request.</p>
+    </div>
+  </div>
   <div class="sr-only" id="live" aria-live="polite"></div>
+
 
   <script>
   /* REWIND_ENGINE_START */
@@ -520,11 +1237,12 @@
       };
     }
 
-    function snapshot(store) {
+    function snapshot(store, orderId) {
+      const id = orderId || ORDER_ID;
       return {
         balanceCents: store.balanceCents,
         creditCount: store.credits.length,
-        completed: Boolean(store.completed[ORDER_ID]),
+        completed: Boolean(store.completed[id]),
         credits: store.credits.map(function (c) { return { orderId: c.orderId, amountCents: c.amountCents }; })
       };
     }
@@ -635,23 +1353,26 @@
       { id: "interrupt_after", label: "Crash after saving, before reply", interruptAt: "after", redeliver: false }
     ];
 
-    function runCase(handlerId, amountCents, scenarioId) {
+    function runCase(handlerId, amountCents, scenarioId, orderId) {
       const handler = handlers[handlerId];
       const scenario = SCENARIOS.filter(function (s) { return s.id === scenarioId; })[0];
       const store = createStore();
-      const order = { id: ORDER_ID, amountCents: amountCents };
+      const id = orderId || ORDER_ID;
+      const order = { id: id, amountCents: amountCents };
       const observations = [];
 
       function deliver(interruptAt, phase) {
-        const before = snapshot(store);
+        const before = snapshot(store, id);
+        const mark = store.history.length;
         const result = handler(store, order, interruptAt);
-        const after = snapshot(store);
+        const after = snapshot(store, id);
         observations.push({
           phase: phase,
           interruptAt: interruptAt,
           before: before,
           after: after,
-          result: result
+          result: result,
+          events: store.history.slice(mark)
         });
         return after;
       }
@@ -663,12 +1384,12 @@
         deliver(null, "redeliver");
       } else {
         deliver(scenario.interruptAt, "attempt");
-        const afterCrash = snapshot(store);
+        const afterCrash = snapshot(store, id);
         observations.push({ phase: "after-crash", after: afterCrash });
         deliver(null, "retry");
       }
 
-      const finalState = snapshot(store);
+      const finalState = snapshot(store, id);
       const expectedBalance = amountCents;
       const pass = finalState.creditCount === 1 &&
         finalState.balanceCents === expectedBalance &&
@@ -677,15 +1398,17 @@
       return {
         handlerId: handlerId,
         scenarioId: scenarioId,
-        orderId: ORDER_ID,
+        orderId: id,
         amountCents: amountCents,
         expectedBalance: expectedBalance,
+        interruptAt: scenario.interruptAt,
         observations: observations,
         history: store.history.slice(),
         afterCrash: observations.filter(function (o) { return o.phase === "after-crash"; })[0] || null,
         final: finalState,
         pass: pass,
-        excessCents: finalState.balanceCents - expectedBalance
+        excessCents: finalState.balanceCents - expectedBalance,
+        signedDifference: finalState.balanceCents - expectedBalance
       };
     }
 
@@ -707,380 +1430,2135 @@
       };
     }
 
+    const AMOUNTS = [5000, 25000, 100000];
+
+    function failureReason(run) {
+      if (run.pass) return "One credit of " + money(run.amountCents) + " and a saved receipt";
+      if (run.final.creditCount === 0) return "The seller was never paid";
+      if (run.excessCents > 0) return "The seller was paid " + money(run.excessCents) + " too much";
+      if (run.excessCents < 0) return "The seller was paid " + money(-run.excessCents) + " too little";
+      return "The payment has no saved receipt";
+    }
+
+    function discover(handlerId, amounts) {
+      const cases = [];
+      (amounts || AMOUNTS).forEach(function (amountCents) {
+        SCENARIOS.forEach(function (scenario) {
+          const run = runCase(handlerId, amountCents, scenario.id);
+          cases.push({
+            handlerId: handlerId,
+            scenarioId: scenario.id,
+            amountCents: amountCents,
+            pass: run.pass,
+            excessCents: run.excessCents,
+            balanceCents: run.final.balanceCents,
+            creditCount: run.final.creditCount,
+            signedDifference: run.signedDifference,
+            orderId: run.orderId,
+            interruptAt: run.interruptAt,
+            kind: classifyRun(run),
+            reason: failureReason(run)
+          });
+        });
+      });
+      return {
+        handlerId: handlerId,
+        cases: cases,
+        failures: cases.filter(function (c) { return !c.pass; }),
+        groups: groupDefects(cases),
+        passed: cases.filter(function (c) { return c.pass; }).length,
+        failed: cases.filter(function (c) { return !c.pass; }).length,
+        total: cases.length
+      };
+    }
+
+    const PHASE_LABELS = {
+      deliver: "Order arrives",
+      attempt: "Order arrives",
+      redeliver: "Same order sent again",
+      retry: "Retry: same order again"
+    };
+    const CRASH_LABELS = {
+      before: "Crash before any save",
+      between: "Crash between the two saves",
+      after: "Crash after saving, before reply"
+    };
+
+    function describeLedger(s) {
+      return money(s.balanceCents) + " credited, " + (s.completed ? "receipt saved" : "no receipt");
+    }
+
+    function replaySteps(run) {
+      const steps = [];
+      let current = { balanceCents: 0, creditCount: 0, completed: false };
+      let crashIndex = -1;
+      let retryIndex = -1;
+      function push(phase, kind, label, detail, crash) {
+        steps.push({
+          index: steps.length,
+          phase: phase,
+          kind: kind,
+          label: label,
+          detail: detail,
+          crash: Boolean(crash),
+          retry: phase === "retry" || phase === "redeliver",
+          balanceCents: current.balanceCents,
+          creditCount: current.creditCount,
+          completed: current.completed
+        });
+      }
+      function take(s) {
+        current = { balanceCents: s.balanceCents, creditCount: s.creditCount, completed: s.completed };
+      }
+      run.observations.forEach(function (obs) {
+        if (!obs.events) return;
+        take(obs.before);
+        if (retryIndex < 0 && (obs.phase === "retry" || obs.phase === "redeliver")) retryIndex = steps.length;
+        push(obs.phase, "arrive", PHASE_LABELS[obs.phase], "Order " + run.orderId + " for " + money(run.amountCents));
+        obs.events.forEach(function (e) {
+          if (e.type === "credit") {
+            current.balanceCents = e.balanceCents;
+            current.creditCount += 1;
+            push(obs.phase, "credit", "Seller credited +" + money(e.amountCents), "Seller balance is now " + money(e.balanceCents));
+          } else if (e.type === "complete") {
+            current.completed = true;
+            push(obs.phase, "complete", "Receipt saved", "The order is marked as paid");
+          } else if (e.type === "skip") {
+            push(obs.phase, "skip", "Already paid, skipped", "The saved receipt says this order was handled");
+          } else if (e.type === "begin") {
+            push(obs.phase, "begin", "Saving credit and receipt together", "Nothing counts until both are saved");
+          } else if (e.type === "interrupt") {
+            if (crashIndex < 0) crashIndex = steps.length;
+            push(obs.phase, "interrupt", CRASH_LABELS[e.at], "Left behind: " + describeLedger(current), true);
+          } else if (e.type === "rollback") {
+            take(obs.after);
+            push(obs.phase, "rollback", "Unfinished save undone", "Left behind: " + describeLedger(current), true);
+          } else if (e.type === "reply") {
+            push(obs.phase, "reply", "Order finished", describeLedger(current));
+          }
+        });
+      });
+      take(run.final);
+      push("result", "result",
+        run.pass ? "Check passed" : "Check failed",
+        failureReason(run) + ". Seller balance " + money(run.final.balanceCents) + ".");
+      return { steps: steps, crashIndex: crashIndex, retryIndex: retryIndex };
+    }
+
+    const PRESENTER_LABELS = {
+      success: "One normal order",
+      redelivery: "Same order sent twice",
+      interrupt_before: "Crash before payment",
+      interrupt_between: "Crash after the first save",
+      interrupt_after: "Crash before confirmation"
+    };
+
+    const EXPLAIN_INSTRUCTION =
+      "Explain this simulated payout check to an engineering lead in plain English. " +
+      "Use only the supplied event facts and the supplied verdict. " +
+      "Name what survived the interruption and what the retry did. " +
+      "Explain the consequence in two short sentences, at most 45 words total. " +
+      "Use the event IDs provided for your evidence references. " +
+      "Leave currency values to the interface. " +
+      "Use the supplied fix description only if the corrected run is included. " +
+      "If the evidence is incomplete, say what cannot be concluded. " +
+      "Return the requested structured fields only.";
+
+    const FINDING_COPY = {
+      "duplicate-credit": "The seller got paid, but the service stopped before saving the receipt. The retry treated the same order as unpaid.",
+      "missing-credit": "The service saved the receipt first. After the crash it treated the order as complete, so the seller got nothing.",
+      "corrected": "The developer made both saves happen together. The interrupted attempt left no partial payment, so the retry paid the seller once.",
+      "safe-repeat": "The service recognized the same order and skipped a second payment.",
+      "incomplete": "The balance differs from the order. This trace does not establish why.",
+      "pass": "This check paid the seller once and saved the receipt."
+    };
+
+    function copyRun(run) {
+      return JSON.parse(JSON.stringify(run));
+    }
+
+    function scenarioById(id) {
+      return SCENARIOS.filter(function (s) { return s.id === id; })[0] || null;
+    }
+
+    function retryDecision(run) {
+      const retry = (run.observations || []).filter(function (o) {
+        return o.phase === "retry" || o.phase === "redeliver";
+      })[0];
+      if (!retry || !retry.events) return "none";
+      if (retry.events.some(function (e) { return e.type === "skip"; })) return "skipped";
+      if (retry.events.some(function (e) { return e.type === "credit"; })) return "credited";
+      return "continued";
+    }
+
+    function classifyRun(run) {
+      if (!run || !run.observations || !run.final) return "incomplete";
+      const crash = run.afterCrash && run.afterCrash.after;
+      const events = run.history || [];
+      const hasInterrupt = events.some(function (e) { return e.type === "interrupt"; });
+      const retry = retryDecision(run);
+      if (run.scenarioId === "redelivery" && run.pass && retry === "skipped") return "safe-repeat";
+      if (crash && hasInterrupt && crash.creditCount > 0 && crash.completed === false &&
+          retry === "credited" && run.final.creditCount > 1) return "duplicate-credit";
+      if (crash && hasInterrupt && crash.creditCount === 0 && crash.completed === true &&
+          retry === "skipped" && run.final.creditCount === 0) return "missing-credit";
+      if (crash && hasInterrupt && crash.creditCount === 0 && crash.completed === false &&
+          events.some(function (e) { return e.type === "rollback"; }) &&
+          run.pass && run.final.creditCount === 1) return "corrected";
+      if (run.pass) return "pass";
+      return "incomplete";
+    }
+
+    function groupDefects(cases) {
+      const groups = [];
+      const map = Object.create(null);
+      (cases || []).forEach(function (c) {
+        if (c.pass) return;
+        const kind = c.kind || "incomplete";
+        const key = c.handlerId + ":" + c.scenarioId + ":" + kind;
+        if (!map[key]) {
+          map[key] = {
+            key: key,
+            handlerId: c.handlerId,
+            scenarioId: c.scenarioId,
+            kind: kind,
+            amounts: [],
+            cases: []
+          };
+          groups.push(map[key]);
+        }
+        map[key].amounts.push(c.amountCents);
+        map[key].cases.push(c);
+      });
+      return groups;
+    }
+
+    function releaseDecision(cases, meta) {
+      const list = cases || [];
+      const info = meta || {};
+      if (info.status === "error" || info.status === "cancelled" || info.status === "incomplete") {
+        return {
+          total: list.length,
+          passed: list.filter(function (c) { return c.pass; }).length,
+          failed: list.filter(function (c) { return !c.pass; }).length,
+          blocked: true,
+          complete: false,
+          status: info.status
+        };
+      }
+      const failed = list.filter(function (c) { return !c.pass; });
+      return {
+        total: list.length,
+        passed: list.length - failed.length,
+        failed: failed.length,
+        blocked: failed.length > 0 || list.length === 0,
+        complete: list.length > 0,
+        status: failed.length ? "failed" : "passed"
+      };
+    }
+
+    function fixRequest(run) {
+      if (!run || run.pass) return null;
+      const scenario = scenarioById(run.scenarioId);
+      return {
+        orderId: run.orderId,
+        amountCents: run.amountCents,
+        scenarioId: run.scenarioId,
+        interruptAt: run.interruptAt != null ? run.interruptAt : (scenario ? scenario.interruptAt : null),
+        handlerId: "atomic"
+      };
+    }
+
+    function inputsMatch(original, fixed) {
+      return Boolean(original && fixed &&
+        original.orderId === fixed.orderId &&
+        original.amountCents === fixed.amountCents &&
+        original.scenarioId === fixed.scenarioId);
+    }
+
+    function attemptSplit(run) {
+      const firstObs = (run.observations || []).filter(function (o) {
+        return o.after && o.phase !== "after-crash";
+      })[0];
+      const first = firstObs ? firstObs.after.balanceCents : 0;
+      const total = run.final.balanceCents;
+      return { first: first, retry: total - first, total: total };
+    }
+
+    function receiptState(run, step) {
+      if (!step) return "Missing";
+      if (step.kind === "result") return step.completed ? "Saved" : "Missing";
+      if (step.completed) return "Saved";
+      if (step.kind === "credit" && step.retry) return "Being saved";
+      if (step.kind === "complete") return "Saved";
+      return "Missing";
+    }
+
+    function frameStory(run, step) {
+      const amount = money(run.amountCents);
+      const receipt = receiptState(run, step);
+      let headline = step.label;
+      let caption = step.detail;
+      if (step.kind === "arrive" && !step.retry) {
+        headline = "Order received";
+        caption = "One customer placed one " + amount + " order.";
+      } else if (step.kind === "credit" && !step.retry) {
+        headline = "The seller has the money.";
+        caption = "The seller has the money.";
+      } else if (step.kind === "complete" && !step.retry) {
+        headline = "Receipt saved. Seller unpaid.";
+        caption = "The service saved a receipt before crediting the seller.";
+      } else if (step.kind === "interrupt" || step.kind === "rollback") {
+        if (run.handlerId === "markerFirst") {
+          headline = "Receipt saved. Seller unpaid.";
+          caption = "The service saved the receipt, then stopped before paying the seller.";
+        } else if (run.handlerId === "atomic") {
+          headline = "Nothing was saved.";
+          caption = "The interrupted attempt left no partial payment.";
+        } else {
+          headline = "Payment sent. Receipt missing.";
+          caption = "The service stopped before saving the receipt.";
+        }
+      } else if (step.kind === "arrive" && step.retry) {
+        if (run.handlerId === "markerFirst") {
+          headline = "The receipt is still there.";
+          caption = "The retry finds the receipt and treats the order as complete.";
+        } else if (run.handlerId === "atomic") {
+          headline = "Same order, clean slate.";
+          caption = "The retry starts from a clean state.";
+        } else if (run.scenarioId === "redelivery") {
+          headline = "Same order sent twice.";
+          caption = "The same order arrived again after it had already been paid.";
+        } else {
+          headline = "The same order looks unpaid.";
+          caption = "The same order looks unpaid.";
+        }
+      } else if (step.kind === "credit" && step.retry) {
+        headline = "The seller gets another " + amount + ".";
+        caption = "The seller gets another " + amount + ".";
+      } else if (step.kind === "complete" && step.retry) {
+        headline = "Receipt being saved.";
+        caption = "The service is saving the receipt after the retry.";
+      } else if (step.kind === "skip") {
+        headline = run.final.creditCount === 0 ? "Retry skipped the payment." : "Repeat delivery skipped.";
+        caption = run.final.creditCount === 0
+          ? "The saved receipt made the order look complete, so the seller got nothing."
+          : "The service recognized the same order and skipped a second payment.";
+      } else if (step.kind === "result") {
+        if (run.pass) {
+          headline = run.handlerId === "atomic" && String(run.scenarioId).indexOf("interrupt_") === 0
+            ? "Same crash. One payout."
+            : "One sale. One payout.";
+          caption = "The seller received exactly " + amount + ".";
+        } else if (run.final.balanceCents === 0) {
+          headline = "One sale. No payout.";
+          caption = amount + " short.";
+        } else if (run.final.balanceCents > run.amountCents) {
+          headline = "One sale. Two payouts.";
+          caption = "The seller received " + money(run.final.balanceCents) + " for one " + amount + " order.";
+        } else {
+          headline = "The payout does not match.";
+          caption = failureReason(run) + ".";
+        }
+      }
+      return {
+        headline: headline,
+        caption: caption,
+        receipt: receipt,
+        balanceCents: step.balanceCents,
+        completed: step.completed
+      };
+    }
+
+    function phaseRanges(replay) {
+      const steps = replay.steps;
+      if (replay.crashIndex < 0) {
+        return [steps.slice(0, steps.length - 1), [], steps.slice(steps.length - 1)];
+      }
+      const crash = replay.crashIndex;
+      const retry = replay.retryIndex >= 0 ? replay.retryIndex : steps.length - 1;
+      return [
+        steps.slice(0, crash + 1),
+        steps.slice(crash + 1, Math.max(crash + 1, retry + 1)),
+        steps.slice(Math.max(crash + 1, retry + 1))
+      ];
+    }
+
+    function zipFrames(left, right) {
+      const n = Math.max(left.length, right.length, 1);
+      const frames = [];
+      for (let i = 0; i < n; i++) {
+        frames.push({
+          before: left[Math.min(i, left.length - 1)],
+          after: right[Math.min(i, right.length - 1)]
+        });
+      }
+      return frames;
+    }
+
+    function buildComparison(before, after) {
+      const b = replaySteps(before);
+      const a = replaySteps(after);
+      const rb = phaseRanges(b);
+      const ra = phaseRanges(a);
+      let frames = [];
+      const marks = { order: 0, firstSave: 0, crash: 0, retry: 0, result: 0 };
+      for (let p = 0; p < 3; p++) {
+        if (p === 1) marks.retry = frames.length;
+        const zipped = zipFrames(rb[p], ra[p]);
+        if (p === 0) marks.crash = frames.length + Math.max(zipped.length, 1) - 1;
+        frames = frames.concat(zipped);
+      }
+      if (!frames.length) {
+        frames.push({ before: b.steps[0], after: a.steps[0] });
+      }
+      marks.result = frames.length - 1;
+      marks.firstSave = 0;
+      for (let i = 0; i < frames.length; i++) {
+        const k1 = frames[i].before.kind;
+        const k2 = frames[i].after.kind;
+        if (k1 === "credit" || k1 === "complete" || k1 === "rollback" ||
+            k2 === "credit" || k2 === "complete" || k2 === "rollback") {
+          marks.firstSave = i;
+          break;
+        }
+      }
+      return {
+        frames: frames,
+        marks: marks,
+        before: copyRun(before),
+        after: copyRun(after)
+      };
+    }
+
+    function evidenceRecord(run, corrected) {
+      const events = (run.history || []).map(function (e, i) {
+        return {
+          id: "e" + (i + 1),
+          type: e.type,
+          at: e.at || null,
+          amountCents: typeof e.amountCents === "number" ? e.amountCents : null,
+          balanceCents: typeof e.balanceCents === "number" ? e.balanceCents : null
+        };
+      });
+      const crash = run.afterCrash && run.afterCrash.after;
+      const finding = classifyRun(run);
+      const creditEvents = events.filter(function (e) { return e.type === "credit"; });
+      const interrupt = events.filter(function (e) { return e.type === "interrupt"; })[0];
+      let jumpId = events.length ? events[events.length - 1].id : null;
+      if (finding === "duplicate-credit" && creditEvents[1]) jumpId = creditEvents[1].id;
+      else if (interrupt) jumpId = interrupt.id;
+      return {
+        orderId: run.orderId,
+        handlerId: run.handlerId,
+        scenarioId: run.scenarioId,
+        amountCents: run.amountCents,
+        expectedCents: run.expectedBalance,
+        actualCents: run.final.balanceCents,
+        signedDifference: run.final.balanceCents - run.expectedBalance,
+        checkpoint: run.interruptAt != null ? run.interruptAt : ((scenarioById(run.scenarioId) || {}).interruptAt || null),
+        survivingCreditCount: crash ? crash.creditCount : run.final.creditCount,
+        receiptAfterInterrupt: crash ? crash.completed : null,
+        retryDecision: retryDecision(run),
+        finding: finding,
+        events: events,
+        jumpEventId: jumpId,
+        pass: run.pass,
+        correctedRef: corrected ? {
+          handlerId: corrected.handlerId,
+          actualCents: corrected.final.balanceCents,
+          pass: corrected.pass,
+          creditCount: corrected.final.creditCount
+        } : null,
+        rule: "One completed order, exactly one seller credit, an exact balance match, and a saved completion record.",
+        explanation: FINDING_COPY[finding] || FINDING_COPY.incomplete,
+        split: attemptSplit(run)
+      };
+    }
+
+    function validateAiExplanation(evidence, payload) {
+      if (!payload || typeof payload !== "object") return { ok: false, reason: "malformed" };
+      const cause = payload.cause;
+      const effect = payload.effect;
+      const nextCheck = payload.nextCheck;
+      const ids = payload.evidenceIds;
+      if (typeof cause !== "string" || typeof effect !== "string" || typeof nextCheck !== "string" || !Array.isArray(ids)) {
+        return { ok: false, reason: "malformed" };
+      }
+      const known = Object.create(null);
+      (evidence.events || []).forEach(function (e) { known[e.id] = true; });
+      for (let i = 0; i < ids.length; i++) {
+        if (!known[ids[i]]) return { ok: false, reason: "unknown-evidence" };
+      }
+      const text = (cause + " " + effect + " " + nextCheck).trim();
+      if (/\d/.test(text)) return { ok: false, reason: "new-number" };
+      const lower = text.toLowerCase();
+      if (evidence.finding === "missing-credit" && (lower.indexOf("paid twice") >= 0 || lower.indexOf("two payout") >= 0 || lower.indexOf("duplicate") >= 0)) {
+        return { ok: false, reason: "contradiction" };
+      }
+      if (evidence.finding === "duplicate-credit" && (lower.indexOf("never paid") >= 0 || lower.indexOf("no payout") >= 0 || lower.indexOf("got nothing") >= 0)) {
+        return { ok: false, reason: "contradiction" };
+      }
+      const words = text.split(/\s+/).filter(Boolean);
+      if (!words.length || words.length > 45) return { ok: false, reason: "too-long" };
+      return { ok: true, text: { cause: cause, effect: effect, nextCheck: nextCheck, evidenceIds: ids.slice() } };
+    }
+
+    function createExplainClient(transport) {
+      let endpoint = "";
+      let enabled = false;
+      let seq = 0;
+      return {
+        configured: function () { return enabled; },
+        configure: function (opts) {
+          endpoint = opts && opts.endpoint ? String(opts.endpoint) : "";
+          enabled = Boolean(endpoint);
+        },
+        disable: function () {
+          enabled = false;
+          endpoint = "";
+        },
+        explain: function (evidence, opts) {
+          const token = ++seq;
+          opts = opts || {};
+          if (!enabled) return Promise.resolve({ ok: false, reason: "disabled", token: token });
+          const timeoutMs = opts.timeoutMs || 4000;
+          const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+          let timer = null;
+          const timeout = new Promise(function (resolve) {
+            timer = setTimeout(function () {
+              if (controller) controller.abort();
+              resolve({ ok: false, reason: "timeout", token: token });
+            }, timeoutMs);
+          });
+          const body = {
+            instruction: EXPLAIN_INSTRUCTION,
+            evidence: {
+              finding: evidence.finding,
+              checkpoint: evidence.checkpoint,
+              survivingCreditCount: evidence.survivingCreditCount,
+              receiptAfterInterrupt: evidence.receiptAfterInterrupt,
+              retryDecision: evidence.retryDecision,
+              pass: evidence.pass,
+              eventIds: (evidence.events || []).map(function (e) { return e.id; }),
+              events: (evidence.events || []).map(function (e) { return { id: e.id, type: e.type, at: e.at }; }),
+              correctedIncluded: Boolean(evidence.correctedRef)
+            }
+          };
+          const request = Promise.resolve().then(function () {
+            return transport({
+              endpoint: endpoint,
+              body: body,
+              signal: controller ? controller.signal : undefined
+            });
+          }).then(function (raw) {
+            const validated = validateAiExplanation(evidence, raw);
+            return {
+              ok: validated.ok,
+              reason: validated.reason,
+              text: validated.text,
+              token: token,
+              source: "ai"
+            };
+          }, function () {
+            return { ok: false, reason: "transport", token: token };
+          });
+          return Promise.race([request, timeout]).then(function (result) {
+            clearTimeout(timer);
+            if (opts.isCurrent && !opts.isCurrent(token)) return { ok: false, reason: "stale", token: token };
+            return result;
+          });
+        }
+      };
+    }
+
+    function fetchTransport(req) {
+      return fetch(req.endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(req.body),
+        signal: req.signal
+      }).then(function (response) { return response.json(); });
+    }
+
+    const explainClient = createExplainClient(fetchTransport);
+
+    function jumpIndexForEvent(run, eventId) {
+      const replay = replaySteps(run);
+      const events = run.history || [];
+      const index = events.findIndex(function (e, i) { return ("e" + (i + 1)) === eventId; });
+      if (index < 0) return replay.steps.length - 1;
+      const target = events[index];
+      for (let i = 0; i < replay.steps.length; i++) {
+        const step = replay.steps[i];
+        if (target.type === "credit" && step.kind === "credit" && step.balanceCents === target.balanceCents) return i;
+        if (target.type === "complete" && step.kind === "complete") return i;
+        if (target.type === "interrupt" && step.kind === "interrupt") return i;
+        if (target.type === "rollback" && step.kind === "rollback") return i;
+        if (target.type === "skip" && step.kind === "skip") return i;
+      }
+      return replay.crashIndex >= 0 ? replay.crashIndex : replay.steps.length - 1;
+    }
+
+    function matrixRows(amounts) {
+      const rows = [];
+      HANDLER_META.forEach(function (handler) {
+        (amounts || AMOUNTS).forEach(function (amountCents) {
+          SCENARIOS.forEach(function (scenario) {
+            rows.push(runCase(handler.id, amountCents, scenario.id));
+          });
+        });
+      });
+      return rows;
+    }
+
     root.RewindEngine = {
       ORDER_ID: ORDER_ID,
+      AMOUNTS: AMOUNTS,
       money: money,
       handlers: HANDLER_META,
       scenarios: SCENARIOS,
+      presenterLabels: PRESENTER_LABELS,
       runCase: runCase,
       runAll: runAll,
-      storyRuns: storyRuns
+      storyRuns: storyRuns,
+      discover: discover,
+      failureReason: failureReason,
+      replaySteps: replaySteps,
+      copyRun: copyRun,
+      classifyRun: classifyRun,
+      groupDefects: groupDefects,
+      releaseDecision: releaseDecision,
+      fixRequest: fixRequest,
+      inputsMatch: inputsMatch,
+      attemptSplit: attemptSplit,
+      frameStory: frameStory,
+      buildComparison: buildComparison,
+      evidenceRecord: evidenceRecord,
+      validateAiExplanation: validateAiExplanation,
+      createExplainClient: createExplainClient,
+      explainClient: explainClient,
+      jumpIndexForEvent: jumpIndexForEvent,
+      matrixRows: matrixRows,
+      EXPLAIN_INSTRUCTION: EXPLAIN_INSTRUCTION,
+      FINDING_COPY: FINDING_COPY
     };
   })(typeof window !== "undefined" ? window : globalThis);
   /* REWIND_ENGINE_END */
 
-  (function () {
-    const engine = window.RewindEngine;
-    const els = {
-      headline: document.getElementById("headline"),
-      context: document.getElementById("context"),
-      amount: document.getElementById("amount"),
-      orderAmount: document.getElementById("order-amount"),
-      wallet: document.getElementById("wallet-amount"),
-      walletSub: document.getElementById("wallet-sub"),
-      serviceState: document.getElementById("service-state"),
-      serviceSub: document.getElementById("service-sub"),
-      servicePill: document.getElementById("service-pill"),
-      decision: document.getElementById("decision"),
-      decisionIcon: document.getElementById("decision-icon"),
-      note: document.getElementById("check-note"),
-      status: document.getElementById("status-line"),
-      primary: document.getElementById("btn-primary"),
-      skip: document.getElementById("btn-skip"),
-      replay: document.getElementById("btn-replay"),
-      viewReport: document.getElementById("btn-view-report"),
-      reportBtn: document.getElementById("btn-report"),
-      restart: document.getElementById("btn-restart"),
-      full: document.getElementById("btn-full"),
-      overlay: document.getElementById("overlay"),
-      closeReport: document.getElementById("btn-close-report"),
-      reportBody: document.getElementById("report-body"),
-      reportHistory: document.getElementById("report-history"),
-      compare: document.getElementById("compare"),
-      beforeAmount: document.getElementById("before-amount"),
-      afterAmount: document.getElementById("after-amount"),
-      live: document.getElementById("live"),
-      token: document.getElementById("token"),
-      path: document.getElementById("money-path"),
-      serviceOk: document.getElementById("service-ok"),
-      serviceDown: document.getElementById("service-down"),
-      serviceIcon: document.getElementById("service-icon"),
-      crashFlash: document.getElementById("crash-flash"),
-      retryChip: document.getElementById("retry-chip")
+const RewindGuide = (() => {
+  const id = name => document.getElementById(name);
+  const report = id('btn-report');
+  const verdict = id('decision');
+  const modal = id('rw-guide');
+  const start = id('rw-start');
+  const introKey = 'rewind.payout.guide.shown.v1';
+  const open = document.createElement('button');
+  const explain = document.createElement('button');
+  const row = document.createElement('div');
+  row.className = 'rw-decision-head';
+  verdict.before(row);
+  explain.type = open.type = 'button';
+  explain.hidden = true;
+  explain.id = 'rw-explain';
+  row.append(verdict, explain);
+  open.id = 'rw-open';
+  open.className = report.className;
+  open.setAttribute('aria-label', 'How it works');
+  open.title = 'How it works';
+  open.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4 2.8q-1 .4-1 2M12 17h.01"/></svg><span>How it works</span>';
+  for (const b of [open, explain]) {
+    b.setAttribute('aria-haspopup', 'dialog');
+    b.setAttribute('aria-controls', 'rw-guide');
+  }
+  report.before(open);
+  const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+  const usd = cents => currency.format(cents / 100);
+  const plus = n => (n > 0 ? '+' : '') + usd(n);
+  function receipt(a, b, c, d, label, value, tag) {
+    for (const [name, text] of Object.entries({ l1: a, n1: b, l2: c, n2: d, label, value, tag })) id('rw-' + name).textContent = text;
+  }
+  let model = { stage: 'normal', amount: 5000, first: 0, total: 0, run: null, corrected: null };
+  let initial = null, origin = null, onAccept = null, boundRun = null, aiToken = 0;
+
+  function currentAmount() {
+    return window.RewindApp ? window.RewindApp.amountCents() : 5000;
+  }
+
+  function fillEvidence(run, corrected) {
+    const box = id('rw-evidence');
+    if (!run) {
+      box.hidden = true;
+      return;
+    }
+    const evidence = window.RewindEngine.evidenceRecord(run, corrected);
+    box.hidden = false;
+    box.open = false;
+    id('rw-evidence-source').textContent = 'Explanation from test results';
+    id('rw-evidence-body').textContent = evidence.explanation;
+    id('rw-ai-note').textContent = '';
+    const list = id('rw-evidence-list');
+    list.replaceChildren();
+    evidence.events.forEach(function (event) {
+      const item = document.createElement('li');
+      item.textContent = event.id + ' · ' + event.type + (event.at ? ' · ' + event.at : '');
+      list.append(item);
+    });
+    id('rw-jump').onclick = function () {
+      dismiss(false);
+      if (window.RewindApp) window.RewindApp.jumpToEvent(run, evidence.jumpEventId);
     };
-
-    const state = { amountCents: 5000, scene: "opening", busy: false, runId: 0, timers: [] };
-
-    function reducedMotion() {
-      return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    }
-    function overlayOpen() { return els.overlay.classList.contains("open"); }
-    function clearTimers() { state.timers.forEach(function (id) { clearTimeout(id); }); state.timers = []; }
-    function later(runId, ms, fn) {
-      const id = setTimeout(function () { if (runId !== state.runId) return; fn(); }, ms);
-      state.timers.push(id);
-    }
-    function setDecision(kind, text) {
-      els.decision.className = "decision " + kind;
-      els.decision.textContent = text;
-      els.decisionIcon.className = "decision-icon" + (kind === "pass" || kind === "fail" ? " " + kind : "");
-      els.decisionIcon.textContent = kind === "pass" ? "✓" : kind === "fail" ? "!" : "•";
-    }
-    function setWallet(cents, tone) {
-      els.wallet.textContent = engine.money(cents);
-      els.wallet.classList.remove("bad", "good");
-      if (tone) els.wallet.classList.add(tone);
-    }
-    function setOrder(cents) { els.orderAmount.textContent = engine.money(cents); }
-    const ICON_CHECK = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5.2 8.1 L7.1 10 L10.8 6.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-    const ICON_ALERT = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 4.8 V8.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11" r="0.8" fill="currentColor"/></svg>';
-    const ICON_BOLT = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.2 1.8 L4.4 8.6 H8 L6.8 14.2 L11.8 7.2 H8.1 Z" fill="currentColor"/></svg>';
-    const ICON_SHIELD = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8 L13.2 3.6 V7.6 C13.2 10.8 11.1 13.2 8 14.2 C4.9 13.2 2.8 10.8 2.8 7.6 V3.6 Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
-    function setPrimary(label, icon) {
-      els.primary.innerHTML = (icon || "") + "<span>" + label + "</span>";
-    }
-    function setService(ok, label, sub, tone) {
-      els.serviceOk.style.opacity = ok ? "1" : "0";
-      els.serviceDown.style.opacity = ok ? "0" : "1";
-      els.serviceState.textContent = label;
-      els.serviceSub.textContent = sub;
-      els.servicePill.className = "status-pill" + (tone ? " " + tone : "");
-      els.serviceIcon.innerHTML = tone === "good" ? ICON_CHECK : tone === "bad" ? ICON_ALERT : "";
-    }
-    function announce(text) { els.live.textContent = text; }
-    function hideToken() { els.token.style.opacity = "0"; }
-    function setRetryChip(on) { els.retryChip.style.opacity = on ? "1" : "0"; }
-    function flashCrash(on) { els.crashFlash.style.opacity = on ? "1" : "0"; }
-    function setHeadline(html) { els.headline.innerHTML = html; }
-    function setHint(text) { els.status.textContent = "Space · " + text; }
-
-    function moveToken(runId, duration, done) {
-      if (reducedMotion() || duration <= 0) { hideToken(); done(); return; }
-      const path = els.path;
-      const length = path.getTotalLength();
-      const start = performance.now();
-      els.token.style.opacity = "1";
-      function frame(now) {
-        if (runId !== state.runId) return;
-        const t = Math.min(1, (now - start) / duration);
-        const point = path.getPointAtLength(length * t);
-        els.token.setAttribute("transform", "translate(" + point.x + " " + point.y + ")");
-        if (t < 1) requestAnimationFrame(frame);
-        else { hideToken(); done(); }
-      }
-      requestAnimationFrame(frame);
-    }
-
-    function fillReport() {
-      const rows = engine.runAll(state.amountCents);
-      els.reportBody.innerHTML = rows.map(function (row) {
-        const handler = engine.handlers.filter(function (h) { return h.id === row.handlerId; })[0].label;
-        const scenario = engine.scenarios.filter(function (s) { return s.id === row.scenarioId; })[0].label;
-        return "<tr><td>" + handler + "</td><td>" + scenario + "</td><td>" + row.final.creditCount +
-          "</td><td>" + engine.money(row.final.balanceCents) + "</td><td>" + (row.final.completed ? "Yes" : "No") +
-          "</td><td><span class='tag " + (row.pass ? "pass" : "fail") + "'>" + (row.pass ? "Pass" : "Fail") + "</span></td></tr>";
-      }).join("");
-      const crash = engine.runCase("creditFirst", state.amountCents, "interrupt_between");
-      const afterCrash = crash.afterCrash.after;
-      els.reportHistory.textContent = "Crash replay for order " + crash.orderId +
-        ": after the interruption the ledger held " + engine.money(afterCrash.balanceCents) +
-        " with " + afterCrash.creditCount + " credit and " + (afterCrash.completed ? "a" : "no") +
-        " completion record. After retry the seller balance was " + engine.money(crash.final.balanceCents) + ".";
-    }
-    function openReport() {
-      fillReport();
-      els.overlay.hidden = false;
-      els.overlay.classList.add("open");
-      els.closeReport.focus();
-    }
-    function closeReport() {
-      els.overlay.classList.remove("open");
-      els.overlay.hidden = true;
-    }
-    function setBusy(busy) {
-      state.busy = busy;
-      els.skip.hidden = !busy;
-      els.primary.disabled = busy;
-    }
-    function setAmountButtons(cents) {
-      els.amount.querySelectorAll("[data-value]").forEach(function (button) {
-        button.setAttribute("aria-pressed", Number(button.getAttribute("data-value")) === cents ? "true" : "false");
+    const aiBtn = id('rw-ai');
+    const client = window.RewindEngine.explainClient;
+    aiBtn.hidden = !(client && client.configured());
+    aiBtn.onclick = function () {
+      const token = ++aiToken;
+      id('rw-ai-note').textContent = 'Asking the configured model…';
+      client.explain(evidence, {
+        timeoutMs: 4000,
+        isCurrent: function () { return token === aiToken && boundRun === run; }
+      }).then(function (result) {
+        if (token !== aiToken) return;
+        if (!result.ok) {
+          id('rw-evidence-source').textContent = 'Explanation from test results';
+          id('rw-ai-note').textContent = 'The model explanation was unavailable. Showing the test results instead.';
+          return;
+        }
+        id('rw-evidence-source').textContent = 'AI explanation';
+        id('rw-evidence-body').textContent = result.text.cause + ' ' + result.text.effect;
+        id('rw-ai-note').textContent = 'Next check: ' + result.text.nextCheck;
       });
-    }
+    };
+  }
 
-    function showOpeningResult(run) {
-      setOrder(run.amountCents);
-      setWallet(run.final.balanceCents, "good");
-      setService(true, "Complete", "Order completed", "good");
-      setDecision("pass", "Standard checks passed");
-      setHeadline('One sale. <span class="accent">One payout.</span>');
-      els.context.textContent = "The same order comes through twice. The seller gets paid once.";
-      els.note.textContent = "Now test a crash after payment, before the receipt is saved.";
-      setHint("Simulate crash");
-      setPrimary("Simulate crash", ICON_BOLT);
-      els.primary.disabled = false;
-      els.replay.hidden = false;
-      els.viewReport.hidden = true;
-      els.compare.classList.remove("show");
-      flashCrash(false);
-      setRetryChip(false);
-      announce("One sale. One payout. Seller balance " + engine.money(run.final.balanceCents) + ". Check passed.");
+  function show(kind, from) {
+    if (modal.open) return;
+    origin = from;
+    onAccept = null;
+    const amount = kind === 'intro' ? currentAmount() : model.amount;
+    const { first, total } = model;
+    const owed = usd(amount);
+    modal.dataset.rw = kind;
+    const intro = kind === 'intro';
+    const failed = kind === 'problem';
+    const missed = failed && total < amount;
+    const cta = initial ? 'Start demo' : failed ? 'Test the fix' : intro ? 'Back to demo' : 'Back to results';
+    start.querySelector('span').textContent = cta;
+    start.querySelector('svg').style.display = initial || failed ? 'block' : 'none';
+    id('rw-small').textContent = intro ? 'Simulated order · No real money moves' : 'Simulated order';
+    if (intro) {
+      id('rw-kicker').textContent = 'How it works';
+      id('rw-title').innerHTML = 'Could one sale trigger <span>two payouts?</span>';
+      id('rw-body').innerHTML = '<strong>Rewind helps engineers catch payment bugs before release.</strong> This payout change passed the marketplace’s usual check.';
+      id('rw-watch').innerHTML = '<strong>Watch the seller’s balance.</strong> One ' + owed + ' sale should pay the seller exactly ' + owed + '.';
+      receipt('Orders', '1', 'Order total', owed, 'Expected payout', owed, 'One credit only');
+      fillEvidence(null);
+    } else {
+      const difference = Math.abs(total - amount);
+      receipt('First attempt', plus(first), 'Retry', plus(total - first), 'Seller balance', usd(total), failed ? usd(difference) + (missed ? ' short' : ' too much') : 'Matches the order');
+      if (failed) {
+        id('rw-kicker').textContent = 'Release blocked';
+        id('rw-title').innerHTML = missed ? 'A receipt, but <span>no payout.</span>' : 'One order. <span>Two credits.</span>';
+        id('rw-body').textContent = missed
+          ? 'The service marked the order complete, then crashed before crediting the seller. On retry, the receipt made the order look paid.'
+          : 'The seller got ' + usd(first) + '. Then the service crashed before saving a receipt. When the order came back, it looked unpaid, so the service credited another ' + usd(total - first) + '.';
+        id('rw-watch').innerHTML = '<strong>Rewind flagged the ' + usd(difference) + ' mismatch.</strong> The team can replay this exact crash to check the fix before release.';
+        boundRun = model.run;
+        onAccept = function () {
+          if (window.RewindApp && boundRun) window.RewindApp.verifyFix(boundRun);
+        };
+        fillEvidence(model.run, model.corrected);
+      } else {
+        id('rw-kicker').textContent = 'Fix verified';
+        id('rw-title').innerHTML = 'Two steps, <span>one save.</span>';
+        id('rw-body').textContent = 'The developer changed the service to save the credit and receipt together. A crash halfway through cancels both, so the retry can safely pay the seller once.';
+        id('rw-watch').innerHTML = '<strong>Rewind replayed the same crash.</strong> This time the seller got exactly ' + usd(total) + '. The team can reuse this test on future changes.';
+        fillEvidence(model.corrected || model.run, model.corrected);
+      }
     }
+    modal.showModal();
+    modal.scrollTop = 0;
+    start.focus({ preventScroll: true });
+  }
+  function dismiss(accept) {
+    if (!modal.open) return;
+    const begin = initial;
+    const action = accept ? onAccept : null;
+    initial = null;
+    onAccept = null;
+    aiToken += 1;
+    modal.close();
+    if (begin) {
+      try { sessionStorage.setItem(introKey, '1'); } catch {}
+      begin();
+    } else {
+      if (origin && !origin.hidden) origin.focus({ preventScroll: true });
+      if (action) action();
+    }
+  }
+  function busy() { open.disabled = true; explain.hidden = true; }
+  function result(stage, amount, first, total, run, corrected) {
+    model = { stage: stage, amount: amount, first: first, total: total, run: run || null, corrected: corrected || null };
+    open.disabled = false;
+    explain.hidden = stage === 'normal';
+    explain.textContent = stage === 'problem' ? 'Why did this happen?' : 'What changed?';
+  }
+  start.addEventListener('click', () => dismiss(true));
+  id('rw-close').addEventListener('click', () => dismiss(false));
+  modal.addEventListener('cancel', e => { e.preventDefault(); dismiss(false); });
+  modal.addEventListener('click', e => {
+    if (e.target === modal) {
+      const b = modal.getBoundingClientRect();
+      if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) dismiss(false);
+    }
+  });
+  open.addEventListener('click', () => show('intro', open));
+  explain.addEventListener('click', () => show(model.stage, explain));
+  document.addEventListener('keydown', e => {
+    if (modal.open) {
+      e.stopPropagation();
+      if (e.key === 'Escape') { e.preventDefault(); dismiss(false); }
+      else if (e.code === 'Space' || e.key === 'Enter') {
+        e.preventDefault();
+        if (!e.repeat) dismiss(e.target !== id('rw-close'));
+      }
+    } else if ((e.target === open || e.target === explain) && e.code === 'Space') e.stopPropagation();
+  }, true);
+  function boot(begin) {
+    const mode = new URLSearchParams(location.search).get('intro');
+    let seen = false;
+    try { seen = sessionStorage.getItem(introKey) === '1'; } catch {}
+    if (mode === '0' || (mode !== '1' && seen) || typeof modal.showModal !== 'function') {
+      if (typeof modal.showModal !== 'function') open.hidden = true;
+      begin();
+      return;
+    }
+    initial = begin;
+    show('intro', null);
+  }
+  function isOpen() { return modal.open; }
+  return { busy, result, boot, isOpen };
+})();
 
-    function showCrashResult(run) {
+
+(function () {
+  const engine = window.RewindEngine;
+  const $ = function (id) { return document.getElementById(id); };
+  const els = {
+    headline: $("headline"), context: $("context"), kicker: $("kicker"),
+    amount: $("amount"), orderAmount: $("order-amount"), wallet: $("wallet-amount"),
+    walletSub: $("wallet-sub"), serviceState: $("service-state"), serviceSub: $("service-sub"),
+    servicePill: $("service-pill"), serviceIcon: $("service-icon"), receiptState: $("receipt-state"),
+    receiptPill: $("receipt-pill"), decision: $("decision"), decisionIcon: $("decision-icon"),
+    note: $("check-note"), status: $("status-line"), primary: $("btn-primary"), skip: $("btn-skip"),
+    practice: $("btn-practice"), allChecks: $("btn-all-checks"), replayCompare: $("btn-replay-compare"),
+    viewReport: $("btn-view-report"), reportBtn: $("btn-report"), restart: $("btn-restart"),
+    full: $("btn-full"), overlay: $("overlay"), closeReport: $("btn-close-report"),
+    reportBody: $("report-body"), reportHistory: $("report-history"), reportSummary: $("report-summary"),
+    reportScope: $("report-scope"), reportSwitch: $("report-scope-switch"), failuresOnly: $("failures-only"),
+    live: $("live"), token: $("token"), path: $("money-path"), serviceOk: $("service-ok"),
+    serviceDown: $("service-down"), crashFlash: $("crash-flash"), retryChip: $("retry-chip"),
+    scanBtn: $("btn-scan"), scanOverlay: $("scan-overlay"), closeScan: $("btn-close-scan"),
+    rescan: $("btn-rescan"), scanVersion: $("scan-version"), scanBody: $("scan-body"),
+    scanSummary: $("scan-summary"), scanProgress: $("scan-progress"), scanFill: $("scan-fill"),
+    scanMeter: $("scan-meter"), scanMeterLabel: $("scan-meter-label"), scanMeterFill: $("scan-meter-fill"),
+    tlPlay: $("tl-play"), tlPrev: $("tl-prev"), tlNext: $("tl-next"), tlTrack: $("tl-track"),
+    tlFill: $("tl-fill"), tlMarks: $("tl-marks"), tlThumb: $("tl-thumb"), tlCaption: $("tl-caption"),
+    tlCount: $("tl-count"), tlSpeed: $("tl-speed"), stageSingle: $("stage-single"),
+    stageCompare: $("stage-compare"), compareTotal: $("compare-total"), compareTable: $("compare-table"),
+    compareMetrics: $("compare-metrics"), beforeBalance: $("before-balance"), afterBalance: $("after-balance"),
+    beforeReceipt: $("before-receipt"), afterReceipt: $("after-receipt"), beforeStatus: $("before-status"),
+    afterStatus: $("after-status"), beforeOk: $("before-service-ok"), beforeDown: $("before-service-down"),
+    afterOk: $("after-service-ok"), afterDown: $("after-service-down"), changeLine: $("change-line"),
+    prOverlay: $("pr-overlay"), closePr: $("btn-close-pr"), prStatus: $("pr-status"),
+    prEvidence: $("pr-evidence"), prAction: $("pr-action"), prVersion: $("pr-version"), prNumber: $("pr-number")
+  };
+
+  const app = {
+    token: 0, amountCents: 5000, busy: false, mode: "boot",
+    run: null, failedRun: null, comparison: null, ordinary: null,
+    frame: 0, playing: false, speed: 1, dragging: false,
+    suites: {}, scanHandler: "creditFirst", storyHandler: "creditFirst",
+    scanToken: 0, reportScope: "change", prHandler: "creditFirst",
+    primaryAction: "start", panelReturn: null, raf: 0, timers: [],
+    investigation: null, comparePlayed: false
+  };
+
+  const ICON_PLAY = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.2 L12.4 8 L5 12.8 Z" fill="currentColor"/></svg>';
+  const ICON_PAUSE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3.5 V12.5 M10.5 3.5 V12.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+  const ICON_CHECK = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5.2 8.1 L7.1 10 L10.8 6.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const ICON_ALERT = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 4.8 V8.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11" r="0.8" fill="currentColor"/></svg>';
+  const ICON_SHIELD = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8 L13.2 3.6 V7.6 C13.2 10.8 11.1 13.2 8 14.2 C4.9 13.2 2.8 10.8 2.8 7.6 V3.6 Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+
+  function reducedMotion() {
+    return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+  function money(cents) { return engine.money(cents); }
+  function handlerLabel(id) {
+    if (id === "markerFirst") return "Alternative implementation";
+    if (id === "atomic") return "Developer’s fix";
+    return "Change #128";
+  }
+  function engineHandlerLabel(id) {
+    return engine.handlers.filter(function (h) { return h.id === id; })[0].label;
+  }
+  function scenarioLabel(id) {
+    return engine.scenarios.filter(function (s) { return s.id === id; })[0].label;
+  }
+  function presenterLabel(id) { return engine.presenterLabels[id] || scenarioLabel(id); }
+  function overlayOpen() {
+    return els.overlay.classList.contains("open") || els.scanOverlay.classList.contains("open") ||
+      els.prOverlay.classList.contains("open") || RewindGuide.isOpen();
+  }
+  function clearTimers() {
+    app.timers.forEach(function (id) { clearTimeout(id); });
+    app.timers = [];
+    if (app.raf) cancelAnimationFrame(app.raf);
+    app.raf = 0;
+  }
+  function later(token, ms, fn) {
+    const id = setTimeout(function () { if (token !== app.token) return; fn(); }, ms);
+    app.timers.push(id);
+  }
+  function announce(text) { els.live.textContent = text; }
+  function setHint(text) { els.status.textContent = "Space · " + text; }
+  function setPrimary(label, icon) {
+    els.primary.innerHTML = (icon || "") + "<span>" + label + "</span>";
+  }
+  function setDecision(kind, text) {
+    els.decision.className = "decision " + kind;
+    els.decision.textContent = text;
+    els.decisionIcon.className = "decision-icon" + (kind === "pass" || kind === "fail" ? " " + kind : "");
+    els.decisionIcon.textContent = kind === "pass" ? "✓" : kind === "fail" ? "!" : "•";
+  }
+  function setWallet(cents, tone) {
+    els.wallet.textContent = money(cents);
+    els.wallet.classList.remove("bad", "good");
+    if (tone) els.wallet.classList.add(tone);
+    els.walletSub.textContent = cents <= 0 ? "No credit yet" : cents === app.amountCents ? "One credit" : cents > app.amountCents ? "Two credits" : money(cents) + " credited";
+  }
+  function setOrder(cents) { els.orderAmount.textContent = money(cents); }
+  function setService(ok, label, sub, tone) {
+    els.serviceOk.style.opacity = ok ? "1" : "0";
+    els.serviceDown.style.opacity = ok ? "0" : "1";
+    els.serviceState.textContent = label;
+    els.serviceSub.textContent = sub || label;
+    els.servicePill.className = "status-pill" + (tone ? " " + tone : "");
+    els.serviceIcon.innerHTML = tone === "good" ? ICON_CHECK : tone === "bad" ? ICON_ALERT : "";
+  }
+  function setReceipt(state) {
+    const missing = state === "Missing";
+    const saving = state === "Being saved";
+    els.receiptState.textContent = missing ? "Receipt missing" : saving ? "Receipt being saved" : "Receipt saved";
+    els.receiptPill.className = "receipt-pill" + (missing ? " bad" : state === "Saved" ? " good" : "");
+  }
+  function hideToken() { els.token.style.opacity = "0"; }
+  function setRetryChip(on) { els.retryChip.style.opacity = on ? "1" : "0"; }
+  function flashCrash(on) { els.crashFlash.style.opacity = on ? "1" : "0"; }
+  function setAmountButtons(cents) {
+    els.amount.querySelectorAll("[data-value]").forEach(function (button) {
+      const on = Number(button.getAttribute("data-value")) === cents;
+      button.setAttribute("aria-pressed", on ? "true" : "false");
+      button.setAttribute("aria-checked", on ? "true" : "false");
+      button.tabIndex = on ? 0 : -1;
+    });
+  }
+  function setBusy(busy) {
+    if (busy) RewindGuide.busy();
+    app.busy = busy;
+    els.skip.hidden = !busy;
+    els.reportBtn.disabled = busy;
+    els.scanBtn.disabled = busy;
+    els.primary.disabled = busy;
+  }
+  function beginRun() {
+    clearTimers();
+    hideToken();
+    pausePlayer();
+    app.token += 1;
+    els.live.textContent = "";
+    return app.token;
+  }
+  function isCurrent(token) { return token === app.token; }
+
+  function cacheSuite(handlerId, force) {
+    if (!force && app.suites[handlerId] && app.suites[handlerId].status === "complete") return app.suites[handlerId];
+    try {
+      const result = engine.discover(handlerId);
+      app.suites[handlerId] = { status: "complete", result: result, handlerId: handlerId };
+      return app.suites[handlerId];
+    } catch (err) {
+      app.suites[handlerId] = { status: "error", result: null, handlerId: handlerId };
+      return app.suites[handlerId];
+    }
+  }
+  function suiteFor(handlerId) {
+    const cached = app.suites[handlerId];
+    return cached && cached.status === "complete" ? cached.result : null;
+  }
+  function selectedFailure(handlerId, amountCents) {
+    const suite = suiteFor(handlerId) || cacheSuite(handlerId).result;
+    if (!suite) return null;
+    return suite.failures.filter(function (c) { return c.amountCents === amountCents; })[0] || suite.failures[0] || null;
+  }
+  function runFromCase(item, source) {
+    const run = engine.copyRun(engine.runCase(item.handlerId, item.amountCents, item.scenarioId));
+    run.sourceScreen = source || "stage";
+    run.verdict = run.pass ? "passed" : "failed";
+    return run;
+  }
+
+  function moveToken(token, duration, done) {
+    if (reducedMotion() || duration <= 0) { hideToken(); done(); return; }
+    const path = els.path;
+    const length = path.getTotalLength();
+    const start = performance.now();
+    els.token.style.opacity = "1";
+    function frame(now) {
+      if (token !== app.token) return;
+      const t = Math.min(1, (now - start) / duration);
+      const point = path.getPointAtLength(length * t);
+      els.token.setAttribute("transform", "translate(" + point.x + " " + point.y + ")");
+      if (t < 1) app.raf = requestAnimationFrame(frame);
+      else { hideToken(); done(); }
+    }
+    app.raf = requestAnimationFrame(frame);
+  }
+
+  const player = { steps: [], crashIndex: -1, retryIndex: -1, marks: null, compare: false };
+
+  function tlFraction(i) { return player.steps.length > 1 ? i / (player.steps.length - 1) : 0; }
+  function setPlaying(on) {
+    app.playing = on;
+    els.tlPlay.innerHTML = on ? ICON_PAUSE : ICON_PLAY;
+    const atEnd = player.steps.length && app.frame >= player.steps.length - 1;
+    els.tlPlay.setAttribute("aria-label", on ? "Pause replay" : atEnd ? "Replay" : "Play replay");
+  }
+  function pausePlayer() { if (app.playing) setPlaying(false); }
+  function tlPosition(f) {
+    els.tlFill.style.width = (f * 100) + "%";
+    els.tlThumb.style.left = "calc(10px + (100% - 20px) * " + f + ")";
+  }
+  function playerIdle() {
+    player.steps = [];
+    player.compare = false;
+    app.frame = 0;
+    setPlaying(false);
+    els.tlPlay.disabled = true;
+    els.tlPrev.disabled = true;
+    els.tlNext.disabled = true;
+    els.tlTrack.setAttribute("aria-disabled", "true");
+    els.tlTrack.setAttribute("aria-valuemax", "1");
+    els.tlTrack.setAttribute("aria-valuenow", "1");
+    els.tlTrack.setAttribute("aria-valuetext", "Recording the run");
+    els.tlMarks.innerHTML = "";
+    tlPosition(0);
+    els.tlCaption.textContent = "The timeline unlocks when the run finishes.";
+    els.tlCaption.className = "cap";
+    els.tlCount.textContent = "";
+  }
+  function landmarkLabels(run) {
+    const interrupted = run && String(run.scenarioId).indexOf("interrupt_") === 0;
+    if (!interrupted) return [
+      { key: "order", label: "Order" },
+      { key: "firstSave", label: "First save" },
+      { key: "retry", label: run && run.scenarioId === "redelivery" ? "Sent again" : "Retry" },
+      { key: "result", label: "Result" }
+    ];
+    return [
+      { key: "order", label: "Order" },
+      { key: "firstSave", label: "First save" },
+      { key: "crash", label: "Crash" },
+      { key: "retry", label: "Retry" },
+      { key: "result", label: "Result" }
+    ];
+  }
+  function loadSinglePlayer(run) {
+    const replay = engine.replaySteps(run);
+    player.compare = false;
+    player.steps = replay.steps;
+    player.crashIndex = replay.crashIndex;
+    player.retryIndex = replay.retryIndex;
+    player.marks = {
+      order: 0,
+      firstSave: replay.steps.findIndex(function (s) { return s.kind === "credit" || s.kind === "complete" || s.kind === "rollback"; }),
+      crash: replay.crashIndex,
+      retry: replay.retryIndex,
+      result: replay.steps.length - 1
+    };
+    if (player.marks.firstSave < 0) player.marks.firstSave = 0;
+    enablePlayer(run);
+  }
+  function loadComparePlayer(comparison) {
+    player.compare = true;
+    player.steps = comparison.frames;
+    player.crashIndex = comparison.marks.crash;
+    player.retryIndex = comparison.marks.retry;
+    player.marks = comparison.marks;
+    enablePlayer(comparison.before);
+  }
+  function enablePlayer(run) {
+    setPlaying(false);
+    els.tlPlay.disabled = false;
+    els.tlPrev.disabled = false;
+    els.tlNext.disabled = false;
+    els.tlTrack.setAttribute("aria-disabled", "false");
+    els.tlTrack.setAttribute("aria-valuemax", String(player.steps.length));
+    const labels = landmarkLabels(run);
+    let html = "";
+    labels.forEach(function (mark) {
+      const index = player.marks[mark.key];
+      if (index == null || index < 0) return;
+      html += '<span class="tl-mark' + (mark.key === "crash" ? " crash" : "") + (mark.key === "result" ? " result" : "") +
+        '" data-mark="' + mark.key + '" style="left:' + (tlFraction(index) * 100) + '%"></span>';
+      html += '<span class="tl-tag' + (mark.key === "crash" ? " crash" : "") + (mark.key === "order" ? " start" : "") + (mark.key === "result" ? " end" : "") + '" style="left:' + (tlFraction(index) * 100) + '%">' + mark.label + "</span>";
+    });
+    els.tlMarks.innerHTML = html;
+  }
+  function renderPlayer(i) {
+    app.frame = i;
+    const n = player.steps.length;
+    tlPosition(tlFraction(i));
+    els.tlMarks.querySelectorAll(".tl-mark").forEach(function (mark) {
+      const key = mark.getAttribute("data-mark");
+      const index = player.marks[key];
+      mark.classList.toggle("done", index <= i);
+      mark.classList.toggle("current", index === i);
+    });
+    els.tlTrack.setAttribute("aria-valuenow", String(i + 1));
+    els.tlCount.textContent = "Step " + (i + 1) + " of " + n;
+    els.tlPrev.disabled = i <= 0;
+    els.tlNext.disabled = i >= n - 1;
+    setPlaying(app.playing);
+  }
+  function seek(i) {
+    if (!player.steps.length) return;
+    i = Math.max(0, Math.min(player.steps.length - 1, i));
+    renderPlayer(i);
+    if (player.compare) paintCompareFrame(i);
+    else paintReplayFrame(i);
+  }
+  function playFrom(startIndex, stopIndex, holdCrash) {
+    if (!player.steps.length) return;
+    if (startIndex >= player.steps.length - 1 && stopIndex == null) seek(0);
+    else seek(startIndex);
+    const end = stopIndex == null ? player.steps.length - 1 : stopIndex;
+    if (reducedMotion()) { seek(end); setPlaying(false); if (end === player.steps.length - 1) onReachedEnd(); return; }
+    setPlaying(true);
+    const token = app.token;
+    const playId = app.token + ":" + Date.now();
+    app.playId = playId;
+    (function tick() {
+      const base = player.compare ? 700 : 780;
+      const wait = Math.round(base / app.speed) + (holdCrash && app.frame === player.crashIndex ? Math.round(1000 / app.speed) : 0);
+      later(token, wait, function () {
+        if (!app.playing || app.playId !== playId) return;
+        if (app.frame >= end) {
+          setPlaying(false);
+          if (app.frame === player.steps.length - 1) onReachedEnd();
+          return;
+        }
+        seek(app.frame + 1);
+        if (app.frame >= end) {
+          setPlaying(false);
+          if (app.frame === player.steps.length - 1) onReachedEnd();
+          return;
+        }
+        tick();
+      });
+    })();
+  }
+  function onReachedEnd() {
+    if (app.mode === "replay" && app.run) showReplayOutcome();
+    if (app.mode === "compare" && app.comparison) showCompareOutcome();
+  }
+  function tlIndexAt(clientX) {
+    const rect = els.tlTrack.getBoundingClientRect();
+    const f = Math.min(1, Math.max(0, (clientX - rect.left - 10) / (rect.width - 20)));
+    return Math.round(f * (player.steps.length - 1));
+  }
+
+  function showSingleStage() {
+    document.body.classList.remove("is-compare");
+    els.stageSingle.classList.remove("hide");
+    els.stageCompare.hidden = true;
+    els.stageCompare.classList.remove("show");
+  }
+  function showCompareStage() {
+    document.body.classList.add("is-compare");
+    els.stageSingle.classList.add("hide");
+    els.stageCompare.hidden = false;
+    els.stageCompare.classList.add("show");
+  }
+
+  function paintReplayFrame(i) {
+    const run = app.run;
+    const step = player.steps[i];
+    const story = engine.frameStory(run, step);
+    const atEnd = step.kind === "result";
+    if (app.mode === "ordinary") {
       setOrder(run.amountCents);
-      setWallet(run.final.balanceCents, "bad");
-      setService(false, "Paid twice", "Same order sent twice", "bad");
+      setWallet(step.balanceCents, atEnd ? "good" : null);
+      setReceipt(engine.frameStory(run, step).receipt);
+      return;
+    }
+    els.kicker.classList.toggle("show", !run.pass || app.mode === "replay");
+    els.kicker.textContent = run.pass ? "Inspecting check" : "Replaying failed check";
+    els.headline.innerHTML = atEnd
+      ? (run.pass
+        ? (run.handlerId === "atomic" ? 'Same crash. <span class="good">One payout.</span>' : 'One sale. <span class="good">One payout.</span>')
+        : (run.final.balanceCents === 0 ? 'One sale. <span class="bad">No payout.</span>' : 'One sale. <span class="bad">Two payouts.</span>'))
+      : story.headline;
+    els.context.textContent = story.caption;
+    els.tlCaption.textContent = story.caption;
+    els.tlCaption.className = "cap" + (step.crash || (!run.pass && atEnd) ? " crash" : "");
+    els.tlTrack.setAttribute("aria-valuetext", story.headline.replace(/\.$/, "") + ". Seller balance " + money(step.balanceCents) + ". Receipt " + story.receipt.toLowerCase());
+    setOrder(run.amountCents);
+    setWallet(step.balanceCents, atEnd ? (run.pass ? "good" : "bad") : step.balanceCents > run.amountCents ? "bad" : null);
+    setReceipt(story.receipt);
+    if (atEnd && run.pass) setService(true, "Complete", "Order completed", "good");
+    else if (atEnd) setService(false, run.signedDifference > 0 ? "Paid twice" : "Not paid", story.caption, "bad");
+    else if (step.crash) setService(false, "Crashed", story.headline, "bad");
+    else setService(true, step.retry ? "Retrying" : "Working", story.headline);
+    flashCrash(step.crash);
+    setRetryChip(step.creditCount > 1);
+    if (!atEnd) {
+      RewindGuide.result("normal", run.amountCents, 0, run.final.balanceCents);
+      if (step.crash) {
+        setDecision("wait", story.headline);
+        els.note.textContent = story.caption;
+        app.primaryAction = "watch-retry";
+        setPrimary("Watch retry");
+        setHint("Watch retry");
+        els.skip.hidden = false;
+      } else {
+        setDecision("wait", "Replaying failed check");
+        els.note.textContent = "The scene shows this moment in the recorded run.";
+        app.primaryAction = i <= player.crashIndex ? "watch-retry" : "continue";
+        setPrimary(i <= player.crashIndex && player.crashIndex >= 0 ? "Watch retry" : "Continue");
+        setHint(i <= player.crashIndex && player.crashIndex >= 0 ? "Watch retry" : "Continue");
+        els.skip.hidden = false;
+      }
+    } else {
+      showReplayOutcome();
+    }
+  }
+
+  function showReplayOutcome() {
+    const run = app.run;
+    if (!run) return;
+    const split = engine.attemptSplit(run);
+    const atEnd = app.frame === player.steps.length - 1;
+    if (!atEnd) return;
+    if (run.pass) {
+      RewindGuide.result(run.handlerId === "atomic" ? "verified" : "normal", run.amountCents, split.first, split.total, run, run.handlerId === "atomic" ? run : null);
+      setDecision("pass", run.handlerId === "atomic" ? "This case passed" : "Check passed");
+      els.note.textContent = engine.failureReason(run) + ".";
+      app.primaryAction = app.comparison ? "verified-results" : "summary";
+      setPrimary(app.comparison ? "View verified results" : "Back to results", ICON_CHECK);
+      setHint(app.comparison ? "View verified results" : "Back to results");
+    } else {
+      app.failedRun = engine.copyRun(run);
+      RewindGuide.result("problem", run.amountCents, split.first, split.total, app.failedRun, null);
       setDecision("fail", "Release blocked");
-      setHeadline('One sale. <span class="bad">Two payouts.</span>');
-      els.context.textContent = "The service paid the seller, crashed, then paid again on retry.";
-      els.note.textContent = "This change would overpay the seller by " + engine.money(run.excessCents) + " on a single order.";
-      setHint("Test the fix");
+      const signed = run.signedDifference;
+      els.note.textContent = signed > 0
+        ? "Expected " + money(run.amountCents) + " · Seller received " + money(run.final.balanceCents) + " · " + money(signed) + " extra."
+        : "Expected " + money(run.amountCents) + " · Seller received " + money(run.final.balanceCents) + " · " + money(-signed) + " short.";
+      app.primaryAction = "verify";
       setPrimary("Test the fix", ICON_SHIELD);
-      els.primary.disabled = false;
-      els.replay.hidden = false;
-      els.viewReport.hidden = true;
-      els.compare.classList.remove("show");
-      flashCrash(false);
-      setRetryChip(true);
-      announce("One sale. Two payouts. Seller balance " + engine.money(run.final.balanceCents) + ". Release blocked.");
+      setHint("Test the fix");
     }
+    els.skip.hidden = true;
+    announce(els.headline.textContent + ". Seller balance " + money(run.final.balanceCents) + ".");
+  }
 
-    function showFixResult(run, crashBalance) {
-      setOrder(run.amountCents);
-      setWallet(run.final.balanceCents, "good");
-      setService(true, "Complete", "Retry kept one payout", "good");
-      setDecision("pass", "Standard checks passed");
-      setHeadline('Same crash. <span class="good">One payout.</span>');
-      els.context.textContent = "The developer supplied a sample fix. Rewind tested that fix. It does not rewrite the marketplace application.";
-      els.note.textContent = "The sample fix saved the credit and the receipt together. The seller was paid once.";
-      setHint("Simulate crash");
-      setPrimary("Simulate crash", ICON_BOLT);
-      els.primary.disabled = false;
-      els.replay.hidden = false;
-      els.viewReport.hidden = false;
-      els.compare.classList.add("show");
-      els.beforeAmount.textContent = engine.money(crashBalance);
-      els.afterAmount.textContent = engine.money(run.final.balanceCents);
-      flashCrash(false);
-      setRetryChip(false);
-      announce("Same crash. One payout. Seller balance " + engine.money(run.final.balanceCents) + ". Check passed.");
+  function laneStatus(run, step, atEnd) {
+    if (!atEnd) {
+      if (step.crash || step.kind === "rollback") return { text: "Interrupted", tone: "bad", down: true };
+      return { text: step.retry ? "Retrying" : "Working", tone: "", down: false };
     }
+    if (run.pass) return { text: "Paid once", tone: "good", down: false };
+    if (run.final.balanceCents === 0) return { text: "Unpaid", tone: "bad", down: true };
+    return { text: "Paid twice", tone: "bad", down: true };
+  }
+  function paintLane(side, run, step, atEnd) {
+    const story = engine.frameStory(run, step);
+    const status = laneStatus(run, step, atEnd);
+    const balanceEl = side === "before" ? els.beforeBalance : els.afterBalance;
+    const receiptEl = side === "before" ? els.beforeReceipt : els.afterReceipt;
+    const statusEl = side === "before" ? els.beforeStatus : els.afterStatus;
+    const ok = side === "before" ? els.beforeOk : els.afterOk;
+    const down = side === "before" ? els.beforeDown : els.afterDown;
+    balanceEl.textContent = money(step.balanceCents);
+    balanceEl.className = "lane-balance" + (atEnd ? " " + (run.pass ? "good" : "bad") : "");
+    receiptEl.textContent = story.receipt === "Missing" ? "Receipt missing" : story.receipt === "Being saved" ? "Receipt being saved" : "Receipt saved";
+    receiptEl.className = "receipt-pill" + (story.receipt === "Missing" ? " bad" : story.receipt === "Saved" ? " good" : "");
+    statusEl.textContent = status.text;
+    statusEl.className = "lane-status" + (status.tone ? " " + status.tone : "");
+    ok.setAttribute("opacity", status.down ? "0" : "1");
+    down.setAttribute("opacity", status.down ? "1" : "0");
+  }
+  function paintCompareFrame(i) {
+    const comparison = app.comparison;
+    const frame = comparison.frames[i];
+    const atEnd = i === comparison.frames.length - 1;
+    els.kicker.classList.add("show");
+    els.kicker.textContent = "Same order. Same crash.";
+    els.headline.innerHTML = atEnd ? 'Comparing <span class="accent">the fix.</span>' : "Same order. Same crash.";
+    els.context.textContent = atEnd
+      ? "The same interruption now leaves one version paid once."
+      : "Both versions are paused on the same moment.";
+    els.compareTotal.textContent = money(comparison.before.amountCents);
+    paintLane("before", comparison.before, frame.before, atEnd);
+    paintLane("after", comparison.after, frame.after, atEnd);
+    const caption = atEnd
+      ? "Before " + money(frame.before.balanceCents) + ". After " + money(frame.after.balanceCents) + "."
+      : engine.frameStory(comparison.before, frame.before).caption;
+    els.tlCaption.textContent = caption;
+    els.tlCaption.className = "cap" + (frame.before.crash || frame.after.crash ? " crash" : "");
+    els.tlTrack.setAttribute("aria-valuetext", "Before " + money(frame.before.balanceCents) + ", after " + money(frame.after.balanceCents));
+    els.compareTable.classList.toggle("show", atEnd);
+    if (!atEnd) {
+      setDecision("wait", "Comparing the fix");
+      els.note.textContent = "The original failure stays available after this comparison.";
+      app.primaryAction = "continue-compare";
+      setPrimary("Continue");
+      setHint("Continue");
+      RewindGuide.result("normal", comparison.before.amountCents, 0, comparison.after.final.balanceCents);
+    } else {
+      showCompareOutcome();
+    }
+  }
+  function suiteCounts(handlerId) {
+    const suite = suiteFor(handlerId) || cacheSuite(handlerId).result;
+    return engine.releaseDecision(suite ? suite.cases : [], suite ? { status: "complete" } : { status: "incomplete" });
+  }
+  function showCompareOutcome() {
+    const comparison = app.comparison;
+    if (!comparison) return;
+    const before = comparison.before;
+    const after = comparison.after;
+    const original = suiteCounts(before.handlerId);
+    const fixed = suiteCounts("atomic");
+    const selectedPassed = after.pass;
+    const blocked = !selectedPassed || fixed.blocked || !fixed.complete;
+    const signed = before.signedDifference;
+    const diffLabel = signed < 0 ? "Missing credit" : "Extra credit";
+    els.compareMetrics.innerHTML =
+      "<tr><td>Seller received</td><td>" + money(before.final.balanceCents) + "</td><td>" + money(after.final.balanceCents) + "</td></tr>" +
+      "<tr><td>" + diffLabel + "</td><td>" + money(Math.abs(signed)) + "</td><td>" + money(Math.abs(after.signedDifference)) + "</td></tr>" +
+      "<tr><td>Checks passed</td><td>" + original.passed + " of " + original.total + "</td><td>" + fixed.passed + " of " + fixed.total + "</td></tr>" +
+      "<tr><td>Sandbox verdict</td><td>Blocked</td><td>" + (blocked ? "Blocked" : "Verified") + "</td></tr>";
+    const split = engine.attemptSplit(after);
+    if (!blocked) {
+      setDecision("pass", "Fix verified");
+      els.headline.innerHTML = 'Fix <span class="good">verified.</span>';
+      els.context.textContent = "The same crash now leaves the seller with exactly one payment.";
+      els.note.textContent = "The corrected version passed " + fixed.passed + " of " + fixed.total + " checks.";
+      app.primaryAction = "verified-results";
+      setPrimary("View verified results", ICON_CHECK);
+      setHint("View verified results");
+      RewindGuide.result("verified", after.amountCents, split.first, split.total, before, after);
+      app.mode = "verified";
+    } else {
+      setDecision("fail", "Release blocked");
+      els.headline.innerHTML = 'Release <span class="bad">blocked.</span>';
+      els.context.textContent = selectedPassed
+        ? "This case passed, but another check still failed."
+        : "The corrected run still failed this check.";
+      els.note.textContent = "Measured result: seller received " + money(after.final.balanceCents) + ".";
+      app.primaryAction = "summary";
+      setPrimary("View all 15 checks");
+      setHint("View all 15 checks");
+    }
+    els.replayCompare.hidden = false;
+    els.skip.hidden = true;
+    announce(els.decision.textContent + ". After fix " + money(after.final.balanceCents) + ".");
+  }
 
-    function playOpening(runId) {
-      const run = engine.storyRuns(state.amountCents).opening;
-      setBusy(true);
-      els.replay.hidden = true;
-      els.viewReport.hidden = true;
-      els.compare.classList.remove("show");
-      setOrder(run.amountCents);
-      setWallet(0, null);
-      setService(true, "Working", "First delivery");
-      setDecision("wait", "Running check");
-      setHeadline('One sale. <span class="accent">One payout.</span>');
-      els.context.textContent = "The same order comes through twice. The seller gets paid once.";
-      els.note.textContent = "Simulated order. No real money moves.";
-      setHint("Skip to result");
-      flashCrash(false);
-      setRetryChip(false);
-      const finish = function () { if (runId !== state.runId) return; setBusy(false); showOpeningResult(run); };
-      if (reducedMotion()) { finish(); return; }
-      moveToken(runId, 1800, function () {
-        setWallet(run.observations[0].after.balanceCents, null);
-        setService(true, "Working", "Same order again");
-        later(runId, 500, function () { moveToken(runId, 1800, finish); });
-      });
+  function showSummary() {
+    showSingleStage();
+    playerIdle();
+    const suite = suiteFor(app.storyHandler) || cacheSuite(app.storyHandler).result;
+    const decision = engine.releaseDecision(suite.cases);
+    const failure = selectedFailure(app.storyHandler, app.amountCents);
+    app.mode = "summary";
+    app.run = failure ? runFromCase(failure, "scan") : null;
+    app.failedRun = app.run && !app.run.pass ? engine.copyRun(app.run) : null;
+    app.comparison = null;
+    els.kicker.classList.remove("show");
+    els.scanMeter.classList.remove("show");
+    setOrder(app.amountCents);
+    if (app.ordinary) {
+      setWallet(app.ordinary.final.balanceCents, "good");
+      setService(true, "Complete", "Ordinary check passed", "good");
+      setReceipt("Saved");
     }
-
-    function playCrash(runId) {
-      const run = engine.storyRuns(state.amountCents).crash;
-      const afterCrash = run.afterCrash.after;
-      setBusy(true);
-      els.replay.hidden = true;
-      els.viewReport.hidden = true;
-      els.compare.classList.remove("show");
-      setOrder(run.amountCents);
-      setWallet(0, null);
-      setService(true, "Working", "Fresh isolated run");
-      setDecision("wait", "Running check");
-      setHeadline('One sale. <span class="bad">Two payouts.</span>');
-      els.context.textContent = "The service paid the seller, crashed, then paid again on retry.";
-      els.note.textContent = "The order total stays the same. Any extra wallet credit comes from a retry.";
-      setHint("Skip to result");
-      flashCrash(false);
-      setRetryChip(false);
-      const finish = function () { if (runId !== state.runId) return; setBusy(false); showCrashResult(run); };
-      if (reducedMotion()) { finish(); return; }
-      moveToken(runId, 1700, function () {
-        setWallet(afterCrash.balanceCents, null);
-        setService(false, "Crashed", "Finish was not recorded", "bad");
-        flashCrash(true);
-        later(runId, 1100, function () {
-          flashCrash(false);
-          setService(true, "Retrying", "Same order, second attempt");
-          setRetryChip(true);
-          moveToken(runId, 1700, finish);
-        });
-      });
-    }
-
-    function playFix(runId) {
-      const stories = engine.storyRuns(state.amountCents);
-      const run = stories.fix;
-      const crashBalance = stories.crash.final.balanceCents;
-      const afterCrash = run.afterCrash.after;
-      setBusy(true);
-      els.replay.hidden = true;
-      els.viewReport.hidden = true;
-      setOrder(run.amountCents);
-      setWallet(0, null);
-      setService(true, "Working", "Sample fix in place");
-      setDecision("wait", "Running check");
-      setHeadline('Same crash. <span class="good">One payout.</span>');
-      els.context.textContent = "The developer supplied a sample fix. Rewind is testing it with the same order, amount, and crash point.";
-      els.note.textContent = "The sample fix saves the credit and the receipt together. An incomplete save is rolled back.";
-      setHint("Skip to result");
-      els.compare.classList.add("show");
-      els.beforeAmount.textContent = engine.money(crashBalance);
-      els.afterAmount.textContent = "—";
-      flashCrash(false);
-      setRetryChip(false);
-      const finish = function () { if (runId !== state.runId) return; setBusy(false); showFixResult(run, crashBalance); };
-      if (reducedMotion()) { finish(); return; }
-      moveToken(runId, 1500, function () {
-        setService(false, "Crashed", "Incomplete save rolled back", "bad");
-        flashCrash(true);
-        setWallet(afterCrash.balanceCents, null);
-        later(runId, 1100, function () {
-          flashCrash(false);
-          setService(true, "Retrying", "Same order again");
-          moveToken(runId, 1700, finish);
-        });
-      });
-    }
-
-    function startScene(scene) {
-      clearTimers();
-      hideToken();
-      state.runId += 1;
-      state.scene = scene;
-      if (scene === "opening") playOpening(state.runId);
-      else if (scene === "crash") playCrash(state.runId);
-      else playFix(state.runId);
-    }
-    function skipToResult() {
-      if (!state.busy) return;
-      clearTimers();
-      hideToken();
-      state.runId += 1;
-      setBusy(false);
-      const stories = engine.storyRuns(state.amountCents);
-      if (state.scene === "opening") showOpeningResult(stories.opening);
-      else if (state.scene === "crash") showCrashResult(stories.crash);
-      else showFixResult(stories.fix, stories.crash.final.balanceCents);
-    }
-    function setAmount(cents, rerun) {
-      state.amountCents = cents;
-      setAmountButtons(cents);
-      if (rerun) startScene("opening");
-    }
-    function restartAll() {
-      closeReport();
-      setAmount(5000, false);
-      startScene("opening");
-    }
-    function advance() {
-      if (overlayOpen()) return;
-      if (state.busy) { skipToResult(); return; }
-      if (state.scene === "opening" || state.scene === "fix") startScene("crash");
-      else startScene("fix");
-    }
-    function isTypingTarget(target) {
-      if (!target) return false;
-      const tag = target.tagName;
-      return tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA" || target.isContentEditable;
-    }
-
-    els.primary.addEventListener("click", function () { if (!state.busy) advance(); });
-    els.skip.addEventListener("click", skipToResult);
-    els.replay.addEventListener("click", function () { if (!state.busy) startScene(state.scene); });
-    els.viewReport.addEventListener("click", openReport);
-    els.reportBtn.addEventListener("click", openReport);
-    els.closeReport.addEventListener("click", closeReport);
-    els.overlay.addEventListener("click", function (event) { if (event.target === els.overlay) closeReport(); });
-    els.restart.addEventListener("click", restartAll);
-    els.full.addEventListener("click", function () {
-      const node = document.documentElement;
-      if (!document.fullscreenElement && node.requestFullscreen) node.requestFullscreen();
-      else if (document.exitFullscreen) document.exitFullscreen();
-    });
-    els.amount.addEventListener("click", function (event) {
-      const button = event.target.closest("[data-value]");
-      if (!button) return;
-      setAmount(Number(button.getAttribute("data-value")), true);
-    });
-    document.addEventListener("keydown", function (event) {
-      if (event.key === "Escape") {
-        if (overlayOpen()) { event.preventDefault(); closeReport(); }
-        return;
+    if (decision.blocked) {
+      const groups = suite.groups.length;
+      els.headline.innerHTML = groups + " payout bug" + (groups === 1 ? "" : "s") + " found";
+      const kind = suite.failures[0] && suite.failures[0].kind;
+      els.context.textContent = decision.passed + " of " + decision.total + " checks passed. " +
+        (kind === "missing-credit"
+          ? "The same order left the seller unpaid at all three amounts."
+          : "The same order paid twice at all three amounts.");
+      setDecision("fail", "Release blocked");
+      if (failure) {
+        const run = app.run;
+        els.note.textContent = "Ordinary check passed. Rewind found a payout bug. Expected " + money(run.amountCents) +
+          " · Seller received " + money(run.final.balanceCents) + " · " +
+          money(Math.abs(run.signedDifference)) + (run.signedDifference < 0 ? " short." : " extra.");
+      } else {
+        els.note.textContent = "Ordinary check passed. Rewind found a payout bug.";
       }
-      if (isTypingTarget(event.target) || overlayOpen()) return;
-      if (event.key === " " || event.code === "Space") { event.preventDefault(); advance(); }
-      else if (event.key === "r" || event.key === "R") { event.preventDefault(); restartAll(); }
-    });
+      app.primaryAction = "investigate";
+      setPrimary("Investigate failure", ICON_ALERT);
+      setHint("Investigate failure");
+      els.allChecks.hidden = false;
+      els.practice.hidden = false;
+      els.tlCaption.textContent = "Investigate the failed check to replay the recorded run.";
+    } else {
+      els.headline.innerHTML = 'All <span class="good">15 checks passed.</span>';
+      els.context.textContent = "The corrected version paid the seller once in every case.";
+      setDecision("pass", "Fix verified");
+      els.note.textContent = "15 of 15 checks passed.";
+      app.primaryAction = "verified-results";
+      setPrimary("View verified results", ICON_CHECK);
+      setHint("View verified results");
+      els.allChecks.hidden = false;
+      els.practice.hidden = true;
+      els.tlCaption.textContent = "The corrected version passed every recorded check.";
+    }
+    RewindGuide.result("normal", app.amountCents, app.ordinary ? app.ordinary.final.balanceCents : 0, app.ordinary ? app.ordinary.final.balanceCents : 0);
+    announce(els.headline.textContent + ". " + els.context.textContent);
+  }
 
-    startScene("opening");
-  })();
+  function investigate(item, source) {
+    const token = beginRun();
+    const run = item.handlerId ? (item.final ? engine.copyRun(item) : runFromCase(item, source)) : runFromCase(item, source);
+    if (!run.sourceScreen) run.sourceScreen = source || "stage";
+    app.mode = "replay";
+    app.run = run;
+    app.failedRun = run.pass ? null : engine.copyRun(run);
+    app.investigation = { handlerId: run.handlerId, scenarioId: run.scenarioId, amountCents: run.amountCents };
+    app.amountCents = run.amountCents;
+    setAmountButtons(run.amountCents);
+    app.comparison = app.comparison && app.comparison.before && app.comparison.before.orderId === run.orderId ? app.comparison : null;
+    showSingleStage();
+    setBusy(true);
+    setOrder(run.amountCents);
+    setWallet(0, null);
+    setReceipt("Missing");
+    setService(true, "Working", "Fresh isolated run");
+    setDecision("wait", "Replaying failed check");
+    els.kicker.classList.add("show");
+    els.kicker.textContent = run.pass ? "Inspecting check" : "Replaying failed check";
+    els.headline.textContent = "Order received";
+    els.context.textContent = "One customer placed one " + money(run.amountCents) + " order.";
+    els.note.textContent = "Watching the recorded run.";
+    els.allChecks.hidden = true;
+    els.practice.hidden = true;
+    els.replayCompare.hidden = true;
+    loadSinglePlayer(run);
+    seek(0);
+    const crash = player.crashIndex;
+    const finishPause = function () {
+      if (!isCurrent(token) || app.mode !== "replay") return;
+      setBusy(false);
+      if (crash >= 0 && app.frame <= crash) {
+        seek(crash);
+        app.primaryAction = "watch-retry";
+        setPrimary("Watch retry");
+        setHint("Watch retry");
+        els.skip.hidden = false;
+        announce(els.headline.textContent + ". Seller balance " + money(player.steps[crash].balanceCents) + ".");
+      } else if (crash < 0) {
+        seek(player.steps.length - 1);
+      }
+    };
+    if (reducedMotion() || crash < 0) { finishPause(); return; }
+    playFrom(0, crash, false);
+    const check = function () {
+      if (!isCurrent(token)) return;
+      if (!app.playing && app.frame >= crash) { finishPause(); return; }
+      later(token, 80, check);
+    };
+    later(token, 80, check);
+  }
+
+  function watchRetry() {
+    if (!player.steps.length) return;
+    els.skip.hidden = false;
+    playFrom(app.frame, player.steps.length - 1, false);
+  }
+  function skipToResult() {
+    pausePlayer();
+    if (app.busy && app.mode === "opening") {
+      const token = beginRun();
+      setBusy(false);
+      finishOrdinary(token);
+      return;
+    }
+    if (app.busy && app.mode === "scan") {
+      finishScanPresentation(app.token);
+      return;
+    }
+    if (player.steps.length) {
+      pausePlayer();
+      seek(player.steps.length - 1);
+      setBusy(false);
+    }
+  }
+
+  function finishOrdinary(token) {
+    if (!isCurrent(token)) return;
+    const run = engine.runCase("creditFirst", app.amountCents, "redelivery");
+    app.ordinary = engine.copyRun(run);
+    app.run = engine.copyRun(run);
+    app.mode = "ordinary";
+    setBusy(false);
+    showSingleStage();
+    setOrder(run.amountCents);
+    setWallet(run.final.balanceCents, "good");
+    setService(true, "Complete", "Ordinary check passed", "good");
+    setReceipt("Saved");
+    setDecision("pass", "Ordinary check passed");
+    els.headline.innerHTML = 'Ordinary check <span class="accent">passed.</span>';
+    els.context.textContent = "The second delivery found the saved receipt.";
+    els.note.textContent = "The seller received exactly " + money(run.amountCents) + ".";
+    loadSinglePlayer(run);
+    seek(player.steps.length - 1);
+    setDecision("pass", "Ordinary check passed");
+    els.headline.innerHTML = 'Ordinary check <span class="accent">passed.</span>';
+    els.context.textContent = "The second delivery found the saved receipt.";
+    els.note.textContent = "The seller received exactly " + money(run.amountCents) + ".";
+    els.kicker.classList.remove("show");
+    app.primaryAction = "none";
+    setPrimary("Checking this change");
+    els.primary.disabled = true;
+    announce("Ordinary check passed. Seller balance " + money(run.final.balanceCents) + ".");
+    later(token, reducedMotion() ? 200 : 900, function () { startScanPresentation(token); });
+  }
+
+  function startScanPresentation(token) {
+    if (!isCurrent(token)) return;
+    app.mode = "scan";
+    app.storyHandler = "creditFirst";
+    setBusy(true);
+    els.headline.textContent = "Checking this change";
+    els.context.textContent = "Rewind is testing interruptions and repeat deliveries.";
+    setDecision("wait", "Checking this change");
+    els.note.textContent = "Ordinary check passed.";
+    els.scanMeter.classList.add("show");
+    els.scanMeterFill.style.width = "0%";
+    const suite = cacheSuite("creditFirst", true);
+    if (suite.status !== "complete") {
+      setBusy(false);
+      setDecision("fail", "Unable to finish");
+      els.note.textContent = "The scan could not finish. Try again.";
+      app.primaryAction = "rescan";
+      setPrimary("Scan again");
+      return;
+    }
+    const total = suite.result.total;
+    let i = 0;
+    const stepMs = reducedMotion() ? 0 : Math.round(2400 / total);
+    (function tick() {
+      if (!isCurrent(token)) return;
+      i += 1;
+      els.scanMeterLabel.textContent = "Checking this change · " + Math.min(i, total) + " of " + total;
+      els.scanMeterFill.style.width = (Math.min(i, total) / total * 100) + "%";
+      if (i >= total) { finishScanPresentation(token); return; }
+      later(token, stepMs, tick);
+    })();
+  }
+  function finishScanPresentation(token) {
+    if (!isCurrent(token)) return;
+    setBusy(false);
+    els.scanMeterLabel.textContent = "Checking this change · 15 of 15";
+    els.scanMeterFill.style.width = "100%";
+    showSummary();
+  }
+
+  function startDemo() {
+    const token = beginRun();
+    app.mode = "opening";
+    app.comparison = null;
+    app.failedRun = null;
+    setBusy(true);
+    showSingleStage();
+    playerIdle();
+    setOrder(app.amountCents);
+    setWallet(0, null);
+    setReceipt("Missing");
+    setService(true, "Working", "First delivery");
+    setDecision("wait", "Running ordinary check");
+    els.headline.innerHTML = 'One sale. <span class="accent">One payout.</span>';
+    els.context.textContent = "The same order comes through twice. The seller should be paid once.";
+    els.note.textContent = "Simulated order. No real money moves.";
+    els.kicker.classList.remove("show");
+    els.allChecks.hidden = true;
+    els.practice.hidden = true;
+    const run = engine.runCase("creditFirst", app.amountCents, "redelivery");
+    if (reducedMotion()) { finishOrdinary(token); return; }
+    moveToken(token, 1200, function () {
+      setWallet(run.observations[0].after.balanceCents, null);
+      setReceipt("Saved");
+      later(token, 350, function () {
+        moveToken(token, 1200, function () { finishOrdinary(token); });
+      });
+    });
+  }
+
+  function verifySelectedFailure(failedRun) {
+    if (app.busy || !failedRun || failedRun.pass) return;
+    const original = engine.copyRun(failedRun);
+    const token = beginRun();
+    const request = engine.fixRequest(original);
+    if (!request) return;
+    const fixed = engine.copyRun(engine.runCase(request.handlerId, request.amountCents, request.scenarioId));
+    if (!isCurrent(token)) return;
+    if (!engine.inputsMatch(original, fixed)) return;
+    cacheSuite(original.handlerId);
+    cacheSuite("atomic", true);
+    const comparison = engine.buildComparison(original, fixed);
+    app.comparison = comparison;
+    app.failedRun = original;
+    app.run = original;
+    app.amountCents = original.amountCents;
+    setAmountButtons(original.amountCents);
+    app.mode = "compare";
+    app.storyHandler = original.handlerId;
+    setBusy(true);
+    showCompareStage();
+    loadComparePlayer(comparison);
+    seek(0);
+    els.replayCompare.hidden = true;
+    if (reducedMotion()) {
+      setBusy(false);
+      seek(comparison.frames.length - 1);
+      return;
+    }
+    playFrom(0, comparison.frames.length - 1, true);
+    const check = function () {
+      if (!isCurrent(token)) return;
+      if (!app.playing && app.frame >= comparison.frames.length - 1) { setBusy(false); return; }
+      later(token, 80, check);
+    };
+    later(token, 80, check);
+  }
+
+  function openPanel(name, opener) {
+    pausePlayer();
+    app.panelReturn = {
+      focus: opener || document.activeElement,
+      frame: app.frame,
+      amount: app.amountCents,
+      mode: app.mode
+    };
+    document.querySelectorAll(".topbar, .app").forEach(function (el) { el.inert = true; });
+  }
+  function closePanel(keepFocus) {
+    document.querySelectorAll(".topbar, .app").forEach(function (el) { el.inert = false; });
+    const back = app.panelReturn;
+    app.panelReturn = null;
+    if (back && player.steps.length && back.frame !== app.frame) seek(back.frame);
+    if (!keepFocus && back && back.focus && back.focus.isConnected) back.focus.focus({ preventScroll: true });
+  }
+
+  function renderScanGrid(animate) {
+    const suiteState = cacheSuite(app.scanHandler);
+    const result = suiteState.result;
+    const ordered = [];
+    engine.scenarios.forEach(function (s) {
+      engine.AMOUNTS.forEach(function (a) {
+        ordered.push(result.cases.filter(function (c) { return c.scenarioId === s.id && c.amountCents === a; })[0]);
+      });
+    });
+    els.scanBody.innerHTML = engine.scenarios.map(function (s) {
+      return "<tr><td>" + presenterLabel(s.id) + "</td>" + engine.AMOUNTS.map(function (a) {
+        return "<td><button type='button' class='case-btn' data-scenario='" + s.id + "' data-amount='" + a + "' disabled>–</button></td>";
+      }).join("") + "</tr>";
+    }).join("");
+    const buttons = els.scanBody.querySelectorAll(".case-btn");
+    function settle(k) {
+      const c = ordered[k];
+      const b = buttons[k];
+      b.disabled = false;
+      b.className = "case-btn " + (c.pass ? "pass" : "fail");
+      b.textContent = c.pass ? "✓ Pass" : "! Fail " + money(c.balanceCents);
+      b.title = c.reason;
+      b.setAttribute("aria-label", presenterLabel(c.scenarioId) + " at " + money(c.amountCents) + ": " + (c.pass ? "passed" : "failed") + ". " + c.reason);
+    }
+    function finish() {
+      const decision = engine.releaseDecision(result.cases);
+      els.scanFill.style.width = "100%";
+      els.scanProgress.className = "scan-progress " + (decision.blocked ? "found" : "clean");
+      els.rescan.disabled = false;
+      els.scanSummary.textContent = decision.blocked
+        ? result.groups.length + " payout bug found. " + decision.passed + " of " + decision.total + " checks passed."
+        : "No failures in " + decision.total + " cases. Every case paid the seller exactly once.";
+      announce(els.scanSummary.textContent);
+    }
+    els.rescan.disabled = true;
+    if (!animate || reducedMotion()) {
+      ordered.forEach(function (c, k) { settle(k); });
+      finish();
+      return;
+    }
+    const id = ++app.scanToken;
+    let i = 0;
+    (function tick() {
+      if (id !== app.scanToken) return;
+      if (i > 0) settle(i - 1);
+      if (i === ordered.length) { finish(); return; }
+      buttons[i].className = "case-btn checking";
+      buttons[i].textContent = "Checking";
+      els.scanFill.style.width = ((i + 1) / ordered.length * 100) + "%";
+      els.scanSummary.textContent = "Checking case " + (i + 1) + " of " + ordered.length + "…";
+      i += 1;
+      setTimeout(tick, 70);
+    })();
+  }
+
+  function openScan(fresh) {
+    if (app.busy && app.mode !== "scan") return;
+    if (overlayOpen() && !els.scanOverlay.classList.contains("open")) return;
+    openPanel("scan", els.scanBtn);
+    els.scanOverlay.hidden = false;
+    els.scanOverlay.classList.add("open");
+    setScanVersion(app.storyHandler === "atomic" && app.mode === "verified" ? "atomic" : app.scanHandler || "creditFirst");
+    els.closeScan.focus();
+    if (fresh || !suiteFor(app.scanHandler)) renderScanGrid(true);
+    else renderScanGrid(false);
+  }
+  function closeScan(keepFocus) {
+    app.scanToken += 1;
+    els.scanOverlay.classList.remove("open");
+    els.scanOverlay.hidden = true;
+    closePanel(keepFocus);
+  }
+  function setScanVersion(handlerId) {
+    app.scanHandler = handlerId;
+    els.scanVersion.querySelectorAll("[data-handler]").forEach(function (button) {
+      button.setAttribute("aria-pressed", button.getAttribute("data-handler") === handlerId ? "true" : "false");
+    });
+  }
+
+  function rowsForScope(scope) {
+    if (scope === "change") return engine.discover("creditFirst").cases.map(function (c) { return engine.runCase(c.handlerId, c.amountCents, c.scenarioId); });
+    if (scope === "fix") return engine.discover("atomic").cases.map(function (c) { return engine.runCase(c.handlerId, c.amountCents, c.scenarioId); });
+    if (scope === "compare") return engine.runAll(app.amountCents);
+    return engine.matrixRows();
+  }
+  function fillReport() {
+    const rows = rowsForScope(app.reportScope);
+    const passed = rows.filter(function (r) { return r.pass; }).length;
+    const failed = rows.length - passed;
+    const scopeText = {
+      change: "Change #128 · one version × five scenarios × three amounts",
+      fix: "Developer’s fix · corrected version × five scenarios × three amounts",
+      compare: "Compare versions at " + money(app.amountCents) + " · three versions × five scenarios × one amount",
+      full: "Full regression matrix · three versions × five scenarios × three amounts"
+    }[app.reportScope];
+    els.reportScope.textContent = scopeText + ". A passing case needs one credit, the exact order amount, and a completion record.";
+    els.reportSummary.textContent = passed + " passed, " + failed + " failed.";
+    const shown = els.failuresOnly.checked ? rows.filter(function (r) { return !r.pass; }) : rows;
+    els.reportBody.replaceChildren();
+    shown.forEach(function (row, index) {
+      const tr = document.createElement("tr");
+      tr.className = "report-row";
+      tr.tabIndex = 0;
+      [engineHandlerLabel(row.handlerId), scenarioLabel(row.scenarioId), money(row.amountCents), String(row.final.creditCount),
+        money(row.final.balanceCents), row.final.completed ? "Yes" : "No"].forEach(function (text) {
+        const td = document.createElement("td");
+        td.textContent = text;
+        tr.append(td);
+      });
+      const result = document.createElement("td");
+      result.innerHTML = "<span class='tag " + (row.pass ? "pass" : "fail") + "'>" + (row.pass ? "Pass" : "Fail") + "</span>";
+      tr.append(result);
+      const detail = document.createElement("tr");
+      detail.className = "report-detail";
+      const cell = document.createElement("td");
+      cell.colSpan = 7;
+      const note = document.createElement("p");
+      note.className = "note";
+      note.textContent = engine.failureReason(row) + ". Seller balance " + money(row.final.balanceCents) + ".";
+      const replay = document.createElement("button");
+      replay.type = "button";
+      replay.className = "link-btn";
+      replay.setAttribute("data-handler", row.handlerId);
+      replay.setAttribute("data-scenario", row.scenarioId);
+      replay.setAttribute("data-amount", String(row.amountCents));
+      replay.setAttribute("aria-label", "Replay " + engineHandlerLabel(row.handlerId) + ", " + scenarioLabel(row.scenarioId));
+      replay.textContent = "Replay";
+      cell.append(note, replay);
+      detail.append(cell);
+      tr.addEventListener("click", function (event) {
+        if (event.target.closest("button")) return;
+        detail.classList.toggle("open");
+      });
+      els.reportBody.append(tr, detail);
+      if (index === 0 && !row.pass) detail.classList.add("open");
+    });
+    const selected = app.failedRun || app.run;
+    els.reportHistory.textContent = selected
+      ? "Selected case: " + engineHandlerLabel(selected.handlerId) + ", " + scenarioLabel(selected.scenarioId) +
+        " at " + money(selected.amountCents) + ". After retry the seller balance was " + money(selected.final.balanceCents) + "."
+      : "Open a row to replay that exact case.";
+  }
+  function openReport() {
+    if (app.busy || overlayOpen()) return;
+    if (app.mode === "verified") app.reportScope = "fix";
+    openPanel("report", els.reportBtn);
+    fillReport();
+    els.overlay.hidden = false;
+    els.overlay.classList.add("open");
+    els.closeReport.focus();
+  }
+  function closeReport(keepFocus) {
+    els.overlay.classList.remove("open");
+    els.overlay.hidden = true;
+    closePanel(keepFocus);
+  }
+
+  function prStateFor(handlerId) {
+    const suite = suiteFor(handlerId);
+    if (app.mode === "scan" && handlerId === "creditFirst") return { state: "Running", tone: "" };
+    if (!suite) return { state: "Waiting", tone: "" };
+    const decision = engine.releaseDecision(suite.cases);
+    if (!decision.complete) return { state: "Unable to finish", tone: "fail" };
+    return decision.blocked ? { state: "Failed", tone: "fail" } : { state: "Passed", tone: "pass" };
+  }
+  function fillPr() {
+    const handlerId = app.prHandler;
+    const suite = suiteFor(handlerId) || (app.suites[handlerId] && app.suites[handlerId].result);
+    const status = prStateFor(handlerId);
+    els.prStatus.textContent = status.state;
+    els.prStatus.className = "pr-status" + (status.tone ? " " + status.tone : "");
+    els.prNumber.textContent = handlerId === "markerFirst" ? "Alternative implementation" : "#128 · Update seller payouts";
+    if (!suite) els.prEvidence.textContent = "No measured cases yet.";
+    else {
+      const decision = engine.releaseDecision(suite.cases);
+      els.prEvidence.textContent = decision.passed + " of " + decision.total + " checks passed · selected order " + money(app.amountCents);
+    }
+    els.prAction.textContent = status.state === "Passed" ? "Review all 15 checks" : "View reproduction";
+    els.prVersion.querySelectorAll("[data-handler]").forEach(function (button) {
+      button.setAttribute("aria-pressed", button.getAttribute("data-handler") === handlerId ? "true" : "false");
+    });
+  }
+  function openPr(opener) {
+    if (app.busy || overlayOpen()) return;
+    app.prHandler = app.mode === "verified" ? "atomic" : (app.storyHandler || "creditFirst");
+    openPanel("pr", opener || els.changeLine);
+    fillPr();
+    els.prOverlay.hidden = false;
+    els.prOverlay.classList.add("open");
+    els.closePr.focus();
+  }
+  function closePr(keepFocus) {
+    els.prOverlay.classList.remove("open");
+    els.prOverlay.hidden = true;
+    closePanel(keepFocus);
+  }
+
+  function setAmount(cents) {
+    if (app.busy && app.mode === "opening") return;
+    app.amountCents = cents;
+    setAmountButtons(cents);
+    app.comparison = null;
+    if (app.mode === "boot") return;
+    if (app.mode === "summary" || app.mode === "replay" || app.mode === "compare" || app.mode === "verified") {
+      const handlerId = app.investigation ? app.investigation.handlerId : app.storyHandler;
+      const scenarioId = app.investigation ? app.investigation.scenarioId : "interrupt_between";
+      if (app.mode === "summary") {
+        app.ordinary = engine.copyRun(engine.runCase(app.storyHandler || "creditFirst", cents, "redelivery"));
+        showSummary();
+      }
+      else investigate({ handlerId: handlerId, amountCents: cents, scenarioId: scenarioId }, "amount");
+      return;
+    }
+    startDemo();
+  }
+  function restartAll() {
+    closeReport(true);
+    closeScan(true);
+    closePr(true);
+    app.amountCents = 5000;
+    app.suites = {};
+    app.ordinary = null;
+    app.comparison = null;
+    app.failedRun = null;
+    app.investigation = null;
+    app.storyHandler = "creditFirst";
+    app.scanHandler = "creditFirst";
+    setAmountButtons(5000);
+    startDemo();
+  }
+  function doPrimary() {
+    if (overlayOpen()) return;
+    if (app.busy) { skipToResult(); return; }
+    const action = app.primaryAction;
+    if (action === "start") startDemo();
+    else if (action === "investigate") {
+      const failure = selectedFailure(app.storyHandler, app.amountCents);
+      if (failure) investigate(failure, "summary");
+    } else if (action === "watch-retry" || action === "continue" || action === "continue-compare") watchRetry();
+    else if (action === "verify") verifySelectedFailure(app.failedRun || app.run);
+    else if (action === "verified-results") openPr(els.primary);
+    else if (action === "summary") showSummary();
+    else if (action === "rescan") { cacheSuite("creditFirst", true); showSummary(); }
+  }
+
+  els.primary.addEventListener("click", doPrimary);
+  els.skip.addEventListener("click", skipToResult);
+  els.practice.addEventListener("click", function () {
+    investigate({ handlerId: "creditFirst", amountCents: app.amountCents, scenarioId: "interrupt_between" }, "practice");
+  });
+  els.allChecks.addEventListener("click", function () { openScan(false); });
+  els.replayCompare.addEventListener("click", function () {
+    if (!app.comparison) return;
+    app.mode = "compare";
+    showCompareStage();
+    loadComparePlayer(app.comparison);
+    playFrom(0, app.comparison.frames.length - 1, true);
+  });
+  els.viewReport.addEventListener("click", openReport);
+  els.reportBtn.addEventListener("click", openReport);
+  els.closeReport.addEventListener("click", function () { closeReport(); });
+  els.overlay.addEventListener("click", function (event) { if (event.target === els.overlay) closeReport(); });
+  els.reportSwitch.addEventListener("click", function (event) {
+    const button = event.target.closest("[data-scope]");
+    if (!button) return;
+    app.reportScope = button.getAttribute("data-scope");
+    els.reportSwitch.querySelectorAll("[data-scope]").forEach(function (item) {
+      item.setAttribute("aria-pressed", item === button ? "true" : "false");
+    });
+    fillReport();
+  });
+  els.failuresOnly.addEventListener("change", fillReport);
+  els.reportBody.addEventListener("click", function (event) {
+    const button = event.target.closest("[data-handler]");
+    if (!button) return;
+    closeReport(true);
+    investigate({
+      handlerId: button.getAttribute("data-handler"),
+      scenarioId: button.getAttribute("data-scenario"),
+      amountCents: Number(button.getAttribute("data-amount"))
+    }, "report");
+  });
+  els.scanBtn.addEventListener("click", function () { openScan(false); });
+  els.closeScan.addEventListener("click", function () { closeScan(); });
+  els.rescan.addEventListener("click", function () {
+    cacheSuite(app.scanHandler, true);
+    renderScanGrid(true);
+  });
+  els.scanOverlay.addEventListener("click", function (event) { if (event.target === els.scanOverlay) closeScan(); });
+  els.scanVersion.addEventListener("click", function (event) {
+    const button = event.target.closest("[data-handler]");
+    if (!button) return;
+    setScanVersion(button.getAttribute("data-handler"));
+    renderScanGrid(true);
+  });
+  els.scanBody.addEventListener("click", function (event) {
+    const button = event.target.closest(".case-btn");
+    if (!button || button.disabled) return;
+    closeScan(true);
+    investigate({
+      handlerId: app.scanHandler,
+      scenarioId: button.getAttribute("data-scenario"),
+      amountCents: Number(button.getAttribute("data-amount"))
+    }, "scan");
+  });
+  els.changeLine.addEventListener("click", function () { openPr(els.changeLine); });
+  els.closePr.addEventListener("click", function () { closePr(); });
+  els.prOverlay.addEventListener("click", function (event) { if (event.target === els.prOverlay) closePr(); });
+  els.prVersion.addEventListener("click", function (event) {
+    const button = event.target.closest("[data-handler]");
+    if (!button) return;
+    app.prHandler = button.getAttribute("data-handler");
+    fillPr();
+  });
+  els.prAction.addEventListener("click", function () {
+    const suite = suiteFor(app.prHandler) || cacheSuite(app.prHandler).result;
+    const status = prStateFor(app.prHandler);
+    closePr(true);
+    if (status.state === "Passed") {
+      app.scanHandler = app.prHandler;
+      openScan(false);
+      return;
+    }
+    const failure = suite && suite.failures.filter(function (c) { return c.amountCents === app.amountCents; })[0];
+    if (failure) investigate(failure, "pr");
+  });
+
+  els.tlPlay.addEventListener("click", function () {
+    if (app.playing) pausePlayer();
+    else playFrom(app.frame >= player.steps.length - 1 ? 0 : app.frame, player.steps.length - 1, player.compare);
+  });
+  els.tlPrev.addEventListener("click", function () { pausePlayer(); seek(app.frame - 1); });
+  els.tlNext.addEventListener("click", function () { pausePlayer(); seek(app.frame + 1); });
+  els.tlSpeed.addEventListener("click", function (event) {
+    const button = event.target.closest("[data-speed]");
+    if (!button) return;
+    app.speed = Number(button.getAttribute("data-speed"));
+    els.tlSpeed.querySelectorAll("[data-speed]").forEach(function (item) {
+      item.setAttribute("aria-pressed", item === button ? "true" : "false");
+    });
+  });
+  els.tlTrack.addEventListener("pointerdown", function (event) {
+    if (!player.steps.length || event.button > 0) return;
+    event.preventDefault();
+    pausePlayer();
+    app.dragging = true;
+    try { els.tlTrack.setPointerCapture(event.pointerId); } catch (e) {}
+    els.tlTrack.focus({ preventScroll: true });
+    seek(tlIndexAt(event.clientX));
+  });
+  els.tlTrack.addEventListener("pointermove", function (event) {
+    if (!app.dragging || !player.steps.length) return;
+    const i = tlIndexAt(event.clientX);
+    if (i !== app.frame) seek(i);
+  });
+  function endDrag() { app.dragging = false; }
+  els.tlTrack.addEventListener("pointerup", endDrag);
+  els.tlTrack.addEventListener("pointercancel", endDrag);
+  els.tlTrack.addEventListener("keydown", function (event) {
+    if (!player.steps.length) return;
+    const last = player.steps.length - 1;
+    let next = null;
+    if (event.key === "ArrowRight" || event.key === "ArrowUp") next = app.frame + 1;
+    else if (event.key === "ArrowLeft" || event.key === "ArrowDown") next = app.frame - 1;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = last;
+    else if (event.code === "Space" || event.key === "Enter") {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) { if (app.playing) pausePlayer(); else playFrom(app.frame >= last ? 0 : app.frame, last, player.compare); }
+      return;
+    }
+    if (next === null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    pausePlayer();
+    seek(next);
+  });
+  els.restart.addEventListener("click", restartAll);
+  function syncFullscreen() {
+    const active = document.fullscreenElement || document.body.classList.contains("presentation");
+    els.full.setAttribute("aria-label", active ? "Exit fullscreen" : "Fullscreen");
+    els.full.title = active ? "Exit fullscreen" : "Fullscreen";
+  }
+  document.addEventListener("fullscreenchange", syncFullscreen);
+  els.full.addEventListener("click", async function () {
+    const node = document.documentElement;
+    try {
+      if (document.body.classList.contains("presentation")) document.body.classList.remove("presentation");
+      else if (document.fullscreenElement) await document.exitFullscreen();
+      else if (node.requestFullscreen) await node.requestFullscreen();
+      else document.body.classList.add("presentation");
+    } catch (e) {
+      if (!document.fullscreenElement) document.body.classList.add("presentation");
+    }
+    syncFullscreen();
+  });
+  els.amount.addEventListener("keydown", function (event) {
+    const choices = Array.from(els.amount.querySelectorAll("[data-value]"));
+    const i = choices.indexOf(event.target);
+    if (i === -1) return;
+    const keys = {
+      ArrowRight: (i + 1) % choices.length, ArrowDown: (i + 1) % choices.length,
+      ArrowLeft: (i + choices.length - 1) % choices.length, ArrowUp: (i + choices.length - 1) % choices.length,
+      Home: 0, End: choices.length - 1
+    };
+    if (!Object.prototype.hasOwnProperty.call(keys, event.key)) return;
+    event.preventDefault();
+    const next = choices[keys[event.key]];
+    next.focus();
+    next.click();
+  });
+  els.amount.addEventListener("click", function (event) {
+    const button = event.target.closest("[data-value]");
+    if (!button) return;
+    setAmount(Number(button.getAttribute("data-value")));
+  });
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape") {
+      if (RewindGuide.isOpen()) return;
+      if (els.prOverlay.classList.contains("open")) { event.preventDefault(); closePr(); }
+      else if (els.scanOverlay.classList.contains("open")) { event.preventDefault(); closeScan(); }
+      else if (els.overlay.classList.contains("open")) { event.preventDefault(); closeReport(); }
+      else if (document.body.classList.contains("presentation")) {
+        document.body.classList.remove("presentation");
+        syncFullscreen();
+      }
+      return;
+    }
+    if (event.altKey || event.ctrlKey || event.metaKey || overlayOpen()) return;
+    const tag = event.target && event.target.tagName;
+    if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA" || (event.target && event.target.isContentEditable)) return;
+    if (event.repeat) {
+      if (event.code === "Space") event.preventDefault();
+      return;
+    }
+    if (event.code === "Space" && event.target.closest("button, [role='slider'], [role='radio']")) return;
+    if (event.key === " " || event.code === "Space") { event.preventDefault(); doPrimary(); }
+    else if (event.key === "r" || event.key === "R") { event.preventDefault(); restartAll(); }
+  });
+
+  window.RewindApp = {
+    amountCents: function () { return app.amountCents; },
+    verifyFix: verifySelectedFailure,
+    jumpToEvent: function (run, eventId) {
+      if (!app.run || app.run.handlerId !== run.handlerId || app.run.amountCents !== run.amountCents || app.run.scenarioId !== run.scenarioId) {
+        investigate(run, "evidence");
+      }
+      const index = engine.jumpIndexForEvent(app.run || run, eventId);
+      pausePlayer();
+      seek(index);
+      els.skip.hidden = false;
+      app.primaryAction = "continue";
+      setPrimary("Back to result");
+      els.primary.onclick = null;
+    },
+    snapshot: function () {
+      return {
+        mode: app.mode,
+        amountCents: app.amountCents,
+        frame: app.frame,
+        wallet: els.wallet.textContent,
+        headline: els.headline.textContent,
+        primary: els.primary.textContent.trim(),
+        decision: els.decision.textContent,
+        before: els.beforeBalance.textContent,
+        after: els.afterBalance.textContent,
+        failed: app.failedRun,
+        comparison: app.comparison
+      };
+    }
+  };
+
+  // Back to result after jumping to evidence.
+  const originalPrimary = doPrimary;
+  els.primary.addEventListener("click", function () {}, { once: false });
+  const nativePrimary = els.primary.onclick;
+  els.primary.addEventListener("click", function (event) {
+    if (els.primary.textContent.trim() === "Back to result" && player.steps.length) {
+      event.stopImmediatePropagation();
+      seek(player.steps.length - 1);
+    }
+  }, true);
+
+  setAmountButtons(app.amountCents);
+  playerIdle();
+  els.tlPlay.innerHTML = ICON_PLAY;
+  RewindGuide.boot(function () { startDemo(); });
+})();
+
   </script>
+  <script src="retail-fixture.js"></script>
+  <script src="marketplace.js"></script>
 </body>
 </html>
