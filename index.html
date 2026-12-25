@@ -814,6 +814,7 @@ body:has(#rw-guide[open]) {overflow:hidden}
 
       function deliver(interruptAt, phase) {
         const before = snapshot(store);
+        const mark = store.history.length;
         const result = handler(store, order, interruptAt);
         const after = snapshot(store);
         observations.push({
@@ -821,7 +822,8 @@ body:has(#rw-guide[open]) {overflow:hidden}
           interruptAt: interruptAt,
           before: before,
           after: after,
-          result: result
+          result: result,
+          events: store.history.slice(mark)
         });
         return after;
       }
@@ -877,14 +879,125 @@ body:has(#rw-guide[open]) {overflow:hidden}
       };
     }
 
+    const AMOUNTS = [5000, 25000, 100000];
+
+    function failureReason(run) {
+      if (run.pass) return "One credit of " + money(run.amountCents) + " and a saved receipt";
+      if (run.final.creditCount === 0) return "The seller was never paid";
+      if (run.excessCents > 0) return "The seller was paid " + money(run.excessCents) + " too much";
+      if (run.excessCents < 0) return "The seller was paid " + money(-run.excessCents) + " too little";
+      return "The payment has no saved receipt";
+    }
+
+    function discover(handlerId, amounts) {
+      const cases = [];
+      (amounts || AMOUNTS).forEach(function (amountCents) {
+        SCENARIOS.forEach(function (scenario) {
+          const run = runCase(handlerId, amountCents, scenario.id);
+          cases.push({
+            handlerId: handlerId,
+            scenarioId: scenario.id,
+            amountCents: amountCents,
+            pass: run.pass,
+            excessCents: run.excessCents,
+            balanceCents: run.final.balanceCents,
+            creditCount: run.final.creditCount,
+            reason: failureReason(run)
+          });
+        });
+      });
+      return {
+        handlerId: handlerId,
+        cases: cases,
+        failures: cases.filter(function (c) { return !c.pass; })
+      };
+    }
+
+    const PHASE_LABELS = {
+      deliver: "Order arrives",
+      attempt: "Order arrives",
+      redeliver: "Same order sent again",
+      retry: "Retry: same order again"
+    };
+    const CRASH_LABELS = {
+      before: "Crash before any save",
+      between: "Crash between the two saves",
+      after: "Crash after saving, before reply"
+    };
+
+    function describeLedger(s) {
+      return money(s.balanceCents) + " credited, " + (s.completed ? "receipt saved" : "no receipt");
+    }
+
+    function replaySteps(run) {
+      const steps = [];
+      let current = { balanceCents: 0, creditCount: 0, completed: false };
+      let crashIndex = -1;
+      let retryIndex = -1;
+      function push(phase, kind, label, detail, crash) {
+        steps.push({
+          index: steps.length,
+          phase: phase,
+          kind: kind,
+          label: label,
+          detail: detail,
+          crash: Boolean(crash),
+          retry: phase === "retry" || phase === "redeliver",
+          balanceCents: current.balanceCents,
+          creditCount: current.creditCount,
+          completed: current.completed
+        });
+      }
+      function take(s) {
+        current = { balanceCents: s.balanceCents, creditCount: s.creditCount, completed: s.completed };
+      }
+      run.observations.forEach(function (obs) {
+        if (!obs.events) return;
+        take(obs.before);
+        if (retryIndex < 0 && (obs.phase === "retry" || obs.phase === "redeliver")) retryIndex = steps.length;
+        push(obs.phase, "arrive", PHASE_LABELS[obs.phase], "Order " + run.orderId + " for " + money(run.amountCents));
+        obs.events.forEach(function (e) {
+          if (e.type === "credit") {
+            current.balanceCents = e.balanceCents;
+            current.creditCount += 1;
+            push(obs.phase, "credit", "Seller credited +" + money(e.amountCents), "Seller balance is now " + money(e.balanceCents));
+          } else if (e.type === "complete") {
+            current.completed = true;
+            push(obs.phase, "complete", "Receipt saved", "The order is marked as paid");
+          } else if (e.type === "skip") {
+            push(obs.phase, "skip", "Already paid, skipped", "The saved receipt says this order was handled");
+          } else if (e.type === "begin") {
+            push(obs.phase, "begin", "Saving credit and receipt together", "Nothing counts until both are saved");
+          } else if (e.type === "interrupt") {
+            if (crashIndex < 0) crashIndex = steps.length;
+            push(obs.phase, "interrupt", CRASH_LABELS[e.at], "Left behind: " + describeLedger(current), true);
+          } else if (e.type === "rollback") {
+            take(obs.after);
+            push(obs.phase, "rollback", "Unfinished save undone", "Left behind: " + describeLedger(current), true);
+          } else if (e.type === "reply") {
+            push(obs.phase, "reply", "Order finished", describeLedger(current));
+          }
+        });
+      });
+      take(run.final);
+      push("result", "result",
+        run.pass ? "Check passed" : "Check failed",
+        failureReason(run) + ". Seller balance " + money(run.final.balanceCents) + ".");
+      return { steps: steps, crashIndex: crashIndex, retryIndex: retryIndex };
+    }
+
     root.RewindEngine = {
       ORDER_ID: ORDER_ID,
+      AMOUNTS: AMOUNTS,
       money: money,
       handlers: HANDLER_META,
       scenarios: SCENARIOS,
       runCase: runCase,
       runAll: runAll,
-      storyRuns: storyRuns
+      storyRuns: storyRuns,
+      discover: discover,
+      failureReason: failureReason,
+      replaySteps: replaySteps
     };
   })(typeof window !== "undefined" ? window : globalThis);
   /* REWIND_ENGINE_END */
