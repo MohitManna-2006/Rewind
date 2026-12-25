@@ -269,9 +269,179 @@
     @media (prefers-reduced-motion: reduce) {
       .token, .crash-flash, .retry-chip, .service-ok, .service-down { transition: none; }
     }
+
+/* The walkthrough is separate from the live payment and report views. */
+#rw-open, #rw-explain, #rw-guide { --rw-indigo:var(--violet,#6241ec);--rw-ink:#17182c;--rw-text:#51556d; }
+#rw-open {font-weight:500;color:#3f4356;white-space:nowrap}
+#rw-open:hover {color:var(--rw-indigo);background:#f2efff}
+#rw-open svg {height:17px;width:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#rw-open:disabled {opacity:.55;cursor:default}
+.rw-decision-head {display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 12px}
+#rw-explain{background:none;color:#5236cf;cursor:pointer;border:none;border-radius:4px;font-size:.89rem;line-height:1.4;letter-spacing:-.015em;font-weight:600;text-underline-offset:3px;padding:1px 0}
+#rw-explain:hover {text-decoration:underline}
+#rw-explain[hidden]{display:none}
+body:has(#rw-guide[open]) {overflow:hidden}
+#rw-guide{width:min(904px,calc(100vw - 48px));max-width:none;max-height:calc(100dvh - 40px);margin:auto;padding:0;border-radius:24px;border:0;background:#fff;color:var(--rw-ink);overscroll-behavior:contain;box-shadow:0 35px 95px -20px #0c0a3740,0 2px 6px #21165712;letter-spacing:-.02em;line-height:1.45}
+#rw-guide::backdrop{background:rgba(25,26,53,.34);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
+#rw-guide[open]{animation:rw-in .22s cubic-bezier(.22,.7,.2,1) both}
+@keyframes rw-in{from{opacity:0;transform:translateY(9px) scale(.99)}to{opacity:1;transform:none}}
+#rw-guide .rw-view{display:grid;grid-template-columns:55fr 45fr;min-height:436px;isolation:isolate}
+#rw-guide .rw-copy{padding:42px 38px 42px 46px;display:flex;flex-direction:column;justify-content:center;min-width:0}
+#rw-guide .rw-brand{display:flex;align-items:center;gap:8px;letter-spacing:-.045em;font-weight:750;font-size:1.2rem}
+#rw-guide .rw-brand svg{width:26px;height:21px;stroke:var(--rw-indigo);fill:none;stroke-width:3.1;stroke-linecap:round;stroke-linejoin:round}
+#rw-guide .rw-brand small{letter-spacing:-.01em;font-size:.85rem;color:#62647c;margin-left:7px;border-left:1px solid #dddeeb;padding-left:14px;font-weight:500}
+#rw-guide h2{margin:27px 0 14px;font-size:clamp(2.15rem,4.1vw,2.74rem);font-weight:740;letter-spacing:-.056em;line-height:1.095;text-wrap:balance}
+#rw-guide h2 span {color:var(--rw-tone);white-space:nowrap}
+#rw-guide .rw-copy p{font-size:1.055rem;color:var(--rw-text);line-height:1.55;letter-spacing:-.018em;margin:0;max-width:42ch}
+#rw-guide .rw-copy p+p{margin-top:17px}
+#rw-guide .rw-copy strong{color:var(--rw-ink);font-weight:660}
+#rw-guide .rw-end{display:flex;gap:17px;align-items:center;flex-wrap:wrap;margin-top:27px}
+#rw-guide button{display:inline-flex;align-items:center;justify-content:center;border:none;font-family:inherit;letter-spacing:-.02em}
+#rw-guide button:focus-visible,#rw-explain:focus-visible,#rw-open:focus-visible{outline:3px solid #a494ff;outline-offset:3px;box-shadow:none}
+#rw-guide #rw-close{position:absolute;top:17px;right:17px;width:36px;height:36px;padding:0;border-radius:50%;background:#ffffffcf;color:#444862;z-index:5;border:1px solid #d5d5ebba}
+#rw-guide #rw-close:hover{background:#fff;color:var(--rw-indigo)}
+#rw-guide #rw-close svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-width:1.8}
+#rw-guide #rw-start{border-radius:11px;min-height:48px;padding:11px 22px;color:white;background:var(--rw-indigo);font-size:1rem;font-weight:650;gap:9px;box-shadow:0 4px 10px #4d319a1f}
+#rw-guide #rw-start svg{stroke:none;fill:currentColor;width:16px;height:16px}
+#rw-guide #rw-start:hover{background:#4930cd}
+#rw-guide #rw-small{font-size:.84rem;color:#6a6d83;letter-spacing:-.01em}
+#rw-guide .rw-desk{position:relative;display:grid;align-items:center;justify-items:center;background-color:#efedff;background-image:radial-gradient(#cbc6f4 0.8px,transparent 1px);background-size:16px 16px;overflow:hidden;isolation:isolate;padding:52px 25px;border-left:1px solid #e7e4fc}
+#rw-guide .rw-paper{position:relative;width:min(252px,89%);transform:rotate(4deg);filter:drop-shadow(0 13px 15px #32225d1c) drop-shadow(0 3px 2px #38245214)}
+#rw-guide .rw-paper::before{position:absolute;content:"";background:#c8beff;inset:2% 1% 0;transform:rotate(-12deg) translate(-4px,4px);z-index:-1;border-radius:6px}
+#rw-guide .rw-ticket{background:white;border-radius:8px 8px 0 0;position:relative;padding:24px 23px 19px}
+#rw-guide .rw-ticket::after{content:"";position:absolute;left:0;right:0;top:calc(100% - 1px);height:9px;background:linear-gradient(135deg,#fff 50%,transparent 51%) 0 0/14px 12px repeat-x,linear-gradient(225deg,#fff 50%,transparent 51%) 0 0/14px 12px repeat-x}
+#rw-guide .rw-name{display:flex;align-items:center;gap:9px;color:#22233a;font-size:1rem;font-weight:700;letter-spacing:-.03em;padding-bottom:16px;border-bottom:1px dashed #c9c9db;margin-bottom:15px}
+#rw-guide .rw-name svg{width:24px;height:24px;stroke:var(--rw-indigo);stroke-linecap:round;stroke-linejoin:round;stroke-width:1.65;fill:none}
+#rw-guide .rw-line{display:flex;align-items:baseline;justify-content:space-between;gap:6px;font-size:.907rem;color:#535769;margin-top:9px}
+#rw-guide .rw-line b{font-variant-numeric:tabular-nums;font-weight:620;color:#22253b}
+#rw-guide .rw-rule{border-top:1px dashed #c9c9db;margin:16px 0}
+#rw-guide .rw-total-label{display:block;font-size:.9rem;color:#555974;letter-spacing:-.015em}
+#rw-guide .rw-value{font-size:2.67rem;color:var(--rw-tone);font-weight:750;letter-spacing:-.062em;line-height:1.16;margin:4px 0 0}
+#rw-guide .rw-tag{font-size:.845rem;font-weight:650;color:var(--rw-tone);margin:5px 0 17px}
+#rw-guide .rw-scan{height:22px;opacity:.66;background:repeating-linear-gradient(90deg,#262639 0 2px,transparent 2px 5px,#262639 5px 6px,transparent 6px 9px,#262639 9px 12px,transparent 12px 14px,#262639 14px 15px,transparent 15px 18px,#262639 18px 22px,transparent 22px 23px,#262639 23px 25px,transparent 25px 28px,#262639 28px 29px,transparent 29px 31px)}
+#rw-guide[data-rw="intro"]{--rw-tone:var(--rw-indigo)}
+#rw-guide[data-rw="problem"]{--rw-tone:#c7354e}
+#rw-guide[data-rw="verified"]{--rw-tone:#047956}
+#rw-guide[data-rw="problem"] .rw-desk{background-color:#fff1f1;background-image:radial-gradient(#f2c8d1 .8px,transparent 1px);border-color:#f7dce1}
+#rw-guide[data-rw="problem"] .rw-paper::before{background:#ffc2ce}
+#rw-guide[data-rw="verified"] .rw-desk{background-color:#e2f8ef;background-image:radial-gradient(#afdfcd .8px,transparent 1px);border-color:#d1eee3}
+#rw-guide[data-rw="verified"] .rw-paper::before{background:#9de2c7}
+#rw-guide .rw-name svg{stroke:var(--rw-tone)}
+@media(max-width:900px){
+ #rw-guide .rw-copy{padding:32px}#rw-guide .rw-desk{padding:51px 16px}
+ #rw-guide .rw-paper{width:min(235px,91%)}#rw-guide .rw-end{gap:12px}
+ #rw-guide h2{font-size:2.2rem}#rw-guide .rw-copy p{font-size:1rem}
+ .topbar .pill{display:none}
+}
+@media(max-width:710px){
+ #rw-guide{width:min(94vw,475px);border-radius:20px;max-height:94dvh}
+ #rw-guide .rw-view{display:flex;flex-direction:column;min-height:auto}
+ #rw-guide .rw-copy{padding:28px 24px 24px;display:contents}
+ #rw-guide .rw-brand{margin:21px 55px 0 22px}
+ #rw-guide .rw-brand small{font-size:.8rem}
+ #rw-guide h2{margin:22px 22px 12px;font-size:clamp(1.65rem,7.3vw,2.2rem);line-height:1.09}
+ #rw-guide .rw-copy p{margin:0 22px;font-size:.96rem;line-height:1.48;max-width:none}
+ #rw-guide .rw-copy p+p{margin-top:13px}
+ #rw-guide .rw-desk{margin-top:18px;order:3;border:0;padding:15px 21px}
+ #rw-guide .rw-paper{transform:none;width:100%;filter:drop-shadow(0 4px 4px #38245212)}
+ #rw-guide .rw-paper::before,#rw-guide .rw-ticket::after,#rw-guide .rw-scan,#rw-guide .rw-name,#rw-guide .rw-rule{display:none}
+ #rw-guide .rw-ticket{border-radius:10px;display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;align-items:center;padding:13px 14px;min-height:90px}
+ #rw-guide .rw-ticket .rw-line{grid-column:1;font-size:.81rem;margin:0}
+ #rw-guide .rw-line:nth-child(2){grid-row:1/3;align-self:start;padding-top:7px}
+ #rw-guide .rw-line:nth-child(3){grid-row:2/4;align-self:end;padding-bottom:7px}
+ #rw-guide .rw-ticket .rw-total-label,#rw-guide .rw-value,#rw-guide .rw-tag{grid-column:2;text-align:center;margin:0}
+ #rw-guide .rw-total-label{grid-row:1;font-size:.75rem}#rw-guide .rw-value{grid-row:2;font-size:1.58rem}#rw-guide .rw-tag{grid-row:3;font-size:.73rem}
+ #rw-guide .rw-end{order:4;justify-content:space-between;margin:18px 22px 22px;gap:8px}
+ #rw-guide #rw-start{min-height:44px;padding-inline:16px}#rw-guide #rw-small{font-size:.76rem}
+ #rw-guide #rw-close{inset:14px 14px auto auto}
+ .top-actions #rw-open span,.tools #rw-open span{display:none}
+ .top-actions #rw-open,.tools #rw-open{width:34px;justify-content:center;padding:0}
+}
+@media(max-width:475px){
+ #btn-report{font-size:0;width:34px;justify-content:center;gap:0}
+ #btn-report svg{width:18px;height:18px}
+ .topbar .top-actions{gap:1px}.topbar .brand{gap:3px}
+ .topbar .top-actions button{flex:none}
+ .card-foot .foot-actions{flex-wrap:wrap}
+ .card-foot .foot-actions .primary{min-width:134px}
+ .rw-decision-head{gap:2px 9px}#rw-explain{font-size:.81rem}
+ .topbar+.app .metrics{grid-template-columns:1fr 1.3fr 1fr;align-items:start;text-align:center;gap:4px;padding:2px 6px 15px}
+ .topbar+.app .metrics .k{font-size:.75rem;letter-spacing:-.01em}
+ .topbar+.app .metrics .v{font-size:1.38rem}
+ .topbar+.app .status-pill{font-size:.76rem}
+ .topbar+.app .path-wrap{height:auto;min-height:0;padding-block:10px}
+ .topbar+.app .path-svg{width:100%;height:auto}
+}
+@media(max-width:365px){
+ #rw-guide .rw-desk{padding:11px}#rw-guide .rw-ticket{padding:12px 7px;gap:2px 4px}
+ #rw-guide .rw-line{font-size:.75rem!important}#rw-guide #rw-small{display:none}
+ #rw-guide .rw-brand small{margin-left:1px;padding-left:6px}
+ #rw-guide #rw-start{width:100%}
+}
+@media(max-height:580px) and (min-width:711px){
+ #rw-guide .rw-copy{padding-block:20px}
+ #rw-guide h2{margin:14px 0 10px;font-size:2rem}
+ #rw-guide .rw-end{margin-top:17px}#rw-guide .rw-view{min-height:auto}
+ #rw-guide .rw-desk{padding:25px 10px}
+}
+@media(prefers-reduced-motion:reduce){#rw-guide[open]{animation:none}}
+
+
+    body.presentation .app { width: min(1240px, calc(100% - 28px)); }
+    body.presentation .page-foot .hint { display: none; }
+    body:has(#overlay.open) { overflow: hidden; }
+    #btn-report:disabled { opacity: .55; cursor: default; }
+    @media (max-width: 860px) {
+      .app .metrics { grid-template-columns: 1fr 1.25fr 1fr; text-align: center; }
+      .app .path-wrap { height: auto; min-height: 0; padding: 10px; }
+      .app .path-svg { height: auto; width: 100%; }
+      .app .card-foot .foot-actions { flex-wrap: wrap; }
+      .app .page-foot { flex-direction: row; flex-wrap: wrap; align-items: center; }
+    }
+    @media (max-width: 475px) {
+      .app .hint { display: none; }
+      .app .intro { gap: 12px; }
+      .app .card { margin-top: 13px; }
+      .app .card-foot { padding: 14px; gap: 12px; }
+      .app .card-foot .foot-actions .primary { flex: 1 0 130px; }
+      .app .compare.show { flex-wrap: wrap; gap: 4px 10px; }
+      .app .foot-actions button { min-height: 44px; }
+      .app .context { line-height: 1.4; font-size: .94rem; }
+      .app .seg button { min-height: 36px; }
+    }
   </style>
 </head>
 <body>
+<dialog id="rw-guide" aria-labelledby="rw-title" aria-describedby="rw-body rw-watch" data-rw="intro">
+  <button type="button" id="rw-close" aria-label="Close explanation"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  <div class="rw-view">
+    <div class="rw-copy">
+      <div class="rw-brand"><svg viewBox="0 0 32 24" aria-hidden="true"><path d="M15 3 4 12l11 9M28 3l-11 9 11 9"/></svg>Rewind<small id="rw-kicker">How it works</small></div>
+      <h2 id="rw-title"></h2>
+      <p id="rw-body"></p>
+      <p id="rw-watch"></p>
+      <div class="rw-end">
+        <button type="button" id="rw-start" autofocus><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M3 2.7q0-1.5 1.4-.8l9.2 5.2q1.4.9 0 1.8l-9.2 5.2q-1.4.7-1.4-.8Z"/></svg><span>Start demo</span></button>
+        <span id="rw-small">No real money moves</span>
+      </div>
+    </div>
+    <div class="rw-desk">
+      <div class="rw-paper">
+        <div class="rw-ticket">
+          <div class="rw-name"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10v10h16V10M2 9l2-6h16l2 6a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0Zm6 11v-5h4v5m3-5h2"/></svg>Test receipt</div>
+          <div class="rw-line"><span id="rw-l1"></span><b id="rw-n1"></b></div>
+          <div class="rw-line"><span id="rw-l2"></span><b id="rw-n2"></b></div>
+          <div class="rw-rule"></div>
+          <span class="rw-total-label" id="rw-label"></span>
+          <div class="rw-value" id="rw-value"></div>
+          <div class="rw-tag" id="rw-tag"></div>
+          <div class="rw-scan" aria-hidden="true"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</dialog>
+
   <header class="topbar">
     <div class="brand">
       <svg class="mark" viewBox="0 0 36 24" aria-hidden="true">
@@ -283,7 +453,7 @@
       <div class="pill">Sandbox</div>
     </div>
     <div class="top-actions">
-      <button class="text-btn" id="btn-report" type="button">
+      <button class="text-btn" id="btn-report" aria-label="Test report" type="button">
         <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5h6l2.5 2.5V13.5H4z" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M10 2.5V5h2.5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>
         Test report
       </button>
@@ -306,9 +476,9 @@
       <div class="amount-picker">
         <span class="label" id="amount-label">Test order</span>
         <div class="seg" id="amount" role="radiogroup" aria-labelledby="amount-label">
-          <button type="button" role="radio" data-value="5000" aria-pressed="true">$50</button>
-          <button type="button" role="radio" data-value="25000" aria-pressed="false">$250</button>
-          <button type="button" role="radio" data-value="100000" aria-pressed="false">$1,000</button>
+          <button type="button" role="radio" aria-checked="true" data-value="5000" aria-pressed="true">$50</button>
+          <button type="button" role="radio" aria-checked="false" data-value="25000" aria-pressed="false">$250</button>
+          <button type="button" role="radio" aria-checked="false" data-value="100000" aria-pressed="false">$1,000</button>
         </div>
       </div>
     </div>
@@ -483,7 +653,7 @@
         <h2 id="report-title">Test report</h2>
         <button class="ghost" id="btn-close-report" type="button">Close</button>
       </header>
-      <p class="note">Each row is a fresh isolated ledger. Amounts come from the recorded credits, not from the animation. A passing case needs one credit, the exact order amount, and a completion record.</p>
+      <p class="note">Each row is a fresh isolated ledger. Amounts come from the recorded credits. A passing case needs one credit, the exact order amount, and a completion record.</p>
       <div style="overflow:auto;margin-top:10px;">
         <table>
           <thead>
@@ -719,6 +889,138 @@
   })(typeof window !== "undefined" ? window : globalThis);
   /* REWIND_ENGINE_END */
 
+// Rewind walkthrough. It reads the completed run and never changes ledger state.
+const RewindGuide = (() => {
+  const id = name => document.getElementById(name);
+  const report = id('btn-report') || id('openReport');
+  const primary = id('btn-primary') || id('primary');
+  const verdict = id('decision') || id('verdict');
+  const modal = id('rw-guide');
+  const start = id('rw-start');
+  const introKey = 'rewind.payout.guide.shown.v1';
+  const open = document.createElement('button');
+  const explain = document.createElement('button');
+  const row = document.createElement('div');
+  row.className = 'rw-decision-head';
+  verdict.before(row);
+  explain.type = open.type = 'button';
+  explain.hidden = true;
+  explain.id = 'rw-explain';
+  row.append(verdict,explain);
+  open.id = 'rw-open';
+  open.className = report.className;
+  open.setAttribute('aria-label','How it works');
+  open.title = 'How it works';
+  open.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4 2.8q-1 .4-1 2M12 17h.01"/></svg><span>How it works</span>';
+  for(const b of [open, explain]){
+    b.setAttribute('aria-haspopup','dialog');
+    b.setAttribute('aria-controls','rw-guide');
+  }
+  report.before(open);
+  const currency = new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0});
+  const usd = cents => currency.format(cents/100);
+  const plus = n => (n>0?'+':'') + usd(n);
+  function receipt(a,b,c,d,label,value,tag){
+    for(const [name,text] of Object.entries({l1:a,n1:b,l2:c,n2:d,label,value,tag})) id('rw-'+name).textContent=text;
+  }
+  let model={stage:'normal',amount:5000}, initial=null, origin=null, onAccept=null;
+  function show(kind,from){
+    if(modal.open)return;
+    origin=from;
+    onAccept=null;
+    const {amount,first,total}=model;
+    const owed=usd(amount);
+    modal.dataset.rw=kind;
+    const intro=kind==='intro';
+    const failed=kind==='problem';
+    const missed=failed && total<amount;
+    const cta=initial?'Start demo':failed?'Test the fix':intro?'Back to demo':'Back to results';
+    start.querySelector('span').textContent=cta;
+    start.querySelector('svg').style.display=initial||failed?'block':'none';
+    id('rw-small').textContent=intro?'No real money moves':'Simulated order';
+    if(intro){
+      id('rw-kicker').textContent='How it works';
+      id('rw-title').innerHTML='Could one sale trigger <span>two payouts?</span>';
+      id('rw-body').innerHTML='<strong>Rewind helps engineers catch payment bugs before release.</strong> A marketplace’s payout update passed its usual checks. Now we’ll simulate a crash during a payout.';
+      id('rw-watch').innerHTML=`<strong>Watch the seller’s balance.</strong> Even if the service tries again, a ${owed} sale should pay out exactly ${owed}.`;
+      receipt('Orders','1','Order total',owed,'Expected payout',owed,'One credit only');
+    }else{
+      const difference=Math.abs(total-amount);
+      receipt('First attempt',plus(first),'Retry',plus(total-first),'Seller balance',usd(total),failed?usd(difference)+(missed?' short':' too much'):'Matches the order');
+      if(failed){
+        id('rw-kicker').textContent='Release blocked';
+        id('rw-title').innerHTML=missed?'A receipt, but <span>no payout.</span>':'One order. <span>Two credits.</span>';
+        id('rw-body').textContent=missed?
+          'The service marked the order complete, then crashed before crediting the seller. On retry, the receipt made the order look paid.':
+          `The seller got ${usd(first)}. Then the service crashed before saving a receipt. When the order came back, it looked unpaid, so the service credited another ${usd(total-first)}.`;
+        id('rw-watch').innerHTML=`<strong>Rewind flagged the ${usd(difference)} mismatch.</strong> The team can replay this exact crash to check the fix before release.`;
+        onAccept=()=>primary.click();
+      }else{
+        id('rw-kicker').textContent='Fix verified';
+        id('rw-title').innerHTML='Two steps, <span>one save.</span>';
+        id('rw-body').textContent='The developer changed the service to save the credit and receipt together. A crash halfway through cancels both, so the retry can safely pay the seller once.';
+        id('rw-watch').innerHTML=`<strong>Rewind replayed the same crash.</strong> This time the seller got exactly ${usd(total)}. The team can reuse this test on future changes.`;
+      }
+    }
+    modal.showModal();
+    modal.scrollTop=0;
+    start.focus({preventScroll:true});
+  }
+  function dismiss(accept){
+    if(!modal.open)return;
+    const begin=initial;
+    const action=accept?onAccept:null;
+    initial=null;onAccept=null;
+    modal.close();
+    if(begin){
+      try{sessionStorage.setItem(introKey,'1')}catch{}
+      begin();
+    }else{
+      if(origin && !origin.hidden)origin.focus({preventScroll:true});
+      if(action)action();
+    }
+  }
+  function busy(){open.disabled=true;explain.hidden=true}
+  function result(stage,amount,first,total){
+    model={stage,amount,first,total};
+    open.disabled=false;
+    explain.hidden=stage==='normal';
+    explain.textContent=stage==='problem'?'Why did this happen?':'What changed?';
+  }
+  start.addEventListener('click',()=>dismiss(true));
+  id('rw-close').addEventListener('click',()=>dismiss(false));
+  modal.addEventListener('cancel',e=>{e.preventDefault();dismiss(false)});
+  modal.addEventListener('click',e=>{if(e.target===modal){
+    const b=modal.getBoundingClientRect();
+    if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dismiss(false);
+  }});
+  open.addEventListener('click',()=>show('intro',open));
+  explain.addEventListener('click',()=>show(model.stage,explain));
+  document.addEventListener('keydown',e=>{
+    if(modal.open){
+      e.stopPropagation();
+      if(e.key==='Escape'){e.preventDefault();dismiss(false)}
+      else if(e.code==='Space' || e.key==='Enter'){
+        e.preventDefault();
+        if(!e.repeat)dismiss(e.target!==id('rw-close'));
+      }
+    }else if((e.target===open || e.target===explain)&&e.code==='Space')e.stopPropagation();
+  },true);
+  function boot(begin){
+    const mode=new URLSearchParams(location.search).get('intro');
+    let seen=false;
+    try{seen=sessionStorage.getItem(introKey)==='1'}catch{}
+    if(mode==='0'||(mode!=='1'&&seen)||typeof modal.showModal!=='function'){
+      if(typeof modal.showModal!=='function')open.hidden=true;
+      begin();return;
+    }
+    initial=begin;
+    show('intro',null);
+  }
+  return {busy,result,boot};
+})();
+
+
   (function () {
     const engine = window.RewindEngine;
     const els = {
@@ -780,6 +1082,10 @@
       els.wallet.textContent = engine.money(cents);
       els.wallet.classList.remove("bad", "good");
       if (tone) els.wallet.classList.add(tone);
+      if (cents <= 0) els.walletSub.textContent = "No credit yet";
+      else if (cents === state.amountCents) els.walletSub.textContent = "One credit";
+      else if (cents > state.amountCents) els.walletSub.textContent = "Two credits";
+      else els.walletSub.textContent = engine.money(cents) + " credited";
     }
     function setOrder(cents) { els.orderAmount.textContent = engine.money(cents); }
     const ICON_CHECK = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5.2 8.1 L7.1 10 L10.8 6.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -837,8 +1143,16 @@
         " with " + afterCrash.creditCount + " credit and " + (afterCrash.completed ? "a" : "no") +
         " completion record. After retry the seller balance was " + engine.money(crash.final.balanceCents) + ".";
     }
+    let reportOrigin = null;
+    function setReportMode(show) {
+      for (const el of document.querySelectorAll(".topbar, .app")) el.inert = show;
+    }
     function openReport() {
+      if (state.busy || overlayOpen()) return;
+      reportOrigin = document.activeElement;
       fillReport();
+      setReportMode(true);
+      els.overlay.querySelector(".dialog").scrollTop = 0;
       els.overlay.hidden = false;
       els.overlay.classList.add("open");
       els.closeReport.focus();
@@ -846,19 +1160,27 @@
     function closeReport() {
       els.overlay.classList.remove("open");
       els.overlay.hidden = true;
+      setReportMode(false);
+      if (reportOrigin && reportOrigin.isConnected) reportOrigin.focus({ preventScroll: true });
+      reportOrigin = null;
     }
     function setBusy(busy) {
+      if (busy) RewindGuide.busy();
       state.busy = busy;
       els.skip.hidden = !busy;
+      els.reportBtn.disabled = busy;
       els.primary.disabled = busy;
     }
     function setAmountButtons(cents) {
       els.amount.querySelectorAll("[data-value]").forEach(function (button) {
         button.setAttribute("aria-pressed", Number(button.getAttribute("data-value")) === cents ? "true" : "false");
+        button.setAttribute("aria-checked", button.getAttribute("aria-pressed"));
+        button.tabIndex = button.getAttribute("aria-checked") === "true" ? 0 : -1;
       });
     }
 
     function showOpeningResult(run) {
+      RewindGuide.result("normal", run.amountCents, run.observations[0].after.balanceCents, run.final.balanceCents);
       setOrder(run.amountCents);
       setWallet(run.final.balanceCents, "good");
       setService(true, "Complete", "Order completed", "good");
@@ -878,6 +1200,7 @@
     }
 
     function showCrashResult(run) {
+      RewindGuide.result("problem", run.amountCents, run.observations[0].after.balanceCents, run.final.balanceCents);
       setOrder(run.amountCents);
       setWallet(run.final.balanceCents, "bad");
       setService(false, "Paid twice", "Same order sent twice", "bad");
@@ -897,13 +1220,14 @@
     }
 
     function showFixResult(run, crashBalance) {
+      RewindGuide.result("verified", run.amountCents, run.observations[0].after.balanceCents, run.final.balanceCents);
       setOrder(run.amountCents);
       setWallet(run.final.balanceCents, "good");
       setService(true, "Complete", "Retry kept one payout", "good");
-      setDecision("pass", "Standard checks passed");
+      setDecision("pass", "Fix verified");
       setHeadline('Same crash. <span class="good">One payout.</span>');
-      els.context.textContent = "The developer supplied a sample fix. Rewind tested that fix. It does not rewrite the marketplace application.";
-      els.note.textContent = "The sample fix saved the credit and the receipt together. The seller was paid once.";
+      els.context.textContent = "Rewind replayed the same crash against the developer’s fix. The seller received the right amount.";
+      els.note.textContent = "The credit and receipt now save together.";
       setHint("Simulate crash");
       setPrimary("Simulate crash", ICON_BOLT);
       els.primary.disabled = false;
@@ -953,8 +1277,8 @@
       setWallet(0, null);
       setService(true, "Working", "Fresh isolated run");
       setDecision("wait", "Running check");
-      setHeadline('One sale. <span class="bad">Two payouts.</span>');
-      els.context.textContent = "The service paid the seller, crashed, then paid again on retry.";
+      setHeadline('Testing <span class="accent">a crash.</span>');
+      els.context.textContent = "Rewind interrupts a payment and sends the same order again.";
       els.note.textContent = "The order total stays the same. Any extra wallet credit comes from a retry.";
       setHint("Skip to result");
       flashCrash(false);
@@ -986,13 +1310,13 @@
       setWallet(0, null);
       setService(true, "Working", "Sample fix in place");
       setDecision("wait", "Running check");
-      setHeadline('Same crash. <span class="good">One payout.</span>');
-      els.context.textContent = "The developer supplied a sample fix. Rewind is testing it with the same order, amount, and crash point.";
-      els.note.textContent = "The sample fix saves the credit and the receipt together. An incomplete save is rolled back.";
+      setHeadline('Testing <span class="accent">the fix.</span>');
+      els.context.textContent = "Rewind is testing the developer’s fix with the same order and crash.";
+      els.note.textContent = "If the service stops halfway, neither the credit nor the receipt is saved.";
       setHint("Skip to result");
       els.compare.classList.add("show");
       els.beforeAmount.textContent = engine.money(crashBalance);
-      els.afterAmount.textContent = "—";
+      els.afterAmount.textContent = "Pending";
       flashCrash(false);
       setRetryChip(false);
       const finish = function () { if (runId !== state.runId) return; setBusy(false); showFixResult(run, crashBalance); };
@@ -1059,10 +1383,41 @@
     els.closeReport.addEventListener("click", closeReport);
     els.overlay.addEventListener("click", function (event) { if (event.target === els.overlay) closeReport(); });
     els.restart.addEventListener("click", restartAll);
-    els.full.addEventListener("click", function () {
+    function syncFullscreen() {
+      const active = document.fullscreenElement || document.body.classList.contains("presentation");
+      els.full.setAttribute("aria-label", active ? "Exit fullscreen" : "Fullscreen");
+      els.full.title = active ? "Exit fullscreen" : "Fullscreen";
+    }
+    document.addEventListener("fullscreenchange", syncFullscreen);
+    els.full.addEventListener("click", async function () {
       const node = document.documentElement;
-      if (!document.fullscreenElement && node.requestFullscreen) node.requestFullscreen();
-      else if (document.exitFullscreen) document.exitFullscreen();
+      try {
+        if (document.body.classList.contains("presentation")) document.body.classList.remove("presentation");
+        else if (document.fullscreenElement) await document.exitFullscreen();
+        else if (node.requestFullscreen) await node.requestFullscreen();
+        else document.body.classList.add("presentation");
+      } catch {
+        if (!document.fullscreenElement) document.body.classList.add("presentation");
+      }
+      syncFullscreen();
+    });
+    els.amount.addEventListener("keydown", function (event) {
+      const choices = Array.from(els.amount.querySelectorAll("[data-value]"));
+      const i = choices.indexOf(event.target);
+      if (i === -1) return;
+      const keys = {
+        ArrowRight: (i + 1) % choices.length,
+        ArrowDown: (i + 1) % choices.length,
+        ArrowLeft: (i + choices.length - 1) % choices.length,
+        ArrowUp: (i + choices.length - 1) % choices.length,
+        Home: 0,
+        End: choices.length - 1
+      };
+      if (!Object.prototype.hasOwnProperty.call(keys, event.key)) return;
+      event.preventDefault();
+      const next = choices[keys[event.key]];
+      next.focus();
+      next.click();
     });
     els.amount.addEventListener("click", function (event) {
       const button = event.target.closest("[data-value]");
@@ -1072,14 +1427,24 @@
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape") {
         if (overlayOpen()) { event.preventDefault(); closeReport(); }
+        else if (document.body.classList.contains("presentation")) {
+          document.body.classList.remove("presentation");
+          syncFullscreen();
+        }
         return;
       }
-      if (isTypingTarget(event.target) || overlayOpen()) return;
+      if (event.altKey || event.ctrlKey || event.metaKey || isTypingTarget(event.target) || overlayOpen()) return;
+      if (event.repeat) {
+        if (event.code === "Space") event.preventDefault();
+        return;
+      }
+      if (event.code === "Space" && event.target.matches("button:focus-visible")) return;
       if (event.key === " " || event.code === "Space") { event.preventDefault(); advance(); }
       else if (event.key === "r" || event.key === "R") { event.preventDefault(); restartAll(); }
     });
 
-    startScene("opening");
+    setAmountButtons(state.amountCents);
+    RewindGuide.boot(function () { startScene("opening"); });
   })();
   </script>
 </body>
