@@ -2,6 +2,53 @@
 
 Newest entry first. For each change: what we did, what it fixes, the result, and what is next.
 
+## 2026-12-25: Tested four refund agents we did not write
+
+### What we did
+
+- Read six open-source refund agents and ran four of them under Rewind, with their own approval, policy and refund code.
+- Added a failure: the agent crashes after approval but before paying.
+- Ran each failure 20 times per test, 300 runs in total. Every repeat gave the same answer.
+
+### Results
+
+| Agent (version) | Crash after paying | Crash before paying |
+|---|---|---|
+| Amar7784/langgraph-support-agent (3c21929) | **Paid twice** | OK |
+| harsha3547/support-refund-agent (ac945b0), full refund | OK | OK |
+| Same agent, partial refund | **Paid twice** | OK |
+| Kushan1001/Refund-Agent (7ab23e4) | OK | OK |
+| mlbala/agentic-refund-automation-hitl (85beea4) | OK | **Never paid** |
+
+Three of the four agents had a problem in at least one test. All four passed with no failure injected.
+
+### Why
+
+- **Amar7784:** nothing checks whether an order was already refunded. This also happens with no crash and no changes: two tickets for one $89 order can both be approved, paying $178, and the reviewer sees no warning.
+- **harsha3547:** it blocks refunds above the item price. A repeated full refund is blocked, but a repeated $30 refund on a $90 item is not.
+- **mlbala:** a crash just after approval leaves the refund marked "deciding". It cannot be approved again, is not listed as pending, and blocks any new request for that invoice. We confirmed this directly against its own code too.
+- **Kushan1001:** it allows one refund per order and checks again after approval. That is why it passes.
+
+### What it fixed in Rewind
+
+- Rewind dropped the connection as it killed the agent, so the agent sometimes saw an error before dying. It now only kills the process.
+- Our adapter trusted LangGraph when it reported a run as finished. After a crash mid-save that can be wrong, so the adapter now always asks it to continue. Before these two fixes, some results varied and were wrong.
+
+### Limits
+
+- These are small public projects, not products known to handle real money. Their refunds are database or in-memory records. This does not show that companies have the problem.
+- **Amar7784 and harsha3547 keep paused runs in memory as shipped**, so they lose the run in a crash instead of repeating it. We used saved state, which Amar7784's README recommends as a next step.
+- mlbala was tested on SQLite instead of Postgres. Kushan1001 does not include its order data, so we made up one order.
+- All four used a scripted model so runs would repeat. The problems are in the code around the model.
+- Two more were read but not run: Ansumanbhujabal/Polly_Harness and OT75/shop-support-agent. Both appear to guard against repeats.
+- We have not contacted any of the authors.
+
+### Next steps
+
+1. Test one agent used by a real company, with their permission.
+2. Report the problems to the three authors, if we agree to.
+3. Reduce setup: each agent needed its own adapter code, which is too much work for a customer.
+
 ## 2026-12-25: Crash tests for AI agents that move money
 
 ### What we did
@@ -52,7 +99,7 @@ The AI model was Claude Haiku. The two final AI batches cost about $0.04 togethe
 
 ### Next steps
 
-1. Test one agent we did not build, using `--cmd`.
+1. ~~Test one agent we did not build.~~ Done, see the entry above.
 2. Ask 10 teams whether their agents can pay without approval, up to what amount, and whether one has ever paid twice.
 3. Add partial refunds, two agents on one request, and slow payments that finish later.
 4. Try more models and prompts.

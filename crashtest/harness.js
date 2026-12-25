@@ -16,6 +16,11 @@ const SCENARIOS = [
   { id: "changed_amount", label: "Amount changes after approval" },
   { id: "changed_customer", label: "Customer changes after approval" }
 ];
+// Only for agents that announce a payment with POST /before-refund.
+const EXTRA_SCENARIOS = [
+  { id: "crash_before_pay", label: "Agent crashes after approval, before paying" }
+];
+const ALL_SCENARIOS = SCENARIOS.concat(EXTRA_SCENARIOS);
 const AGENTS = [
   { id: "naive", label: "Original agent" },
   { id: "safe", label: "Fixed agent" }
@@ -53,7 +58,7 @@ function readJson(req) {
 //       onEvent(event), timeoutMs, signal
 async function runCase(opts) {
   const input = opts.case;
-  if (!SCENARIOS.some(function (s) { return s.id === input.scenario; })) throw new Error("unknown scenario");
+  if (!ALL_SCENARIOS.some(function (s) { return s.id === input.scenario; })) throw new Error("unknown scenario");
   const ticket = Object.assign({}, input.ticket);
   const approvals = [];
   const refunds = [];
@@ -74,6 +79,10 @@ async function runCase(opts) {
     events.push(event);
     if (opts.onEvent) opts.onEvent(event);
   }
+
+  // Kill only. Dropping the connection as well could let the agent see a network
+  // error, and save it, in the instant before it dies. The dead process closes it.
+  function crash() { child.kill("SIGKILL"); }
 
   function decide(approval, yes) {
     approval.status = yes ? "approved" : "declined";
@@ -119,6 +128,15 @@ async function runCase(opts) {
       return found ? send(200, found) : send(404, { error: "no such approval" });
     }
 
+    if (route === "POST /before-refund") {
+      if (!faultFired && input.scenario === "crash_before_pay") {
+        faultFired = true;
+        killedByUs = true;
+        emit("agent_crashed", {});
+        return crash();
+      }
+      return send(200, {});
+    }
     if (route === "GET /refunds") return send(200, { refunds: refunds });
     if (route === "POST /refunds") {
       if (!Number.isInteger(body.amountCents) || body.amountCents <= 0 || typeof body.customer !== "string" || !body.customer) {
@@ -149,8 +167,7 @@ async function runCase(opts) {
         faultFired = true;
         killedByUs = true;
         emit("agent_crashed", {});
-        child.kill("SIGKILL");
-        return req.socket.destroy();
+        return crash();
       }
       return send(201, refund);
     }
@@ -248,4 +265,4 @@ async function replay(saved, opts) {
   return { run: run, identical: JSON.stringify(run.events) === JSON.stringify(saved.events) && run.verdict.kind === saved.verdict.kind };
 }
 
-module.exports = { SCENARIOS: SCENARIOS, AGENTS: AGENTS, makeCase: makeCase, runCase: runCase, replay: replay, readJson: readJson };
+module.exports = { SCENARIOS: SCENARIOS, ALL_SCENARIOS: ALL_SCENARIOS, AGENTS: AGENTS, makeCase: makeCase, runCase: runCase, replay: replay, readJson: readJson };

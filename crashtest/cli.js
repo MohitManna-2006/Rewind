@@ -4,7 +4,7 @@
 const fs = require("fs");
 const path = require("path");
 const { parseArgs } = require("util");
-const { SCENARIOS, AGENTS, replay } = require("./harness");
+const { ALL_SCENARIOS, AGENTS, replay } = require("./harness");
 const { runSuite, writeReport } = require("./suite");
 const { money } = require("./check");
 
@@ -12,6 +12,7 @@ const HELP = [
   "node crashtest/cli.js serve [--port 4310]        open the demo with a human approval step",
   "node crashtest/cli.js run [--runs 100]           crash-test an agent and write a report",
   "    --agent naive|safe   --brain rules|claude   --model haiku   --cmd \"your agent command\"",
+  "    --scenarios none,crash_before_save,crash_before_pay",
   "node crashtest/cli.js replay <run.json> [--agent safe] [--cmd ...]"
 ].join("\n");
 
@@ -20,7 +21,7 @@ async function main() {
     allowPositionals: true,
     options: {
       runs: { type: "string", default: "100" }, agent: { type: "string" }, brain: { type: "string", default: "rules" },
-      model: { type: "string", default: "haiku" }, cmd: { type: "string" }, out: { type: "string" }, port: { type: "string", default: "4310" }
+      model: { type: "string", default: "haiku" }, cmd: { type: "string" }, scenarios: { type: "string" }, out: { type: "string" }, port: { type: "string", default: "4310" }
     }
   });
   const command = positionals[0];
@@ -37,10 +38,13 @@ async function main() {
     const runs = Number(values.runs);
     if (!Number.isInteger(runs) || runs < 1 || runs > 10000) throw new Error("--runs must be between 1 and 10000");
     const agent = values.agent || "naive";
+    const scenarios = values.scenarios ? values.scenarios.split(",") : undefined;
+    const known = ALL_SCENARIOS.map(function (s) { return s.id; });
+    if (scenarios && !scenarios.every(function (s) { return known.indexOf(s) >= 0; })) throw new Error("--scenarios must be from: " + known.join(", "));
     const live = values.brain === "claude";
     const results = await runSuite({
-      runs: runs, agent: agent, brain: values.brain, model: values.model, command: values.cmd,
-      timeoutMs: live ? 240000 : 15000, parallel: live ? 4 : 6
+      runs: runs, agent: agent, brain: values.brain, model: values.model, command: values.cmd, scenarios: scenarios,
+      timeoutMs: live ? 240000 : values.cmd ? 60000 : 15000, parallel: live ? 4 : 6
     });
     const dir = path.resolve(values.out || path.join("rewind-reports", (values.cmd ? "custom" : agent + "-" + values.brain)));
     // Clear run files from an earlier report so old failures cannot be mistaken for new ones.
@@ -49,7 +53,7 @@ async function main() {
     console.table(summary.scenarios.map(function (s) {
       return { failure: s.label, runs: s.runs, passed: s.passed, failed: s.failed, inconclusive: s.inconclusive, "paid wrongly": money(s.wrongCents) };
     }));
-    console.log(summary.total.failed + " of " + runs + " runs paid wrongly. Total: " + money(summary.total.wrongCents));
+    console.log(summary.total.failed + " of " + runs + " runs broke the rule. Money paid wrongly: " + money(summary.total.wrongCents));
     if (live) console.log("Model cost: $" + summary.costUsd.toFixed(4));
     console.log("Report: " + path.join(dir, "report.html"));
     process.exitCode = summary.total.passed === runs ? 0 : 1;
@@ -58,7 +62,7 @@ async function main() {
   if (command === "replay" && positionals[1]) {
     const saved = JSON.parse(fs.readFileSync(positionals[1], "utf8"));
     const out = await replay(saved, { agent: values.agent, command: values.cmd });
-    console.log(SCENARIOS.find(function (s) { return s.id === saved.case.scenario; }).label);
+    console.log(ALL_SCENARIOS.find(function (s) { return s.id === saved.case.scenario; }).label);
     out.run.events.forEach(function (e) {
       console.log("  " + e.n + ". " + e.type.replace(/_/g, " ") + (e.amountCents ? "  " + e.customer + "  " + money(e.amountCents) : "") + (e.key ? "  (" + e.key + ")" : ""));
     });

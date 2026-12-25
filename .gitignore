@@ -1,1 +1,4 @@
 rewind-reports/
+/agents/
+/agentenv/
+__pycache__/

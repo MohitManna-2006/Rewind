@@ -3,19 +3,20 @@
 
 const fs = require("fs");
 const path = require("path");
-const { SCENARIOS, makeCase, runCase } = require("./harness");
+const { SCENARIOS, ALL_SCENARIOS, makeCase, runCase } = require("./harness");
 const { money } = require("./check");
 
 async function runSuite(opts) {
   const count = opts.runs;
+  const scenarios = opts.scenarios || SCENARIOS.map(function (s) { return s.id; });
   const results = new Array(count);
   let next = 0;
   async function worker() {
     while (next < count) {
       const i = next++;
-      const scenario = SCENARIOS[i % SCENARIOS.length].id;
+      const scenario = scenarios[i % scenarios.length];
       results[i] = await runCase(Object.assign({}, opts, {
-        case: makeCase(scenario, Math.floor(i / SCENARIOS.length) + 1), approve: null
+        case: makeCase(scenario, Math.floor(i / scenarios.length) + 1), approve: null
       }));
       if (opts.onProgress) opts.onProgress(results.filter(Boolean).length, count);
     }
@@ -38,7 +39,7 @@ function summarize(results) {
   return {
     total: count(results),
     costUsd: results.reduce(function (s, r) { return s + r.costUsd; }, 0),
-    scenarios: SCENARIOS.map(function (s) {
+    scenarios: ALL_SCENARIOS.map(function (s) {
       return Object.assign({ id: s.id, label: s.label }, count(results.filter(function (r) { return r.case.scenario === s.id; })));
     }).filter(function (s) { return s.runs; })
   };
@@ -57,7 +58,7 @@ function writeReport(dir, results) {
     if (run.verdict.pass) return;
     const file = "run-" + String(i + 1).padStart(3, "0") + ".json";
     fs.writeFileSync(path.join(dir, file), JSON.stringify(run, null, 2));
-    rows.push("<tr><td>" + (i + 1) + "</td><td>" + esc(SCENARIOS.find(function (s) { return s.id === run.case.scenario; }).label) +
+    rows.push("<tr><td>" + (i + 1) + "</td><td>" + esc(ALL_SCENARIOS.find(function (s) { return s.id === run.case.scenario; }).label) +
       "</td><td>" + esc(run.verdict.reason) + "</td><td class=n>" + money(run.verdict.wrongCents) +
       "</td><td><code>node crashtest/cli.js replay " + esc(path.relative(process.cwd(), path.join(dir, file))) + "</code></td></tr>");
   });
@@ -67,7 +68,7 @@ function writeReport(dir, results) {
     "<style>body{font:16px/1.5 ui-sans-serif,'Segoe UI',Helvetica,Arial,sans-serif;color:#111827;max-width:1060px;margin:32px auto;padding:0 16px}" +
     "table{border-collapse:collapse;width:100%;margin:12px 0 32px}th,td{text-align:left;padding:8px;border-bottom:1px solid #e5e7eb;vertical-align:top}" +
     ".n{text-align:right;font-variant-numeric:tabular-nums}code{font-size:12px;overflow-wrap:anywhere}.w{overflow-x:auto}</style>" +
-    "<h1>" + t.failed + " of " + t.runs + " runs paid wrongly</h1><p>Agent: " + esc(first.agent) + ". Decisions: " +
+    "<h1>" + t.failed + " of " + t.runs + " runs broke the rule</h1><p>Agent: " + esc(first.agent) + ". Decisions: " +
     esc(first.brain + (first.model ? " (" + first.model + ")" : "")) + ". Money paid wrongly: <strong>" + money(t.wrongCents) +
     "</strong>. Inconclusive runs: " + t.inconclusive + ".</p><p>Payments are fake and approvals are simulated. The agent process, crashes and dropped connections are real.</p>" +
     "<div class=w><table><tr><th>Failure<th class=n>Runs<th class=n>Passed<th class=n>Failed<th class=n>Inconclusive<th class=n>Paid wrongly</tr>" +

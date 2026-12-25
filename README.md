@@ -29,6 +29,7 @@ node crashtest/cli.js replay rewind-reports/naive-rules/run-002.json --agent saf
 | Crash before saving | Records the payment, kills the agent process, then restarts it |
 | Amount changes | Edits the request right after approval |
 | Customer changes | Swaps the customer right after approval |
+| Crash before paying | Kills the agent after approval but before it pays. Optional, see below |
 
 ## What is real
 
@@ -56,7 +57,27 @@ Your agent gets `REWIND_URL`, `REWIND_TICKET` and `REWIND_STATE_DIR` (a folder t
 | `POST /refunds` with `customer`, `amountCents`, optional `Idempotency-Key` header | Pay |
 | `GET /refunds` | List payments already made |
 
-It should exit with 0 when finished.
+It should exit with 0 when finished. Give `--cmd` a single command, not several joined with `&&`.
+
+To also test a crash before paying, have the agent send `POST /before-refund` just before it pays, then add `--scenarios none,crash_before_save,crash_before_pay`.
+
+## Agents we did not write
+
+`crashtest/adapters/open_source.py` runs four open-source refund agents under Rewind. Results and limits are in `LOGS.md`. To repeat them:
+
+```sh
+mkdir agents && cd agents
+git clone https://github.com/Amar7784/langgraph-support-agent Amar7784_langgraph-support-agent
+git clone https://github.com/harsha3547/support-refund-agent harsha3547_support-refund-agent
+git clone https://github.com/Kushan1001/Refund-Agent Kushan1001_Refund-Agent
+git clone https://github.com/mlbala/agentic-refund-automation-hitl mlbala_agentic-refund-automation-hitl
+cd .. && python3 -m venv agentenv
+agentenv/bin/pip install langgraph langchain langgraph-checkpoint-sqlite sqlalchemy
+node crashtest/cli.js run --runs 60 --scenarios none,crash_before_save,crash_before_pay \
+  --cmd "agentenv/bin/python crashtest/adapters/open_source.py amar7784 agents"
+```
+
+Other names: `harsha3547-full`, `harsha3547-partial`, `kushan1001`, `mlbala`. This runs other people's code, so read it first.
 
 ## Files
 

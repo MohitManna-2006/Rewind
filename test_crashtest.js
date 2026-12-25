@@ -77,6 +77,13 @@ async function main() {
   const custom = await runCase({ case: makeCase("lost_reply", 1), command: command });
   assert.equal(custom.verdict.kind, "error", "an agent that dies on a lost reply is not a pass");
   await assert.rejects(replay(custom), /--cmd/);
+  // Approved, crashed before paying, then never resumed: the refund is lost.
+  const forgetful = path.join(dir, "forgetful.js");
+  fs.writeFileSync(forgetful, "const fs=require('fs'),f=process.env.REWIND_STATE_DIR+'/started';if(fs.existsSync(f))process.exit(0);fs.writeFileSync(f,'');" +
+    fs.readFileSync(other, "utf8").replace("const done=", "await j('POST','/before-refund',{});const done="));
+  const lost = await runCase({ case: makeCase("crash_before_pay", 1), command: JSON.stringify(process.execPath) + " " + JSON.stringify(forgetful) });
+  assert.equal(lost.verdict.kind, "not_paid");
+  assert.equal((await runCase({ case: makeCase("crash_before_pay", 1) })).verdict.kind, "not_tested", "agents without the hook are not passed");
   assert.equal((await runCase({ case: makeCase("none", 1), command: "exit 3" })).verdict.pass, false);
   assert.match((await runCase({ case: makeCase("none", 1), command: "sleep 30", timeoutMs: 200 })).verdict.reason, /timed out/);
   fs.rmSync(dir, { recursive: true });
