@@ -154,6 +154,138 @@ amounts.forEach(function (amount) {
   assert(fixReplay.steps.filter(function (s) { return s.kind === "credit"; }).length === 1, amount + " fix replay shows one credit");
 });
 
+const matrix = engine.matrixRows();
+assert(matrix.length === 45, "full matrix should contain 45 measured outcomes");
+const incorrect = matrix.filter(function (row) { return !row.pass; });
+assert(incorrect.length === 6, "the 6 intentionally incorrect payouts must still be detected, got " + incorrect.length);
+assert(matrix.filter(function (row) { return row.pass; }).length === 39, "39 payouts should satisfy the rule");
+
+const originalSuite = engine.discover("creditFirst");
+const missedSuite = engine.discover("markerFirst");
+const fixedSuite = engine.discover("atomic");
+assert(originalSuite.passed === 12 && originalSuite.failed === 3, "original suite 12 passed, 3 failed");
+assert(missedSuite.passed === 12 && missedSuite.failed === 3, "receipt-first suite 12 passed, 3 failed");
+assert(fixedSuite.passed === 15 && fixedSuite.failed === 0, "corrected suite 15 passed, 0 failed");
+assert(originalSuite.groups.length === 1, "credit-first grouping should find one defect, got " + originalSuite.groups.length);
+assert(missedSuite.groups.length === 1, "marker-first grouping should find one defect, got " + missedSuite.groups.length);
+assert(fixedSuite.groups.length === 0, "corrected grouping should find no defects");
+assert(originalSuite.failures.every(function (c) { return c.scenarioId === "interrupt_between" && c.kind === "duplicate-credit"; }),
+  "original failures should be duplicate credits at the between-write checkpoint");
+assert(missedSuite.failures.every(function (c) { return c.scenarioId === "interrupt_between" && c.kind === "missing-credit"; }),
+  "receipt-first failures should be missing credits at the between-write checkpoint");
+
+amounts.forEach(function (amount) {
+  const oneAmount = engine.matrixRows([amount]);
+  assert(oneAmount.filter(function (row) { return row.pass; }).length === 13, amount + " all versions should pass 13 of 15");
+  assert(oneAmount.filter(function (row) { return !row.pass; }).length === 2, amount + " all versions should fail 2 of 15");
+
+  const credit = engine.runCase("creditFirst", amount, "interrupt_between");
+  const marker = engine.runCase("markerFirst", amount, "interrupt_between");
+  const atomic = engine.runCase("atomic", amount, "interrupt_between");
+  assert(credit.signedDifference === amount, amount + " duplicate signed difference");
+  assert(marker.signedDifference === -amount, amount + " missed signed difference");
+  assert(atomic.signedDifference === 0, amount + " corrected signed difference");
+
+  const creditReq = engine.fixRequest(credit);
+  const markerReq = engine.fixRequest(marker);
+  assert(creditReq.handlerId === "atomic" && creditReq.amountCents === amount && creditReq.scenarioId === "interrupt_between" && creditReq.orderId === "A-1042",
+    amount + " duplicate fix request keeps the selected run");
+  assert(markerReq.handlerId === "atomic" && markerReq.amountCents === amount && markerReq.scenarioId === "interrupt_between",
+    amount + " missed fix request keeps the selected run");
+  assert(engine.fixRequest(atomic) === null, amount + " a passing run should not request a fix");
+
+  const creditFix = engine.runCase(creditReq.handlerId, creditReq.amountCents, creditReq.scenarioId);
+  const markerFix = engine.runCase(markerReq.handlerId, markerReq.amountCents, markerReq.scenarioId);
+  assert(engine.inputsMatch(credit, creditFix) && creditFix.final.balanceCents === amount && creditFix.final.creditCount === 1,
+    amount + " duplicate fix pays once");
+  assert(engine.inputsMatch(marker, markerFix) && markerFix.final.balanceCents === amount && markerFix.final.creditCount === 1,
+    amount + " missed fix pays once");
+
+  assert(atomic.afterCrash.after.creditCount === 0 && atomic.afterCrash.after.completed === false && atomic.afterCrash.after.balanceCents === 0,
+    amount + " corrected first attempt left no partial write");
+  assert(atomic.final.creditCount === 1 && atomic.final.completed === true, amount + " corrected retry pays once and saves a receipt");
+  assert(credit.final.creditCount === 2 && credit.final.completed === true, amount + " original duplicate retry has two credits and a completion record");
+  assert(marker.final.creditCount === 0 && marker.afterCrash.after.completed === true && engine.evidenceRecord(marker).retryDecision === "skipped",
+    amount + " original missed retry skipped after a surviving receipt");
+
+  const again = engine.runCase("creditFirst", amount, "interrupt_between");
+  assert(JSON.stringify(again.history) === JSON.stringify(credit.history) && again.final.balanceCents === credit.final.balanceCents,
+    amount + " rerunning the selected case keeps the same ordered events");
+  assert(again.observations !== credit.observations, amount + " rerun uses independent state");
+
+  const frozen = JSON.stringify(credit.final);
+  engine.replaySteps(credit);
+  engine.buildComparison(credit, atomic);
+  assert(JSON.stringify(credit.final) === frozen, amount + " viewing frames does not change the stored final result");
+
+  const duplicateCmp = engine.buildComparison(credit, atomic);
+  const missedCmp = engine.buildComparison(marker, atomic);
+  const dCrash = duplicateCmp.frames[duplicateCmp.marks.crash];
+  const mCrash = missedCmp.frames[missedCmp.marks.crash];
+  const dEnd = duplicateCmp.frames[duplicateCmp.frames.length - 1];
+  const mEnd = missedCmp.frames[missedCmp.frames.length - 1];
+  assert(dCrash.before.balanceCents === amount && dCrash.before.completed === false, amount + " duplicate comparison crash keeps the first credit");
+  assert(dCrash.after.balanceCents === 0 && dCrash.after.completed === false, amount + " duplicate comparison crash leaves the fix empty");
+  assert(dEnd.before.balanceCents === amount * 2 && dEnd.after.balanceCents === amount, amount + " duplicate comparison ends 2x vs 1x");
+  assert(mCrash.before.balanceCents === 0 && mCrash.before.completed === true, amount + " missed comparison crash keeps the receipt and no credit");
+  assert(mEnd.before.balanceCents === 0 && mEnd.after.balanceCents === amount, amount + " missed comparison ends 0 vs 1x");
+  assert(engine.replaySteps(credit).steps.length !== engine.replaySteps(atomic).steps.length,
+    amount + " comparison must align traces with different step counts");
+
+  const crashStep = engine.replaySteps(credit).steps[engine.replaySteps(credit).crashIndex];
+  const story = engine.frameStory(credit, crashStep);
+  assert(story.headline === "Payment sent. Receipt missing.", amount + " credit-first crash headline");
+  const missedCrash = engine.replaySteps(marker).steps[engine.replaySteps(marker).crashIndex];
+  assert(engine.frameStory(marker, missedCrash).headline === "Receipt saved. Seller unpaid.", amount + " marker-first crash headline");
+  const endStory = engine.frameStory(credit, engine.replaySteps(credit).steps.slice(-1)[0]);
+  assert(endStory.headline === "One sale. Two payouts.", amount + " duplicate result headline");
+  assert(engine.frameStory(marker, engine.replaySteps(marker).steps.slice(-1)[0]).headline === "One sale. No payout.", amount + " missed result headline");
+
+  const dupEvidence = engine.evidenceRecord(credit, atomic);
+  const missEvidence = engine.evidenceRecord(marker, atomic);
+  const fixEvidence = engine.evidenceRecord(atomic, null);
+  const repeatEvidence = engine.evidenceRecord(engine.runCase("creditFirst", amount, "redelivery"), null);
+  assert(dupEvidence.finding === "duplicate-credit" && dupEvidence.explanation.indexOf("receipt") >= 0, amount + " duplicate evidence");
+  assert(missEvidence.finding === "missing-credit" && missEvidence.signedDifference < 0, amount + " missing evidence");
+  assert(fixEvidence.finding === "corrected", amount + " corrected evidence");
+  assert(repeatEvidence.finding === "safe-repeat", amount + " safe repeat evidence");
+  const incomplete = engine.evidenceRecord({ amountCents: amount, expectedBalance: amount, final: { balanceCents: 0, creditCount: 0, completed: false }, history: [], observations: [], pass: false }, null);
+  assert(incomplete.finding === "incomplete", amount + " incomplete evidence");
+
+  const validAi = {
+    cause: "The seller was credited and the receipt was missing.",
+    effect: "The retry treated the same order as unpaid.",
+    nextCheck: "Replay the same crash after both saves happen together.",
+    evidenceIds: [dupEvidence.jumpEventId]
+  };
+  assert(engine.validateAiExplanation(dupEvidence, validAi).ok, amount + " valid AI explanation");
+  assert(!engine.validateAiExplanation(dupEvidence, { cause: "x" }).ok, amount + " malformed AI explanation");
+  assert(!engine.validateAiExplanation(dupEvidence, Object.assign({}, validAi, { evidenceIds: ["e999"] })).ok, amount + " unknown evidence id");
+  assert(!engine.validateAiExplanation(dupEvidence, Object.assign({}, validAi, { cause: "The seller received $500." })).ok, amount + " AI must not invent numbers");
+  assert(!engine.validateAiExplanation(missEvidence, Object.assign({}, validAi, {
+    cause: "The seller was paid twice.",
+    effect: "The retry created a duplicate payout.",
+    evidenceIds: [missEvidence.jumpEventId]
+  })).ok, amount + " AI contradiction is rejected");
+});
+
+const injected = fixedSuite.cases.map(function (c) { return Object.assign({}, c); });
+injected[0] = Object.assign({}, injected[0], { pass: false });
+const injectedVerdict = engine.releaseDecision(injected);
+assert(injectedVerdict.blocked === true && injectedVerdict.passed === 14, "a selected passing case cannot unblock a failing suite");
+assert(engine.releaseDecision([], { status: "incomplete" }).blocked === true, "an incomplete suite cannot look like success");
+assert(engine.releaseDecision(fixedSuite.cases).blocked === false, "a complete corrected suite can be verified");
+
+const client = engine.createExplainClient(function (req) {
+  return Promise.resolve({
+    cause: "The seller was credited and the receipt was missing.",
+    effect: "The retry treated the same order as unpaid.",
+    nextCheck: "Replay the same crash after both saves happen together.",
+    evidenceIds: ["e1"]
+  });
+});
+assert(client.configured() === false, "AI stays disabled until configured");
+
 if (failures) {
   console.error(failures + " assertion(s) failed");
   process.exit(1);
