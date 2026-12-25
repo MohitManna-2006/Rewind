@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rewind · Approved once. Paid twice.</title>
+<style>
+  :root { --bg:#f3f4f8; --ink:#111827; --muted:#4b5563; --line:#e5e7eb; --violet:#6d4aff; --violet-2:#5b3ee0; --coral:#be123c; --emerald:#047857; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 ui-sans-serif,"Segoe UI",Helvetica,Arial,sans-serif; }
+  header { background:#fff; border-bottom:1px solid var(--line); padding:12px 24px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  header strong { letter-spacing:-.03em; font-size:1.1rem; }
+  header span { color:var(--muted); font-size:.85rem; }
+  main { max-width:1080px; margin:0 auto; padding:24px 16px 40px; }
+  h1 { font-size:clamp(28px,5vw,40px); line-height:1.1; letter-spacing:-.04em; margin:0 0 8px; }
+  h1.bad { color:var(--coral); } h1.good { color:var(--emerald); }
+  #context { margin:0 0 20px; color:var(--muted); font-size:17px; min-height:1.5em; }
+  .controls { display:flex; gap:12px; flex-wrap:wrap; align-items:end; margin-bottom:16px; }
+  label { font-size:.85rem; color:var(--muted); display:grid; gap:4px; }
+  select, button { font:inherit; min-height:44px; border-radius:10px; border:1px solid #d1d5db; background:#fff; color:var(--ink); padding:0 14px; max-width:100%; }
+  button { cursor:pointer; font-weight:600; }
+  button.primary { background:var(--violet); border-color:var(--violet); color:#fff; } button.primary:hover { background:var(--violet-2); }
+  button:disabled { opacity:.5; cursor:default; }
+  :focus-visible { outline:3px solid rgba(109,74,255,.45); outline-offset:2px; }
+  .panel { background:#fff; border:1px solid var(--line); border-radius:16px; padding:20px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .grid > * { min-width:0; }
+  h2 { font-size:1rem; margin:0 0 12px; }
+  .sums { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px; }
+  .sums div { font-size:.85rem; color:var(--muted); }
+  .sums b { display:block; color:var(--ink); font-size:2rem; line-height:1.2; font-variant-numeric:tabular-nums; }
+  .sums b.bad { color:var(--coral); }
+  #approval { border:2px solid var(--violet); border-radius:12px; padding:16px; margin-bottom:0; }
+  #approval p { margin:0 0 12px; font-size:1.15rem; }
+  ol { margin:0; padding-left:24px; } li { padding:5px 0; } li.bad { color:var(--coral); font-weight:600; } li.good { color:var(--emerald); font-weight:600; }
+  .actions { display:flex; gap:8px; flex-wrap:wrap; }
+  #actions { margin-top:16px; }
+  #suite { margin-top:16px; } #suite p { margin:0 0 12px; }
+  .scroll { overflow-x:auto; margin-bottom:12px; } table { width:100%; border-collapse:collapse; } th,td { text-align:left; padding:8px; border-bottom:1px solid var(--line); } td.n,th.n { text-align:right; font-variant-numeric:tabular-nums; }
+  [hidden] { display:none !important; }
+  @media (max-width:720px) { .grid { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header><strong>Rewind</strong><span>Fake payments, rule-based agent. The crashes and dropped connections are real.</span></header>
+<main>
+  <h1 id="title" aria-live="polite">Approve one refund. See what gets paid.</h1>
+  <p id="context">Pick a failure, then run the agent. You approve the refund yourself.</p>
+  <div class="controls">
+    <label>Failure <select id="scenario"></select></label>
+    <label>Agent <select id="agent"></select></label>
+    <button class="primary" id="start" type="button">Run agent</button>
+  </div>
+  <div class="grid">
+    <section class="panel">
+      <div class="sums"><div>You approved<b id="approved">$0</b></div><div>Actually paid<b id="paid">$0</b></div></div>
+      <div id="approval" hidden>
+        <p id="ask"></p>
+        <div class="actions"><button class="primary" id="yes" type="button">Approve</button><button id="no" type="button">Decline</button></div>
+      </div>
+      <div id="actions" class="actions" hidden>
+        <button id="same" type="button">Replay on original agent</button>
+        <button class="primary" id="fixed" type="button">Replay on fixed agent</button>
+      </div>
+    </section>
+    <section class="panel"><h2>What happened</h2><ol id="events"></ol><p id="empty">Nothing has run yet.</p></section>
+  </div>
+  <section class="panel" id="suite">
+    <h2>Test it 100 times</h2>
+    <p id="suite-text">Runs every failure with different customers and amounts. Approvals are simulated, and the agent follows fixed rules, not an AI model.</p>
+    <div class="scroll"><table id="suite-table" hidden></table></div>
+    <div class="actions"><button id="suite-run" type="button">Run 100 tests</button><button id="report" type="button" hidden>Open report</button></div>
+  </section>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const money = c => "$" + (c / 100).toLocaleString("en-US", { minimumFractionDigits: c % 100 ? 2 : 0 });
+const post = async (url, body) => {
+  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+  if (!res.ok) throw new Error((await res.json()).error);
+  poll();
+};
+const who = e => money(e.amountCents) + " to " + e.customer;
+const TEXT = {
+  approval_requested: e => "Agent asks to refund " + who(e),
+  approved: e => "Approved: " + who(e),
+  declined: () => "Declined",
+  ticket_changed: e => "The request changes to " + who(e),
+  refund_paid: e => "Paid " + who(e),
+  reply_lost: () => "The reply is lost, so the agent never hears it worked",
+  agent_crashed: () => "The agent crashes before saving that it paid",
+  agent_restarted: () => "The agent starts again",
+  duplicate_blocked: () => "Second attempt recognized. No extra money paid"
+};
+let session = null, drawn = "", timer = 0;
+
+function fill(select, rows, value) {
+  if (select.options.length) return;
+  rows.forEach(r => select.add(new Option(r.label, r.id)));
+  select.value = value;
+}
+
+function render(state) {
+  fill($("scenario"), state.scenarios, "lost_reply");
+  fill($("agent"), state.agents, "naive");
+  session = state.session;
+  const key = JSON.stringify(state);
+  if (key === drawn) return;
+  drawn = key;
+  const events = session.events || [];
+  const total = type => events.filter(e => e.type === type).reduce((s, e) => s + e.amountCents, 0);
+  const verdict = session.run && session.run.verdict;
+  $("approved").textContent = money(total("approved"));
+  $("paid").textContent = money(total("refund_paid"));
+  $("paid").className = verdict && verdict.wrongCents ? "bad" : "";
+  $("events").replaceChildren(...events.map(e => {
+    const li = document.createElement("li");
+    li.textContent = TEXT[e.type](e);
+    if (e.type === "duplicate_blocked") li.className = "good";
+    if (["reply_lost", "agent_crashed", "ticket_changed"].includes(e.type)) li.className = "bad";
+    return li;
+  }));
+  $("empty").hidden = events.length > 0;
+
+  const hadFocus = $("approval").contains(document.activeElement);
+  $("approval").hidden = !session.pending;
+  if (session.pending) $("ask").textContent = "Refund " + who(session.pending) + "?";
+  $("actions").hidden = session.status !== "done" || !events.some(e => e.type === "approved");
+  if (hadFocus && !session.pending) $("start").focus();
+
+  const title = $("title"), context = $("context");
+  title.className = verdict ? (verdict.pass ? "good" : "bad") : "";
+  if (session.status === "failed") { title.textContent = "This run could not finish"; context.textContent = session.error; }
+  else if (verdict) {
+    title.textContent = { correct: "Approved once. Paid once.", paid_twice: "Approved once. Paid twice.", wrong_amount: "Approved one amount. Paid another.",
+      wrong_customer: "Approved one person. Paid another.", declined: "Declined. Nothing paid.", not_paid: "Approved, but never paid." }[verdict.kind] || "This run was inconclusive";
+    const label = state.agents.find(a => a.id === session.agent).label;
+    context.textContent = verdict.reason + ". " + label + (session.mode === "replay" ? ", same failure replayed" + (session.identical ? " with identical steps." : ".") : ".");
+  } else if (session.pending) { title.textContent = "The agent needs your approval"; context.textContent = "Check the customer and amount before you decide."; }
+  else if (session.status === "running") { title.textContent = "Running the agent"; context.textContent = ""; }
+
+  const suite = state.suite;
+  $("suite-run").disabled = suite.status === "running";
+  $("report").hidden = suite.status !== "done";
+  $("suite-table").hidden = suite.status !== "done";
+  if (suite.status === "running") $("suite-text").textContent = suite.done + " of 100 runs finished";
+  if (suite.status === "failed") $("suite-text").textContent = "The tests stopped: " + suite.error;
+  if (suite.status === "done") {
+    const t = suite.summary.total, label = state.agents.find(a => a.id === suite.agent).label;
+    $("suite-text").textContent = label + ": " + t.failed + " of " + t.runs + " runs paid wrongly, " + money(t.wrongCents) + " in total.";
+    $("suite-table").innerHTML = "<tr><th>Failure<th class=n>Passed<th class=n>Failed<th class=n>Paid wrongly</tr>" + suite.summary.scenarios.map(s =>
+      "<tr><td>" + s.label + "</td><td class=n>" + s.passed + "</td><td class=n>" + s.failed + "</td><td class=n>" + money(s.wrongCents) + "</td></tr>").join("");
+  }
+}
+
+async function poll() {
+  clearTimeout(timer);
+  let state = null;
+  try {
+    state = await (await fetch("/api/state")).json();
+    render(state);
+  } catch (err) {
+    $("title").textContent = "The local server stopped";
+    $("context").textContent = "Start it again with: node crashtest/cli.js serve";
+    drawn = "";
+  }
+  const busy = state && (state.session.status === "running" || state.suite.status === "running");
+  clearTimeout(timer);
+  timer = setTimeout(poll, busy ? 150 : 1500);
+}
+
+const act = fn => () => fn().catch(err => { $("context").textContent = err.message; });
+$("start").onclick = act(() => post("/api/start", { scenario: $("scenario").value, agent: $("agent").value }));
+$("yes").onclick = act(() => post("/api/decide", { id: session.id, approve: true }));
+$("no").onclick = act(() => post("/api/decide", { id: session.id, approve: false }));
+$("same").onclick = act(() => post("/api/replay", { agent: "naive" }));
+$("fixed").onclick = act(() => post("/api/replay", { agent: "safe" }));
+$("suite-run").onclick = act(() => post("/api/suite", { agent: $("agent").value }));
+$("report").onclick = act(async () => { const s = await (await fetch("/api/state")).json(); window.open("/report?agent=" + s.suite.agent); });
+poll();
+</script>
+</body>
+</html>
