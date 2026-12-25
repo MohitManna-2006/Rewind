@@ -253,6 +253,87 @@
     .service-ok { opacity: 1; }
     .service-down { opacity: 0; }
 
+    .replay {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 6px 18px 8px;
+      border-top: 1px solid var(--line);
+    }
+    .replay .icon-btn { border: 1px solid var(--line); background: #fff; }
+    .replay .icon-btn:disabled { opacity: 0.5; cursor: default; }
+    .replay .icon-btn svg { width: 14px; height: 14px; }
+    .tl {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+      height: 38px;
+      border-radius: 8px;
+      touch-action: none;
+      cursor: pointer;
+      outline: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .tl:focus-visible { box-shadow: var(--focus); }
+    .tl[aria-disabled="true"] { cursor: default; }
+    .tl-rail {
+      position: absolute; left: 10px; right: 10px; top: 12px; height: 4px;
+      border-radius: 999px; background: #e8eaf1; overflow: hidden;
+    }
+    .tl-fill { height: 100%; width: 0; background: var(--violet); }
+    .tl-marks { position: absolute; left: 10px; right: 10px; top: 0; bottom: 0; pointer-events: none; }
+    .tl-mark {
+      position: absolute; top: 10px; width: 8px; height: 8px; margin-left: -4px;
+      border-radius: 999px; background: #fff; border: 2px solid #c4b5fd;
+    }
+    .tl-mark.done { background: var(--violet); border-color: var(--violet); }
+    .tl-mark.crash { width: 12px; height: 12px; margin-left: -6px; top: 8px; border-color: var(--coral); background: #fff1f2; }
+    .tl-mark.crash.done { background: var(--coral); }
+    .tl-mark.result { border-radius: 3px; }
+    .tl-tag {
+      position: absolute; top: 23px; transform: translateX(-50%);
+      font-size: 0.7rem; font-weight: 700; white-space: nowrap; color: var(--violet);
+    }
+    .tl-tag.crash { color: var(--coral); }
+    .tl-thumb {
+      position: absolute; top: 6px; left: 10px; width: 16px; height: 16px; margin-left: -8px;
+      border-radius: 999px; background: #fff; border: 2px solid var(--violet);
+      box-shadow: 0 1px 3px rgba(17, 24, 39, 0.18);
+    }
+    .tl[aria-disabled="true"] .tl-thumb { border-color: #c4b5fd; }
+    .tl-caption {
+      width: 290px; flex: none; font-size: 0.84rem; color: var(--muted);
+      line-height: 1.3; min-height: 2.6em;
+    }
+    .tl-caption b { color: var(--ink); font-weight: 650; }
+    .tl-caption .tl-count { font-variant-numeric: tabular-nums; font-size: 0.75rem; white-space: nowrap; }
+    .tl-caption .tl-detail { display: block; font-size: 0.78rem; }
+    .tl-caption.crash b { color: var(--coral); }
+
+    .scan-dialog { width: min(640px, 100%); }
+    .scan-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+    .scan-bar .seg button { min-width: 0; padding: 0 12px; }
+    .scan-progress { height: 4px; border-radius: 999px; background: #e8eaf1; margin-top: 12px; overflow: hidden; }
+    .scan-progress div { height: 100%; width: 0; background: var(--violet); }
+    .scan-progress.found div { background: var(--coral); }
+    .scan-progress.clean div { background: var(--emerald); }
+    .scan-summary { margin: 10px 0 4px; font-weight: 650; min-height: 1.4em; }
+    .scan-grid td { padding: 5px 4px; }
+    .scan-grid td:first-child { color: var(--ink); }
+    .case-btn {
+      width: 100%; min-height: 34px; border-radius: 9px; border: 1px solid var(--line);
+      background: #fff; color: var(--muted); font-weight: 650; font-size: 0.8rem;
+      font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    }
+    .case-btn:hover:not(:disabled) { background: #f9fafb; }
+    .case-btn:disabled { cursor: default; }
+    .case-btn.checking { color: var(--violet); border-color: #c4b5fd; background: #f5f3ff; }
+    .case-btn.pass { color: var(--emerald); }
+    .case-btn.fail { color: var(--coral); background: #fff1f2; border-color: #fecdd3; }
+    .link-btn { border: 0; background: none; color: var(--violet-2); font-weight: 650; padding: 2px 0; border-radius: 4px; text-underline-offset: 3px; }
+    .link-btn:hover { text-decoration: underline; }
+
     @media (max-width: 860px) {
       .intro, .card-foot, .page-foot { flex-direction: column; align-items: stretch; }
       .amount-picker { text-align: left; }
@@ -358,8 +439,8 @@ body:has(#rw-guide[open]) {overflow:hidden}
  .top-actions #rw-open,.tools #rw-open{width:34px;justify-content:center;padding:0}
 }
 @media(max-width:475px){
- #btn-report{font-size:0;width:34px;justify-content:center;gap:0}
- #btn-report svg{width:18px;height:18px}
+ #btn-report,#btn-scan{font-size:0;width:34px;justify-content:center;gap:0}
+ #btn-report svg,#btn-scan svg{width:18px;height:18px}
  .topbar .top-actions{gap:1px}.topbar .brand{gap:3px}
  .topbar .top-actions button{flex:none}
  .card-foot .foot-actions{flex-wrap:wrap}
@@ -390,13 +471,16 @@ body:has(#rw-guide[open]) {overflow:hidden}
     body.presentation .app { width: min(1240px, calc(100% - 28px)); }
     body.presentation .page-foot .hint { display: none; }
     body:has(#overlay.open) { overflow: hidden; }
-    #btn-report:disabled { opacity: .55; cursor: default; }
+    #btn-report:disabled, #btn-scan:disabled { opacity: .55; cursor: default; }
+    body:has(#scan-overlay.open) { overflow: hidden; }
     @media (max-width: 860px) {
       .app .metrics { grid-template-columns: 1fr 1.25fr 1fr; text-align: center; }
       .app .path-wrap { height: auto; min-height: 0; padding: 10px; }
       .app .path-svg { height: auto; width: 100%; }
       .app .card-foot .foot-actions { flex-wrap: wrap; }
       .app .page-foot { flex-direction: row; flex-wrap: wrap; align-items: center; }
+      .app .replay { flex-wrap: wrap; row-gap: 0; padding: 6px 14px 8px; }
+      .app .tl-caption { order: 3; width: auto; flex: 1 0 100%; min-height: 0; padding-left: 46px; }
     }
     @media (max-width: 475px) {
       .app .hint { display: none; }
@@ -453,6 +537,10 @@ body:has(#rw-guide[open]) {overflow:hidden}
       <div class="pill">Sandbox</div>
     </div>
     <div class="top-actions">
+      <button class="text-btn" id="btn-scan" aria-label="Find failures" aria-haspopup="dialog" type="button">
+        <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.3" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.2 10.2 L13.4 13.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        Find failures
+      </button>
       <button class="text-btn" id="btn-report" aria-label="Test report" type="button">
         <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5h6l2.5 2.5V13.5H4z" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M10 2.5V5h2.5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>
         Test report
@@ -614,6 +702,16 @@ body:has(#rw-guide[open]) {overflow:hidden}
         </div>
       </div>
 
+      <div class="replay" id="replay" aria-label="Replay timeline" role="group">
+        <button class="icon-btn" id="tl-play" type="button" aria-label="Play replay" disabled></button>
+        <div class="tl" id="tl-track" role="slider" tabindex="0" aria-label="Replay step" aria-valuemin="1" aria-valuemax="1" aria-valuenow="1" aria-valuetext="Recording the run" aria-disabled="true">
+          <div class="tl-rail"><div class="tl-fill" id="tl-fill"></div></div>
+          <div class="tl-marks" id="tl-marks"></div>
+          <div class="tl-thumb" id="tl-thumb"></div>
+        </div>
+        <div class="tl-caption" id="tl-caption"><b id="tl-label">Recording the run…</b> <span class="tl-count" id="tl-count"></span><span class="tl-detail" id="tl-detail"></span></div>
+      </div>
+
       <div class="card-foot">
         <div class="decision-block">
           <div class="decision-icon" id="decision-icon">•</div>
@@ -632,6 +730,7 @@ body:has(#rw-guide[open]) {overflow:hidden}
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 8A4.8 4.8 0 1 0 5 4.1" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M3 2.6v3.2h3.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
             Replay
           </button>
+          <button class="ghost" id="btn-find" type="button" aria-haspopup="dialog" hidden>Find all failures</button>
           <button class="ghost" id="btn-view-report" type="button" hidden>View the report</button>
           <button class="primary" id="btn-primary" type="button">
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.2 1.8 L4.4 8.6 H8 L6.8 14.2 L11.8 7.2 H8.1 Z" fill="currentColor"/></svg>
@@ -657,12 +756,37 @@ body:has(#rw-guide[open]) {overflow:hidden}
       <div style="overflow:auto;margin-top:10px;">
         <table>
           <thead>
-            <tr><th>Handler</th><th>Case</th><th>Credits</th><th>Balance</th><th>Complete</th><th>Result</th></tr>
+            <tr><th>Handler</th><th>Case</th><th>Credits</th><th>Balance</th><th>Complete</th><th>Result</th><th><span class="sr-only">Replay</span></th></tr>
           </thead>
           <tbody id="report-body"></tbody>
         </table>
       </div>
       <div class="history" id="report-history"></div>
+    </div>
+  </div>
+  <div class="overlay" id="scan-overlay" role="dialog" aria-modal="true" aria-labelledby="scan-title" hidden>
+    <div class="dialog scan-dialog">
+      <header>
+        <h2 id="scan-title">Find failures</h2>
+        <button class="ghost" id="btn-close-scan" type="button">Close</button>
+      </header>
+      <p class="note">Rewind sends one simulated order through every delivery pattern and crash point at each test amount. Each case starts from a fresh ledger.</p>
+      <div class="scan-bar">
+        <div class="seg" id="scan-version" role="group" aria-label="Version to scan">
+          <button type="button" data-handler="creditFirst" aria-pressed="true">Change #128</button>
+          <button type="button" data-handler="atomic" aria-pressed="false">With the fix</button>
+        </div>
+        <button class="ghost" id="btn-rescan" type="button">Scan again</button>
+      </div>
+      <div class="scan-progress" id="scan-progress"><div id="scan-fill"></div></div>
+      <p class="scan-summary" id="scan-summary"></p>
+      <div style="overflow:auto;">
+        <table class="scan-grid">
+          <thead><tr><th>Case</th><th>$50</th><th>$250</th><th>$1,000</th></tr></thead>
+          <tbody id="scan-body"></tbody>
+        </table>
+      </div>
+      <p class="note">Select any case to replay it on the stage.</p>
     </div>
   </div>
   <div class="sr-only" id="live" aria-live="polite"></div>
@@ -1171,15 +1295,34 @@ const RewindGuide = (() => {
       serviceDown: document.getElementById("service-down"),
       serviceIcon: document.getElementById("service-icon"),
       crashFlash: document.getElementById("crash-flash"),
-      retryChip: document.getElementById("retry-chip")
+      retryChip: document.getElementById("retry-chip"),
+      find: document.getElementById("btn-find"),
+      scanBtn: document.getElementById("btn-scan"),
+      scanOverlay: document.getElementById("scan-overlay"),
+      closeScan: document.getElementById("btn-close-scan"),
+      rescan: document.getElementById("btn-rescan"),
+      scanVersion: document.getElementById("scan-version"),
+      scanBody: document.getElementById("scan-body"),
+      scanSummary: document.getElementById("scan-summary"),
+      scanProgress: document.getElementById("scan-progress"),
+      scanFill: document.getElementById("scan-fill"),
+      tlPlay: document.getElementById("tl-play"),
+      tlTrack: document.getElementById("tl-track"),
+      tlFill: document.getElementById("tl-fill"),
+      tlMarks: document.getElementById("tl-marks"),
+      tlThumb: document.getElementById("tl-thumb"),
+      tlCaption: document.getElementById("tl-caption"),
+      tlCount: document.getElementById("tl-count"),
+      tlDetail: document.getElementById("tl-detail"),
+      tlLabel: document.getElementById("tl-label")
     };
 
-    const state = { amountCents: 5000, scene: "opening", busy: false, runId: 0, timers: [] };
+    const state = { amountCents: 5000, scene: "opening", busy: false, runId: 0, timers: [], caseRun: null };
 
     function reducedMotion() {
       return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     }
-    function overlayOpen() { return els.overlay.classList.contains("open"); }
+    function overlayOpen() { return els.overlay.classList.contains("open") || els.scanOverlay.classList.contains("open"); }
     function clearTimers() { state.timers.forEach(function (id) { clearTimeout(id); }); state.timers = []; }
     function later(runId, ms, fn) {
       const id = setTimeout(function () { if (runId !== state.runId) return; fn(); }, ms);
@@ -1240,6 +1383,126 @@ const RewindGuide = (() => {
       requestAnimationFrame(frame);
     }
 
+    const TOKEN_AT = { arrive: 0.08, begin: 0.5, complete: 0.5, skip: 0.5, interrupt: 0.5, rollback: 0.5, credit: 0.97 };
+    function placeToken(at) {
+      if (at === undefined) { hideToken(); return; }
+      const point = els.path.getPointAtLength(els.path.getTotalLength() * at);
+      els.token.setAttribute("transform", "translate(" + point.x + " " + point.y + ")");
+      els.token.style.opacity = "1";
+    }
+
+    const ICON_PLAY = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.2 L12.4 8 L5 12.8 Z" fill="currentColor"/></svg>';
+    const ICON_PAUSE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3.5 V12.5 M10.5 3.5 V12.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+    const tl = { run: null, steps: [], crashIndex: -1, retryIndex: -1, index: 0, playing: false, playId: 0, dragging: false };
+
+    function tlFraction(i) { return tl.steps.length > 1 ? i / (tl.steps.length - 1) : 0; }
+    function tlSetPlaying(on) {
+      tl.playing = on;
+      tl.playId += 1;
+      els.tlPlay.innerHTML = on ? ICON_PAUSE : ICON_PLAY;
+      els.tlPlay.setAttribute("aria-label", on ? "Pause replay" : "Play replay");
+    }
+    function tlPosition(f) {
+      els.tlFill.style.width = (f * 100) + "%";
+      els.tlThumb.style.left = "calc(10px + (100% - 20px) * " + f + ")";
+    }
+    function tlIdle() {
+      tl.run = null;
+      tl.steps = [];
+      tl.index = 0;
+      tl.dragging = false;
+      tlSetPlaying(false);
+      els.tlPlay.disabled = true;
+      els.tlTrack.setAttribute("aria-disabled", "true");
+      els.tlTrack.setAttribute("aria-valuemax", "1");
+      els.tlTrack.setAttribute("aria-valuenow", "1");
+      els.tlTrack.setAttribute("aria-valuetext", "Recording the run");
+      els.tlMarks.innerHTML = "";
+      tlPosition(0);
+      els.tlCaption.className = "tl-caption";
+      els.tlCount.textContent = "";
+      els.tlDetail.textContent = "The timeline unlocks when the run finishes.";
+      els.tlLabel.textContent = "Recording the run…";
+    }
+    function tlLoad(run) {
+      const replay = engine.replaySteps(run);
+      tl.run = run;
+      tl.steps = replay.steps;
+      tl.crashIndex = replay.crashIndex;
+      tl.retryIndex = replay.retryIndex;
+      tlSetPlaying(false);
+      els.tlPlay.disabled = false;
+      els.tlTrack.setAttribute("aria-disabled", "false");
+      els.tlTrack.setAttribute("aria-valuemax", String(tl.steps.length));
+      let html = tl.steps.map(function (s, i) {
+        return '<span class="tl-mark' + (i === tl.crashIndex ? " crash" : "") + (s.kind === "result" ? " result" : "") +
+          '" style="left:' + (tlFraction(i) * 100) + '%"></span>';
+      }).join("");
+      if (tl.crashIndex >= 0) {
+        html += '<span class="tl-tag crash" style="left:calc(' + (tlFraction(tl.crashIndex) * 100) + '% + 4px);transform:translateX(-100%)">Crash</span>';
+      }
+      if (tl.retryIndex >= 0) {
+        html += '<span class="tl-tag" style="left:calc(' + (tlFraction(tl.retryIndex) * 100) + '% - 4px);transform:none">' +
+          (run.scenarioId === "redelivery" ? "Sent again" : "Retry") + "</span>";
+      }
+      els.tlMarks.innerHTML = html;
+      tlRender(tl.steps.length - 1);
+    }
+    function tlRender(i) {
+      tl.index = i;
+      const s = tl.steps[i];
+      const n = tl.steps.length;
+      tlPosition(tlFraction(i));
+      els.tlMarks.querySelectorAll(".tl-mark").forEach(function (mark, k) { mark.classList.toggle("done", k <= i); });
+      const failed = s.kind === "result" && !tl.run.pass;
+      const tag = s.crash ? " · Crash" : s.retry ? (tl.run.scenarioId === "redelivery" ? " · Sent again" : " · Retry") : "";
+      els.tlCaption.className = "tl-caption" + (s.crash || failed ? " crash" : "");
+      els.tlCount.textContent = "Step " + (i + 1) + " of " + n + tag;
+      els.tlDetail.textContent = s.detail;
+      els.tlLabel.textContent = s.label;
+      els.tlTrack.setAttribute("aria-valuenow", String(i + 1));
+      els.tlTrack.setAttribute("aria-valuetext", "Step " + (i + 1) + " of " + n + tag + ": " + s.label + ". " + s.detail);
+    }
+    function applyStep(s) {
+      const run = tl.run;
+      const result = s.kind === "result";
+      setWallet(s.balanceCents, result ? (run.pass ? "good" : "bad") : s.balanceCents > run.amountCents ? "bad" : null);
+      if (result && run.pass) setService(true, "Complete", "Order completed", "good");
+      else if (result) setService(false, run.excessCents > 0 ? "Paid twice" : "Not paid", s.detail, "bad");
+      else if (s.crash) setService(false, "Crashed", s.detail, "bad");
+      else setService(true, s.retry && run.scenarioId !== "redelivery" ? "Retrying" : "Working", s.label);
+      flashCrash(s.crash);
+      setRetryChip(s.creditCount > 1);
+      placeToken(TOKEN_AT[s.kind]);
+    }
+    function tlSeek(i) {
+      if (!tl.steps.length) return;
+      i = Math.max(0, Math.min(tl.steps.length - 1, i));
+      tlRender(i);
+      applyStep(tl.steps[i]);
+    }
+    function tlPause() { if (tl.playing) tlSetPlaying(false); }
+    function tlPlay() {
+      if (!tl.steps.length) return;
+      if (tl.index >= tl.steps.length - 1) tlSeek(0);
+      tlSetPlaying(true);
+      const playId = tl.playId;
+      (function tick() {
+        later(state.runId, 800, function () {
+          if (!tl.playing || playId !== tl.playId) return;
+          tlSeek(tl.index + 1);
+          if (tl.index < tl.steps.length - 1) { tick(); return; }
+          tlSetPlaying(false);
+          announce("Replay finished. " + tl.steps[tl.index].label + ". " + tl.steps[tl.index].detail);
+        });
+      })();
+    }
+    function tlIndexAt(clientX) {
+      const rect = els.tlTrack.getBoundingClientRect();
+      const f = Math.min(1, Math.max(0, (clientX - rect.left - 10) / (rect.width - 20)));
+      return Math.round(f * (tl.steps.length - 1));
+    }
+
     function fillReport() {
       const rows = engine.runAll(state.amountCents);
       els.reportBody.innerHTML = rows.map(function (row) {
@@ -1247,7 +1510,9 @@ const RewindGuide = (() => {
         const scenario = engine.scenarios.filter(function (s) { return s.id === row.scenarioId; })[0].label;
         return "<tr><td>" + handler + "</td><td>" + scenario + "</td><td>" + row.final.creditCount +
           "</td><td>" + engine.money(row.final.balanceCents) + "</td><td>" + (row.final.completed ? "Yes" : "No") +
-          "</td><td><span class='tag " + (row.pass ? "pass" : "fail") + "'>" + (row.pass ? "Pass" : "Fail") + "</span></td></tr>";
+          "</td><td><span class='tag " + (row.pass ? "pass" : "fail") + "'>" + (row.pass ? "Pass" : "Fail") + "</span></td>" +
+          "<td><button type='button' class='link-btn' data-handler='" + row.handlerId + "' data-scenario='" + row.scenarioId +
+          "' aria-label='Replay " + handler + ", " + scenario + "'>Replay</button></td></tr>";
       }).join("");
       const crash = engine.runCase("creditFirst", state.amountCents, "interrupt_between");
       const afterCrash = crash.afterCrash.after;
@@ -1270,11 +1535,104 @@ const RewindGuide = (() => {
       els.overlay.classList.add("open");
       els.closeReport.focus();
     }
-    function closeReport() {
+    function closeReport(keepFocus) {
       els.overlay.classList.remove("open");
       els.overlay.hidden = true;
       setReportMode(false);
-      if (reportOrigin && reportOrigin.isConnected) reportOrigin.focus({ preventScroll: true });
+      if (!keepFocus && reportOrigin && reportOrigin.isConnected) reportOrigin.focus({ preventScroll: true });
+      reportOrigin = null;
+    }
+
+    const scan = { id: 0, handlerId: "creditFirst" };
+    function setScanVersion(handlerId) {
+      scan.handlerId = handlerId;
+      els.scanVersion.querySelectorAll("[data-handler]").forEach(function (button) {
+        button.setAttribute("aria-pressed", button.getAttribute("data-handler") === handlerId ? "true" : "false");
+      });
+    }
+    function scenarioLabel(id) { return engine.scenarios.filter(function (s) { return s.id === id; })[0].label; }
+    function runScan() {
+      const id = ++scan.id;
+      const result = engine.discover(scan.handlerId);
+      const ordered = [];
+      engine.scenarios.forEach(function (s) {
+        engine.AMOUNTS.forEach(function (a) {
+          ordered.push(result.cases.filter(function (c) { return c.scenarioId === s.id && c.amountCents === a; })[0]);
+        });
+      });
+      els.scanBody.innerHTML = engine.scenarios.map(function (s) {
+        return "<tr><td>" + s.label + "</td>" + engine.AMOUNTS.map(function (a) {
+          return "<td><button type='button' class='case-btn' data-scenario='" + s.id + "' data-amount='" + a + "' disabled>–</button></td>";
+        }).join("") + "</tr>";
+      }).join("");
+      const buttons = els.scanBody.querySelectorAll(".case-btn");
+      const total = ordered.length;
+      els.scanProgress.className = "scan-progress";
+      els.scanFill.style.width = "0%";
+      els.rescan.disabled = true;
+      function settle(k) {
+        const c = ordered[k];
+        const b = buttons[k];
+        b.disabled = false;
+        b.className = "case-btn " + (c.pass ? "pass" : "fail");
+        b.textContent = c.pass ? "✓ Pass" : "! Fail " + engine.money(c.balanceCents);
+        b.title = c.reason;
+        b.setAttribute("aria-label", scenarioLabel(c.scenarioId) + " at " + engine.money(c.amountCents) + ": " +
+          (c.pass ? "passed" : "failed") + ". " + c.reason + ". Replay on the stage.");
+      }
+      function finish() {
+        const failed = result.failures;
+        const labels = failed.map(function (c) { return scenarioLabel(c.scenarioId); })
+          .filter(function (label, i, all) { return all.indexOf(label) === i; });
+        els.scanFill.style.width = "100%";
+        els.scanProgress.className = "scan-progress " + (failed.length ? "found" : "clean");
+        els.rescan.disabled = false;
+        els.scanSummary.textContent = failed.length ?
+          "Found " + failed.length + " failure" + (failed.length > 1 ? "s" : "") + " in " + total + " cases, all in “" +
+            labels.join("” and “") + ".”" +
+            (failed.every(function (c) { return c.excessCents === c.amountCents; }) ? " Each one paid the seller twice." :
+              failed.every(function (c) { return c.creditCount === 0; }) ? " Each one left the seller unpaid." : "") :
+          "No failures in " + total + " cases. Every case paid the seller exactly once.";
+        announce(els.scanSummary.textContent);
+        const first = els.scanBody.querySelector(".case-btn.fail");
+        if (first && els.scanOverlay.contains(document.activeElement)) first.focus();
+      }
+      if (reducedMotion()) {
+        ordered.forEach(function (c, k) { settle(k); });
+        finish();
+        return;
+      }
+      let i = 0;
+      (function tick() {
+        if (id !== scan.id) return;
+        if (i > 0) settle(i - 1);
+        if (i === total) { finish(); return; }
+        buttons[i].className = "case-btn checking";
+        buttons[i].textContent = "Checking";
+        els.scanFill.style.width = ((i + 1) / total * 100) + "%";
+        els.scanSummary.textContent = "Checking case " + (i + 1) + " of " + total + "…";
+        i += 1;
+        setTimeout(tick, 85);
+      })();
+    }
+    function openScan() {
+      if (state.busy || overlayOpen()) return;
+      reportOrigin = document.activeElement;
+      setReportMode(true);
+      els.scanOverlay.querySelector(".dialog").scrollTop = 0;
+      els.scanOverlay.hidden = false;
+      els.scanOverlay.classList.add("open");
+      const fixed = state.scene === "fix" || (state.scene === "case" && state.caseRun && state.caseRun.handlerId === "atomic");
+      setScanVersion(fixed ? "atomic" : "creditFirst");
+      els.closeScan.focus();
+      runScan();
+    }
+    function closeScan(keepFocus) {
+      scan.id += 1;
+      els.scanOverlay.classList.remove("open");
+      els.scanOverlay.hidden = true;
+      setReportMode(false);
+      if (!keepFocus && reportOrigin && reportOrigin.isConnected) reportOrigin.focus({ preventScroll: true });
       reportOrigin = null;
     }
     function setBusy(busy) {
@@ -1282,7 +1640,9 @@ const RewindGuide = (() => {
       state.busy = busy;
       els.skip.hidden = !busy;
       els.reportBtn.disabled = busy;
+      els.scanBtn.disabled = busy;
       els.primary.disabled = busy;
+      if (busy) els.find.hidden = true;
     }
     function setAmountButtons(cents) {
       els.amount.querySelectorAll("[data-value]").forEach(function (button) {
@@ -1306,9 +1666,11 @@ const RewindGuide = (() => {
       els.primary.disabled = false;
       els.replay.hidden = false;
       els.viewReport.hidden = true;
+      els.find.hidden = true;
       els.compare.classList.remove("show");
       flashCrash(false);
       setRetryChip(false);
+      tlLoad(run);
       announce("One sale. One payout. Seller balance " + engine.money(run.final.balanceCents) + ". Check passed.");
     }
 
@@ -1326,9 +1688,11 @@ const RewindGuide = (() => {
       els.primary.disabled = false;
       els.replay.hidden = false;
       els.viewReport.hidden = true;
+      els.find.hidden = false;
       els.compare.classList.remove("show");
       flashCrash(false);
       setRetryChip(true);
+      tlLoad(run);
       announce("One sale. Two payouts. Seller balance " + engine.money(run.final.balanceCents) + ". Release blocked.");
     }
 
@@ -1349,9 +1713,62 @@ const RewindGuide = (() => {
       els.compare.classList.add("show");
       els.beforeAmount.textContent = engine.money(crashBalance);
       els.afterAmount.textContent = engine.money(run.final.balanceCents);
+      els.find.hidden = true;
       flashCrash(false);
       setRetryChip(false);
+      tlLoad(run);
       announce("Same crash. One payout. Seller balance " + engine.money(run.final.balanceCents) + ". Check passed.");
+    }
+
+    function showCaseResult(run) {
+      const scenario = scenarioLabel(run.scenarioId);
+      const handler = engine.handlers.filter(function (h) { return h.id === run.handlerId; })[0].label;
+      const first = run.observations[0].after.balanceCents;
+      RewindGuide.result(run.pass ? "normal" : "problem", run.amountCents, first, run.final.balanceCents);
+      setOrder(run.amountCents);
+      setWallet(run.final.balanceCents, run.pass ? "good" : "bad");
+      if (run.pass) setService(true, "Complete", "Order completed", "good");
+      else setService(false, run.excessCents > 0 ? "Paid twice" : "Not paid", engine.failureReason(run), "bad");
+      setDecision(run.pass ? "pass" : "fail", run.pass ? "Check passed" : "Release blocked");
+      setHeadline(run.pass ? 'One sale. <span class="good">One payout.</span>' :
+        run.excessCents > 0 ? 'One sale. <span class="bad">Two payouts.</span>' : 'One sale. <span class="bad">No payout.</span>');
+      els.context.textContent = "Replaying “" + scenario + "” with " + handler.toLowerCase() + ".";
+      els.note.textContent = engine.failureReason(run) + ". Drag the timeline to step through it.";
+      setHint("Simulate crash");
+      setPrimary("Simulate crash", ICON_BOLT);
+      els.primary.disabled = false;
+      els.replay.hidden = false;
+      els.viewReport.hidden = true;
+      els.find.hidden = run.pass;
+      els.compare.classList.remove("show");
+      flashCrash(false);
+      setRetryChip(run.final.creditCount > 1);
+      tlLoad(run);
+      announce(scenario + ". Seller balance " + engine.money(run.final.balanceCents) + ". " + (run.pass ? "Check passed." : "Release blocked."));
+    }
+
+    function loadCase(handlerId, scenarioId, cents) {
+      closeScan(true);
+      closeReport(true);
+      clearTimers();
+      hideToken();
+      state.runId += 1;
+      setBusy(false);
+      state.amountCents = cents;
+      setAmountButtons(cents);
+      const run = engine.runCase(handlerId, cents, scenarioId);
+      const key = handlerId + ":" + scenarioId;
+      state.caseRun = null;
+      if (key === "creditFirst:interrupt_between") { state.scene = "crash"; showCrashResult(run); }
+      else if (key === "atomic:interrupt_between") {
+        state.scene = "fix";
+        showFixResult(run, engine.runCase("creditFirst", cents, "interrupt_between").final.balanceCents);
+      } else if (key === "creditFirst:redelivery") { state.scene = "opening"; showOpeningResult(run); }
+      else { state.scene = "case"; state.caseRun = run; showCaseResult(run); }
+      tlSeek(tl.crashIndex >= 0 ? tl.crashIndex : tl.steps.length - 1);
+      els.tlTrack.focus();
+      announce("Replaying " + scenarioLabel(scenarioId) + " at " + engine.money(cents) + ". " +
+        (tl.crashIndex >= 0 ? "Paused at the crash, step " + (tl.crashIndex + 1) + " of " + tl.steps.length + "." : "Showing the result."));
     }
 
     function playOpening(runId) {
@@ -1449,8 +1866,10 @@ const RewindGuide = (() => {
     function startScene(scene) {
       clearTimers();
       hideToken();
+      tlIdle();
       state.runId += 1;
       state.scene = scene;
+      state.caseRun = null;
       if (scene === "opening") playOpening(state.runId);
       else if (scene === "crash") playCrash(state.runId);
       else playFix(state.runId);
@@ -1473,14 +1892,15 @@ const RewindGuide = (() => {
     }
     function restartAll() {
       closeReport();
+      closeScan();
       setAmount(5000, false);
       startScene("opening");
     }
     function advance() {
       if (overlayOpen()) return;
       if (state.busy) { skipToResult(); return; }
-      if (state.scene === "opening" || state.scene === "fix") startScene("crash");
-      else startScene("fix");
+      if (state.scene === "crash") startScene("fix");
+      else startScene("crash");
     }
     function isTypingTarget(target) {
       if (!target) return false;
@@ -1490,11 +1910,75 @@ const RewindGuide = (() => {
 
     els.primary.addEventListener("click", function () { if (!state.busy) advance(); });
     els.skip.addEventListener("click", skipToResult);
-    els.replay.addEventListener("click", function () { if (!state.busy) startScene(state.scene); });
+    els.replay.addEventListener("click", function () {
+      if (state.busy) return;
+      if (state.scene === "case") { tlSeek(0); tlPlay(); }
+      else startScene(state.scene);
+    });
     els.viewReport.addEventListener("click", openReport);
     els.reportBtn.addEventListener("click", openReport);
-    els.closeReport.addEventListener("click", closeReport);
+    els.closeReport.addEventListener("click", function () { closeReport(); });
     els.overlay.addEventListener("click", function (event) { if (event.target === els.overlay) closeReport(); });
+    els.reportBody.addEventListener("click", function (event) {
+      const button = event.target.closest("[data-handler]");
+      if (button) loadCase(button.getAttribute("data-handler"), button.getAttribute("data-scenario"), state.amountCents);
+    });
+    els.scanBtn.addEventListener("click", openScan);
+    els.find.addEventListener("click", openScan);
+    els.closeScan.addEventListener("click", function () { closeScan(); });
+    els.rescan.addEventListener("click", runScan);
+    els.scanOverlay.addEventListener("click", function (event) { if (event.target === els.scanOverlay) closeScan(); });
+    els.scanVersion.addEventListener("click", function (event) {
+      const button = event.target.closest("[data-handler]");
+      if (!button) return;
+      setScanVersion(button.getAttribute("data-handler"));
+      runScan();
+    });
+    els.scanBody.addEventListener("click", function (event) {
+      const button = event.target.closest(".case-btn");
+      if (!button || button.disabled) return;
+      loadCase(scan.handlerId, button.getAttribute("data-scenario"), Number(button.getAttribute("data-amount")));
+    });
+
+    els.tlPlay.addEventListener("click", function () { if (tl.playing) tlPause(); else tlPlay(); });
+    els.tlTrack.addEventListener("pointerdown", function (event) {
+      if (!tl.steps.length || event.button > 0) return;
+      event.preventDefault();
+      tlPause();
+      tl.dragging = true;
+      try { els.tlTrack.setPointerCapture(event.pointerId); } catch {}
+      els.tlTrack.focus({ preventScroll: true });
+      tlSeek(tlIndexAt(event.clientX));
+    });
+    els.tlTrack.addEventListener("pointermove", function (event) {
+      if (!tl.dragging || !tl.steps.length) return;
+      const i = tlIndexAt(event.clientX);
+      if (i !== tl.index) tlSeek(i);
+    });
+    function endDrag() { tl.dragging = false; }
+    els.tlTrack.addEventListener("pointerup", endDrag);
+    els.tlTrack.addEventListener("pointercancel", endDrag);
+    els.tlTrack.addEventListener("keydown", function (event) {
+      if (!tl.steps.length) return;
+      const last = tl.steps.length - 1;
+      let next = null;
+      if (event.key === "ArrowRight" || event.key === "ArrowUp") next = tl.index + 1;
+      else if (event.key === "ArrowLeft" || event.key === "ArrowDown") next = tl.index - 1;
+      else if (event.key === "Home") next = 0;
+      else if (event.key === "End") next = last;
+      else if (event.key === "PageUp" || event.key === "PageDown") next = tl.crashIndex >= 0 ? tl.crashIndex : last;
+      else if (event.code === "Space" || event.key === "Enter") {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!event.repeat) { if (tl.playing) tlPause(); else tlPlay(); }
+        return;
+      }
+      if (next === null) return;
+      event.preventDefault();
+      event.stopPropagation();
+      tlPause();
+      tlSeek(next);
+    });
     els.restart.addEventListener("click", restartAll);
     function syncFullscreen() {
       const active = document.fullscreenElement || document.body.classList.contains("presentation");
@@ -1539,7 +2023,8 @@ const RewindGuide = (() => {
     });
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape") {
-        if (overlayOpen()) { event.preventDefault(); closeReport(); }
+        if (els.scanOverlay.classList.contains("open")) { event.preventDefault(); closeScan(); }
+        else if (overlayOpen()) { event.preventDefault(); closeReport(); }
         else if (document.body.classList.contains("presentation")) {
           document.body.classList.remove("presentation");
           syncFullscreen();
@@ -1557,6 +2042,7 @@ const RewindGuide = (() => {
     });
 
     setAmountButtons(state.amountCents);
+    tlIdle();
     RewindGuide.boot(function () { startScene("opening"); });
   })();
   </script>
