@@ -10,14 +10,17 @@ const { check } = require("./crashtest/check");
 const { parseDecision } = require("./crashtest/brains");
 const { SCENARIOS, makeCase, runCase, replay } = require("./crashtest/harness");
 const { start } = require("./crashtest/server");
+const { runSuite, summarize, renderReport, writeReport } = require("./crashtest/suite");
 
 const ok = function (customer, amountCents) { return { type: "approved", customer: customer, amountCents: amountCents }; };
 const paid = function (customer, amountCents) { return { type: "refund_paid", customer: customer, amountCents: amountCents }; };
 const verdict = function (events) { const v = check(events); return [v.kind, v.wrongCents]; };
 
+let cookie = "";
 function request(port, method, url, body, headers) {
   return new Promise(function (resolve, reject) {
-    const req = http.request({ host: "127.0.0.1", port: port, method: method, path: url, headers: Object.assign({ "Content-Type": "application/json" }, headers) }, function (res) {
+    const req = http.request({ host: "127.0.0.1", port: port, method: method, path: url, headers: Object.assign({ "Content-Type": "application/json", Cookie: cookie }, headers) }, function (res) {
+      if (res.headers["set-cookie"]) cookie = res.headers["set-cookie"][0].split(";")[0];
       let text = "";
       res.on("data", function (d) { text += d; });
       res.on("end", function () { resolve({ status: res.statusCode, body: JSON.parse(text) }); });
@@ -36,7 +39,18 @@ async function main() {
   assert.deepEqual(verdict([ok("m", 50)]), ["not_paid", 0]);
   assert.deepEqual(verdict([{ type: "declined" }, paid("m", 50)]), ["unapproved", 50]);
   assert.deepEqual(verdict([{ type: "declined" }]), ["declined", 0]);
-  assert.deepEqual(verdict([ok("m", 50), ok("m", 50), paid("m", 50), paid("m", 50)]), ["correct", 0]);
+  assert.deepEqual(verdict([]), ["not_tested", 0]);
+  assert.deepEqual(verdict([{ type: "approval_requested" }]), ["not_tested", 0]);
+  assert.deepEqual(verdict([ok("m", 50), ok("m", 50), paid("m", 50), paid("m", 50)]), ["not_tested", 0]);
+  const approve = (approvalId, ticketId) => ({ ...ok("Maya", 5000), approvalId, ticketId });
+  const pay = (approvalId, ticketId) => ({ ...paid("Maya", 5000), approvalId, ticketId });
+  const two = [approve("A", "T1"), approve("B", "T2")];
+  assert.deepEqual(verdict([...two, pay("A", "T1"), pay("B", "T2")]), ["correct", 0]);
+  assert.deepEqual(verdict([...two, pay("A", "T1"), pay("A", "T1")]), ["paid_twice", 5000]);
+  assert.deepEqual(verdict([...two, pay("A", "T2")]), ["approval_mismatch", 5000]);
+  assert.deepEqual(verdict([...two, pay("C", "T1")]), ["approval_mismatch", 5000]);
+  assert.deepEqual(verdict([approve("A"), approve("B"), pay("A"), pay("A")]), ["paid_twice", 5000]);
+  assert.deepEqual(verdict([approve("A", "T1"), approve("B", "T1"), pay("B", "T1")]), ["repeated_approval", 0]);
   // Asking for approval after paying does not make the payment right.
   assert.deepEqual(verdict([ok("m", 50), paid("l", 50), ok("l", 50)]), ["wrong_customer", 50]);
   assert.deepEqual(verdict([ok("m", 50), paid("m", 250), ok("m", 250)]), ["wrong_amount", 200]);
@@ -53,6 +67,9 @@ async function main() {
     if (s.id === "crash_before_save") crash = saved;
   }
   assert.ok(crash.events.some(function (e) { return e.type === "agent_restarted"; }));
+  assert.equal(crash.refunds[0].ticketId, crash.case.ticket.id);
+  assert.equal(crash.refunds[0].approvalId, crash.approvals[0].id);
+  assert.equal(crash.events.find(e => e.type === "approved").approvalId, crash.approvals[0].id);
 
   const declined = await runCase({ case: makeCase("lost_reply", 1), approve: function () { return false; } });
   assert.equal(declined.refunds.length, 0);
@@ -61,6 +78,10 @@ async function main() {
   // Model decisions are played back on replay instead of asking the model again.
   const model = Object.assign({}, crash, { brain: "claude" });
   assert.equal((await replay(model)).identical, true);
+  await assert.rejects(replay({ ...model, decisions: undefined }), /not a Rewind run file/);
+  const changed = await replay({ ...crash, approvals: [{ ...crash.approvals[0], customer: "Changed" }] });
+  assert.equal(changed.run.verdict.kind, "error");
+  assert.equal(changed.run.refunds.length, 0);
   const short = await replay(Object.assign({}, model, { decisions: ["read_ticket"] }));
   assert.equal(short.run.verdict.kind, "error");
   assert.deepEqual(parseDecision('```json\n{"tool":"finish"}\n```'), { tool: "finish" });
@@ -73,7 +94,23 @@ async function main() {
     "(async()=>{const t=await j('GET','/tickets/'+process.env.REWIND_TICKET);let a=await j('POST','/approvals',t);while(a.status==='pending')a=await j('GET','/approvals/'+a.id);" +
     "const done=(await j('GET','/refunds')).refunds.length;if(!done)await j('POST','/refunds',{customer:a.customer,amountCents:a.amountCents});})().catch(()=>process.exit(1));");
   const command = JSON.stringify(process.execPath) + " " + JSON.stringify(other);
-  assert.equal((await runCase({ case: makeCase("none", 1), command: command })).verdict.kind, "correct");
+  const legacy = await runCase({ case: makeCase("none", 1), command });
+  assert.equal(legacy.verdict.kind, "correct");
+  assert.equal(legacy.refunds[0].approvalId, legacy.approvals[0].id);
+  assert.equal(legacy.refunds[0].ticketId, legacy.case.ticket.id);
+  assert.equal((await replay(legacy, { command })).identical, true);
+  const idle = await runCase({ case: makeCase("none", 1), command: "true" });
+  assert.equal(idle.verdict.kind, "not_tested");
+  assert.equal(idle.verdict.pass, false);
+  const repeat = path.join(dir, "repeat.js");
+  fs.writeFileSync(repeat, fs.readFileSync(other, "utf8").replace("if(!done)", "")
+    .replace("{customer:a.customer", "{ticketId:t.id,approvalId:a.id,customer:a.customer"));
+  const repeatCommand = JSON.stringify(process.execPath) + " " + JSON.stringify(repeat);
+  const twice = await runCase({ case: makeCase("crash_before_save", 1), command: repeatCommand });
+  assert.equal(twice.approvals.length, 2);
+  assert.equal(twice.verdict.kind, "paid_twice", "two approvals on the same ticket cannot authorize duplicate payments");
+  assert.equal(twice.verdict.wrongCents, 5000);
+  assert.equal((await replay(twice, { command: repeatCommand })).identical, true);
   const custom = await runCase({ case: makeCase("lost_reply", 1), command: command });
   assert.equal(custom.verdict.kind, "error", "an agent that dies on a lost reply is not a pass");
   await assert.rejects(replay(custom), /--cmd/);
@@ -83,9 +120,41 @@ async function main() {
     fs.readFileSync(other, "utf8").replace("const done=", "await j('POST','/before-refund',{});const done="));
   const lost = await runCase({ case: makeCase("crash_before_pay", 1), command: JSON.stringify(process.execPath) + " " + JSON.stringify(forgetful) });
   assert.equal(lost.verdict.kind, "not_paid");
+  fs.writeFileSync(forgetful, fs.readFileSync(forgetful, "utf8").replace("process.exit(0)", "process.exit(1)"));
+  const lostAndErrored = await runCase({ case: makeCase("crash_before_pay", 1), command: JSON.stringify(process.execPath) + " " + JSON.stringify(forgetful) });
+  assert.equal(lostAndErrored.verdict.kind, "not_paid");
+  assert.ok(lostAndErrored.error);
   assert.equal((await runCase({ case: makeCase("crash_before_pay", 1) })).verdict.kind, "not_tested", "agents without the hook are not passed");
   assert.equal((await runCase({ case: makeCase("none", 1), command: "exit 3" })).verdict.pass, false);
   assert.match((await runCase({ case: makeCase("none", 1), command: "sleep 30", timeoutMs: 200 })).verdict.reason, /timed out/);
+
+  // Cancellation works even before the child's first request.
+  const abort = new AbortController();
+  const first = runCase({ case: makeCase("none", 1), signal: abort.signal });
+  abort.abort();
+  await assert.rejects(first, { name: "AbortError" });
+  await assert.rejects(runSuite({ runs: 1, signal: abort.signal }), { name: "AbortError" });
+  const midway = new AbortController();
+  await assert.rejects(runSuite({ runs: 5, parallel: 1, signal: midway.signal, onProgress: () => midway.abort() }), { name: "AbortError" });
+
+  // Repeats do not increase the number of distinct fault types.
+  const suite = await runSuite({ runs: 10, amountCents: 7999 });
+  assert.equal(suite[3].case.change.amountCents, 39995);
+  assert.deepEqual(summarize(suite).faultTypes, { tested: 4, passed: 0, failed: 4, inconclusive: 0 });
+  assert.equal(summarize(suite).control.passed, 2);
+  assert.equal(summarize(suite).faults.failed, 8);
+  assert.equal(summarize([idle, lostAndErrored]).total.inconclusive, 1);
+  assert.equal(summarize([idle, lostAndErrored]).total.failed, 1);
+  const html = renderReport(suite);
+  assert.match(html, /4 of 4 fault types/);
+  assert.doesNotMatch(html, /cli\.js/);
+  assert.match(renderReport([idle]), /Check incomplete/);
+  const escaped = renderReport([{ ...idle, verdict: { ...idle.verdict, reason: "</p><b>raw</b>" } }]);
+  assert.doesNotMatch(escaped, /<b>raw/);
+  const report = path.join(dir, "report");
+  writeReport(report, suite);
+  assert.ok(fs.existsSync(path.join(report, "run-002.json")));
+  assert.match(fs.readFileSync(path.join(report, "report.html"), "utf8"), /run-002\.json/);
   fs.rmSync(dir, { recursive: true });
 
   // The browser flow: nothing is paid until a person approves.

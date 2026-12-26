@@ -177,7 +177,7 @@ $("yes").onclick = act(() => post("/api/decide", { id: session.id, approve: true
 $("no").onclick = act(() => post("/api/decide", { id: session.id, approve: false }));
 $("same").onclick = act(() => post("/api/replay", { agent: "naive" }));
 $("fixed").onclick = act(() => post("/api/replay", { agent: "safe" }));
-$("suite-run").onclick = act(() => post("/api/suite", { agent: $("agent").value }));
+$("suite-run").onclick = act(() => post("/api/suite", { agent: $("agent").value, runs: 100 }));
 $("report").onclick = act(async () => { const s = await (await fetch("/api/state")).json(); window.open("/report?agent=" + s.suite.agent); });
 poll();
 </script>

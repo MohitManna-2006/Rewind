@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#f7f8fc" />
+    <meta name="description" content="Approve a simulated refund, crash the agent, and replay the same failure with a fix. Test payment recovery before deployment." />
+    <title>Rewind · Agent playground</title>
+    <link rel="icon" href="/playground/mark.svg" />
+    <link rel="stylesheet" href="/playground/styles.css" />
+    <script src="/playground/rewind-engine.js" defer></script>
+    <script src="/retail-fixture.js" defer></script>
+    <script src="/marketplace.js" defer></script>
+    <!-- browser-runtime -->
+    <script src="/playground/app.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <div class="bar">
+        <a class="brand" href="#play"
+          ><img src="/playground/mark.svg" width="33" height="30" alt="" />Rewind</a
+        >
+        <nav aria-label="Workspace">
+          <a href="#play"><i data-icon="play"></i>Playground</a>
+          <a href="#market"><i data-icon="shop"></i>Marketplace</a>
+          <a href="#results"><i data-icon="list"></i>Test results</a>
+        </nav>
+        <a class="connect button" href="#connect"><i data-icon="code"></i>Connect agent</a>
+      </div>
+    </header>
+    <main>
+      <div id="error" role="alert" hidden></div>
+      <section id="play" aria-labelledby="play-heading">
+        <div class="heading">
+          <div>
+            <h1 id="play-heading">Agent playground</h1>
+            <p>See what happens when a refund agent gets interrupted.</p>
+          </div>
+          <span class="tag"><i data-icon="flask"></i>Simulated payments</span>
+        </div>
+        <div class="panel">
+          <div class="canvas">
+            <div class="toolbar">
+              <label class="picker"
+                ><i data-icon="bolt"></i
+                ><select id="scenario" aria-label="Test scenario">
+                  <option value="crash_before_save">Crash after payment</option>
+                  <option value="lost_reply">Lost payment reply</option>
+                  <option value="changed_amount">Amount changes</option>
+                  <option value="changed_customer">Recipient changes</option>
+                  <option value="none">Normal refund</option></select
+                ><i data-icon="down"></i
+              ></label>
+              <label class="picker"
+                ><select id="amount" aria-label="Refund amount">
+                  <option value="5000">$50</option>
+                  <option value="25000">$250</option>
+                  <option value="100000">$1,000</option></select
+                ><i data-icon="down"></i
+              ></label>
+              <button class="square push" id="reset" aria-label="Reset demo" title="Reset demo">
+                <i data-icon="reset"></i>
+              </button>
+            </div>
+            <div class="flow" id="flow">
+              <div class="station">
+                <img src="/playground/receipt.svg" alt="" /><span>Your approval</span
+                ><b id="approved">Pending</b>
+              </div>
+              <div class="station">
+                <img id="robot" src="/playground/robot.svg" alt="" /><span id="agent-label">Refund agent</span
+                ><b id="activity">Waiting</b>
+              </div>
+              <div class="station">
+                <img src="/playground/wallet.svg" alt="" /><span id="recipient">Maya’s wallet</span
+                ><b id="paid">$0</b>
+              </div>
+              <div class="wire first"><i></i></div>
+              <div class="wire second"><i></i></div>
+            </div>
+          </div>
+          <div class="summary">
+            <div aria-live="polite">
+              <h2 id="headline">Refund $50 to Maya Chen?</h2>
+              <p id="detail">The agent will crash right after the first payment.</p>
+            </div>
+            <button class="primary" id="go"><i data-icon="check"></i>Approve $50</button>
+          </div>
+        </div>
+        <div class="below">
+          <div class="between">
+            <h3><i data-icon="pulse"></i>Event timeline</h3>
+            <div class="actions">
+              <button class="text" id="skip" hidden>Skip to result</button
+              ><button class="text" id="watch" hidden><i data-icon="replay"></i>Watch again</button
+              ><button class="text" id="save-run" hidden><i data-icon="download"></i>Save run</button>
+            </div>
+          </div>
+          <div id="timeline"><div class="empty">Waiting for your approval</div></div>
+          <div id="explain" hidden></div>
+        </div>
+        <p class="foot" id="runtime"></p>
+      </section>
+      <section id="market" hidden aria-labelledby="market-heading">
+        <div class="heading">
+          <div>
+            <h1 id="market-heading">Marketplace</h1>
+            <p>Compare seller payouts before and after a fix using the same orders.</p>
+          </div>
+          <a class="button" href="/classic/?mode=market&amp;intro=0">Original sandbox</a>
+        </div>
+        <div class="panel">
+          <div class="canvas">
+            <div class="toolbar">
+              <label class="picker"
+                ><i data-icon="shop"></i
+                ><select id="batch" aria-label="Number of orders">
+                  <option value="10">10 orders</option>
+                  <option value="100" selected>100 orders</option>
+                  <option value="1000">1,000 orders</option>
+                  <option value="10000">10,000 orders</option></select
+                ><i data-icon="down"></i
+              ></label>
+              <label class="picker"
+                ><i data-icon="bolt"></i
+                ><select id="timing" aria-label="Crash timing">
+                  <option value="between">Between saves</option>
+                  <option value="before">Before saving</option>
+                  <option value="after">After saving</option>
+                  <option value="mixed">Mixed crashes</option>
+                  <option value="none">No crashes</option></select
+                ><i data-icon="down"></i
+              ></label>
+              <button id="market-run" class="primary push"><i data-icon="play"></i>Run orders</button>
+            </div>
+            <div class="flow marketflow">
+              <div class="station">
+                <img src="/playground/receipt.svg" alt="" /><span>Orders</span><b id="num-orders">100</b>
+              </div>
+              <div class="station">
+                <img src="/playground/robot.svg" alt="" /><span>Duplicate payouts</span
+                ><b id="num-errors">—</b>
+              </div>
+              <div class="station">
+                <img src="/playground/wallet.svg" alt="" /><span>Overpaid</span><b id="overpaid">—</b>
+              </div>
+              <div class="wire first"><i></i></div>
+              <div class="wire second"><i></i></div>
+            </div>
+          </div>
+          <div class="summary">
+            <div aria-live="polite">
+              <h2 id="market-summary">Simulated seller payouts</h2>
+              <p id="market-description">Run the same orders through both versions.</p>
+            </div>
+            <div class="toggle" aria-label="Payout version" role="group">
+              <button data-fix="false" aria-pressed="true">Original</button
+              ><button data-fix="true" aria-pressed="false">Fixed</button>
+            </div>
+          </div>
+        </div>
+        <div class="market-bottom">
+          <div class="panel inset">
+            <div class="between">
+              <h3>Order map</h3>
+              <div class="actions">
+                <button id="back-page" class="square" aria-label="Previous 100 orders">
+                  <i data-icon="left"></i></button
+                ><span id="page" class="meta"></span
+                ><button id="next-page" class="square" aria-label="Next 100 orders">
+                  <i data-icon="right"></i>
+                </button>
+              </div>
+            </div>
+            <div id="order-map"></div>
+            <div class="legend"><span>Paid once</span><span>Paid twice</span><span>Cancelled</span></div>
+          </div>
+          <div class="panel inset" id="order-detail" aria-live="polite"></div>
+        </div>
+        <p class="foot">
+          Seller payouts are simulated in your browser. Invoice samples from
+          <a href="https://doi.org/10.24432/C5CG6D" target="_blank" rel="noreferrer"
+            >Chen, D. (2012). Online Retail II. UCI</a
+          >
+          · CC BY 4.0. <a href="/classic/">Classic demo</a>
+        </p>
+      </section>
+      <section id="results" hidden aria-labelledby="results-heading">
+        <div class="heading">
+          <div>
+            <h1 id="results-heading">Test results</h1>
+            <p>Check one normal refund and four ways a refund can go wrong.</p>
+          </div>
+          <button id="import" class="button"><i data-icon="upload"></i>Open saved run</button
+          ><input id="file" hidden type="file" accept=".json,application/json" />
+        </div>
+        <div class="panel">
+          <div class="toolbar results-tools">
+            <div class="toggle" role="group" aria-label="Choose agent">
+              <button data-test="naive" aria-pressed="true">Original agent</button
+              ><button data-test="safe" aria-pressed="false">Fixed agent</button>
+            </div>
+            <button id="suite-run" class="primary push"><i data-icon="play"></i>Run 5 checks</button>
+          </div>
+          <div id="report-head" aria-live="polite"></div>
+          <div id="checks"></div>
+          <div class="report-foot">
+            <span>Scripted agent · Automatic approvals · Simulated payments</span
+            ><button class="text" id="save-summary" hidden><i data-icon="download"></i>Save summary</button>
+          </div>
+        </div>
+        <div class="below" id="investigate" hidden></div>
+        <p class="foot">
+          Each fault is tested separately. Counts describe this test set only. Open a saved CLI run to review
+          its events locally.
+        </p>
+      </section>
+      <section id="connect" hidden aria-labelledby="connect-heading">
+        <div class="heading">
+          <div>
+            <h1 id="connect-heading">Connect your agent</h1>
+            <p>Run Rewind in your own test environment. Your code stays with you.</p>
+          </div>
+          <a class="button primary" href="/playground/rewind-sdk.zip" download
+            ><i data-icon="download"></i>Download test kit</a
+          >
+        </div>
+        <div class="panel inset guide">
+          <h2>Start with a Python refund agent</h2>
+          <p>
+            This playground runs two sample agents. To test your own agent, run the Rewind Python SDK
+            in your development environment or in GitHub Actions. Your agent keeps its own retry logic.
+          </p>
+          <p>
+            Unzip the kit and open its folder in a terminal. Use Python 3.10+ and Node 22+ on macOS or Linux.
+          </p>
+          <div class="snippet">
+            <pre>
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install ./sdk
+node crashtest/cli.js run --cmd "python sdk/examples/refund_agent.py" --runs 5</pre>
+            <button class="square copy" aria-label="Copy setup commands"><i data-icon="copy"></i></button>
+          </div>
+          <h3>Reproduce a failed refund</h3>
+          <p>
+            Try the deliberately buggy example. A failing check exits with code 1. Open the saved JSON under
+            Test results, or replay it with the fixed example.
+          </p>
+          <div class="snippet">
+            <pre>
+node crashtest/cli.js run --cmd "python sdk/examples/refund_agent.py --buggy" --runs 5
+node crashtest/cli.js replay rewind-reports/custom/run-003.json --cmd "python sdk/examples/refund_agent.py"</pre>
+            <button class="square copy" aria-label="Copy replay commands"><i data-icon="copy"></i></button>
+          </div>
+          <h3>Connect the test tools</h3>
+          <p>
+            Route approval and refund calls through the SDK in a test copy of your agent. Rewind can
+            interrupt that process, restart it and check the resulting payments against the approval.
+            Keep production keys and real payment endpoints out of the test process.
+            See <code>sdk/README.md</code> for the adapter contract.
+          </p>
+          <h3>Investigate failures</h3>
+          <p>
+            Open a saved run in Test results to inspect the approval and each payment attempt.
+            The file stays in your browser. Replay your own agent from the command line.
+          </p>
+          <h3>Check each release</h3>
+          <p>
+            Run Rewind in GitHub Actions before deployment. Make deployment depend on the check so
+            a failed or inconclusive test stops the release.
+          </p>
+          <a class="button" href="#results">View test results</a>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

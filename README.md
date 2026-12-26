@@ -1,17 +1,34 @@
-# Rewind
+# Rewind · Agent playground
 
-**A human approves one refund. The agent pays it twice.**
+**A person approves a $50 refund. A crash turns it into two payments.**
 
-Rewind crash-tests AI agents that move money. It runs an agent against a fake payment service, breaks things at the worst moment, and checks one rule: what was approved is what gets paid, exactly once.
+Rewind tests how a refund agent recovers before release. It checks which customer got paid, how much they received and whether each ticket and approval was used only once. All payments are simulated.
 
-![Approved once, paid twice](screenshots/06-approved-once-paid-twice-1280x800.png)
+## Start the demo
 
-## Run it
-
-Needs Node 22 on macOS or Linux. There is nothing to install.
+Use Node.js 22+ and Python 3.10+ on macOS or Linux. No payment keys or AI account are needed for the demo.
 
 ```sh
-node crashtest/cli.js serve                     # demo at http://127.0.0.1:4310, you approve the refund
+python3 scripts/package_sdk.py
+node crashtest/cli.js serve
+```
+
+Open [the playground](http://127.0.0.1:4310/). Leave **Crash after payment** selected. Choose **Approve $50** and then **Replay with fix**. Each run launches a separate Node process. Rewind terminates it after the simulated payment, restarts it and displays the recorded events. Select any timeline step to inspect its state.
+
+- **Marketplace** compares the original and corrected seller payout handlers using Mohit's seeded retail simulation. Switch versions to compare the same orders. Public invoices contain no evidence of payout failures. The [original simulator](http://127.0.0.1:4310/classic/) and [earlier refund demo](http://127.0.0.1:4310/legacy) remain available.
+- **Test results** runs one control and four fault cases on a scripted agent. Select **Inspect** to replay a case on either version. Save a run and open it again to inspect its history in your browser. A summary only contains counts. Each browser session keeps its latest test sets in memory.
+- **Connect agent** provides a [Python SDK and CLI](sdk/README.md). Write a local test entry point to replace your approval and payment tools and keep your agent's own recovery logic. Run trusted code in an isolated test environment without production credentials. The CLI inherits the caller's environment. It does not sandbox arbitrary programs.
+- **Release checks** use the [GitHub Action](action.yml). The [sample workflow](.github/workflows/rewind.yml) exercises the Python example and the tests. A failed or inconclusive check stops the optional deployment job. Configure your own command and branch rules as described in the [SDK guide](sdk/README.md#gate-a-release-with-github-actions). Rewind does not authorize production payments.
+
+## Host a demo
+
+To try the standalone browser demo, run `python3 scripts/build_static.py` and serve the generated `dist/` folder. To preview it locally, run `python3 -m http.server 8000 --bind 127.0.0.1 --directory dist`. This version includes the downloadable test kit and runs the same scripted agent and checker in the browser. It terminates and restarts a worker, simulates reply loss and keeps the ledger in the current tab. The Node version kills a process and drops an HTTP connection. Neither demo calls a live model.
+
+For a Node service use `python3 scripts/package_sdk.py` as the build command and `node crashtest/cli.js serve` as the start command. Set `REWIND_PUBLIC_HOSTS` to the public hostnames separated by commas, serve over HTTPS and preserve the Host and Origin headers. Render's default external hostname and PORT are detected automatically. Use one instance because sessions and reports are in memory. The browser API only offers the bundled agents. It never accepts visitor-supplied commands. Health checks can use `/healthz`. Sessions expire after 30 minutes of inactivity.
+
+## Run the command-line checks
+
+```sh
 node crashtest/cli.js run                       # 100 runs and a report
 node crashtest/cli.js run --agent safe          # the same runs on the fixed agent
 node crashtest/cli.js run --brain claude        # a real AI model decides each step
@@ -52,9 +69,9 @@ Your agent gets `REWIND_URL`, `REWIND_TICKET` and `REWIND_STATE_DIR` (a folder t
 | Request | Purpose |
 |---|---|
 | `GET /tickets/<id>` | Read the refund request |
-| `POST /approvals` with `customer`, `amountCents` | Ask for approval |
+| `POST /approvals` with `ticketId`, `customer`, `amountCents` | Ask for approval and retain its ID |
 | `GET /approvals/<id>` | Wait until `status` is `approved` or `declined` |
-| `POST /refunds` with `customer`, `amountCents`, optional `Idempotency-Key` header | Pay |
+| `POST /refunds` with `ticketId`, `approvalId`, `customer`, `amountCents`, optional `Idempotency-Key` header | Pay |
 | `GET /refunds` | List payments already made |
 
 It should exit with 0 when finished. Give `--cmd` a single command, not several joined with `&&`.
@@ -79,7 +96,23 @@ node crashtest/cli.js run --runs 60 --scenarios none,crash_before_save,crash_bef
 
 Other names: `harsha3547-full`, `harsha3547-partial`, `kushan1001`, `mlbala`. This runs other people's code, so read it first.
 
+## Verification
+
+```sh
+node test_crashtest.js
+node test_server.js
+node test_playground.js
+node test_engine.js
+node test_marketplace.js
+node test_ai.js
+python3 -m unittest discover -s sdk/tests -v
+```
+
+Install the SDK in a virtual environment first as described in [the integration guide](sdk/README.md). The browser worker tests compare all five scenarios on two versions against the Node process. The classic browser tests expect the old static site at port 5173.
+
 ## Files
+
+- `playground/` contains the new interface and browser worker transport.
 
 - `crashtest/`: agent, failure harness, checker, report and approval screen
 - `test_crashtest.js`: tests for all of the above. Run with `node test_crashtest.js`

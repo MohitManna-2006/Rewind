@@ -2,3 +2,7 @@ rewind-reports/
 /agents/
 /agentenv/
 __pycache__/
+/playground/rewind-sdk.zip
+
+/dist/
+/.venv/
