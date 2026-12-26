@@ -2,6 +2,14 @@
 
 Newest entry first. For each change: what we did, what it fixes, the result, and what is next.
 
+## 2026-12-26 — GitHub Pages deployment
+
+The Rewind workflow now builds the browser demo after the refund checks. It verifies the files and links under `/Rewind/` and leaves the SDK archive, server and saved reports out of the site. Publishing requires GitHub Actions as the Pages source and a successful run on the current `main` commit.
+
+We checked all 19 files locally and ran the crash scenario in a browser. One $50 approval produced two payments. Replaying the fix paid $50 once. The Marketplace comparison also loaded under the project path.
+
+The first live deployment still needs verification. If publication was skipped, check **Settings → Pages** and run **Rewind** on `main` again.
+
 ## 2026-12-26 — Agent playground, failure replay, Python SDK and CI checks
 
 ### What we did

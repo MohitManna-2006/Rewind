@@ -221,9 +221,11 @@
             <h1 id="connect-heading">Connect your agent</h1>
             <p>Run Rewind in your own test environment. Your code stays with you.</p>
           </div>
+          <!-- kit-only -->
           <a class="button primary" href="/playground/rewind-sdk.zip" download
             ><i data-icon="download"></i>Download test kit</a
           >
+          <!-- end-kit -->
         </div>
         <div class="panel inset guide">
           <h2>Start with a Python refund agent</h2>
@@ -231,6 +233,7 @@
             This playground runs two sample agents. To test your own agent, run the Rewind Python SDK
             in your development environment or in GitHub Actions. Your agent keeps its own retry logic.
           </p>
+          <!-- kit-only -->
           <p>
             Unzip the kit and open its folder in a terminal. Use Python 3.10+ and Node 22+ on macOS or Linux.
           </p>
@@ -253,12 +256,13 @@ node crashtest/cli.js run --cmd "python sdk/examples/refund_agent.py --buggy" --
 node crashtest/cli.js replay rewind-reports/custom/run-003.json --cmd "python sdk/examples/refund_agent.py"</pre>
             <button class="square copy" aria-label="Copy replay commands"><i data-icon="copy"></i></button>
           </div>
+          <!-- end-kit -->
           <h3>Connect the test tools</h3>
           <p>
             Route approval and refund calls through the SDK in a test copy of your agent. Rewind can
             interrupt that process, restart it and check the resulting payments against the approval.
             Keep production keys and real payment endpoints out of the test process.
-            See <code>sdk/README.md</code> for the adapter contract.
+            <!-- kit-only -->See <code>sdk/README.md</code> for the adapter contract.<!-- end-kit -->
           </p>
           <h3>Investigate failures</h3>
           <p>
