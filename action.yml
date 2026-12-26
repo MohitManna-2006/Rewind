@@ -1,0 +1,40 @@
+name: Rewind refund check
+description: Crash-test a trusted local agent against simulated refund services
+inputs:
+  command:
+    description: Fixed test command to run in the caller's checkout, e.g. python tests/refund_agent.py
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: '22'
+        package-manager-cache: false
+    - name: Run one control and five refund faults
+      shell: bash
+      env:
+        AGENT_COMMAND: ${{ inputs.command }}
+      run: |
+        if [[ -z "${AGENT_COMMAND//[[:space:]]/}" ]]; then
+          echo "::error::A test agent command is required"
+          exit 2
+        fi
+        export PYTHONPATH="$GITHUB_ACTION_PATH/sdk/src${PYTHONPATH:+:$PYTHONPATH}"
+        node "$GITHUB_ACTION_PATH/crashtest/cli.js" run \
+          --cmd "$AGENT_COMMAND" --runs 6 \
+          --scenarios none,lost_reply,crash_before_save,changed_amount,changed_customer,crash_before_pay \
+          --out rewind-reports/check
+    - name: Summarize refund checks
+      if: always() && hashFiles('rewind-reports/check/summary.json') != ''
+      shell: bash
+      run: |
+        node - >> "$GITHUB_STEP_SUMMARY" <<'JS'
+        const {scenarios} = require('./rewind-reports/check/summary.json');
+        console.log('### Rewind · simulated refunds');
+        console.log('| Case | Passed | Failed | Inconclusive |');
+        console.log('| --- | ---: | ---: | ---: |');
+        for (const row of scenarios) {
+          console.log(`| ${row.label} | ${row.passed} | ${row.failed} | ${row.inconclusive} |`);
+        }
+        JS

@@ -2,6 +2,37 @@
 
 Newest entry first. For each change: what we did, what it fixes, the result, and what is next.
 
+## 2026-12-26 — Agent playground, failure replay, Python SDK and CI checks
+
+### What we did
+
+- Added an interactive refund timeline. Approve a payment, watch the agent recover from a failure, then replay the same case with the fix. **Test results** keeps both versions available for comparison.
+- Brought the existing Marketplace simulation into the playground. Select an order to compare the original and fixed payout histories.
+- Added a [Python SDK and example agent](sdk/README.md) so developers can use simulated approval and payment tools while testing their own retry logic.
+- Added a [GitHub Actions workflow](.github/workflows/rewind.yml) that tests the Python example. A failed or inconclusive check blocks the optional deployment job.
+
+### What it fixes
+
+The checker now tracks ticket and approval IDs. A second approval for the same ticket after a restart cannot excuse a duplicate payment. An agent that exits without a decision or skips the planned fault gets an inconclusive result.
+
+### Local results
+
+We approved one simulated $50 refund per case. The original sample agent passed 1 of 5 checks. The fixed agent passed all 5.
+
+| Case | Original agent | Fixed agent |
+|---|---|---|
+| Normal refund | Paid $50 once | Paid $50 once |
+| Payment reply lost | Paid $100 in two payments | Paid $50 once |
+| Crash after payment | Paid $100 in two payments | Paid $50 once |
+| Amount changed after approval | Paid $250 | Paid $50 |
+| Recipient changed after approval | Paid the new recipient | Paid the approved recipient |
+
+The browser worker and Node runner agreed on all 10 results. The fixed Python example also passed all 6 SDK cases, including a crash after approval but before payment.
+
+### Limits and next step
+
+These tests used scripted examples and simulated payments. The checks run before deployment and do not authorize live payments. Next, try the SDK with a pilot team's refund agent and record how much integration work it takes.
+
 ## 2026-12-25: Tested four refund agents we did not write
 
 ### What we did

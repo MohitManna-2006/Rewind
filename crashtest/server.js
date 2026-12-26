@@ -1,115 +1,311 @@
 "use strict";
-// Local demo server. A person approves the refund in the browser.
+// The public playground only launches the two bundled, rules-based agents.
+// Arbitrary commands and model credentials belong in the developer's local CLI.
+const crypto = require("node:crypto");
+const fs = require("node:fs/promises");
+const http = require("node:http");
+const path = require("node:path");
+const { SCENARIOS, AGENTS, makeCase, runCase, replay } = require("./harness");
+const { runSuite, summarize, renderReport } = require("./suite");
 
-const fs = require("fs");
-const http = require("http");
-const path = require("path");
-const { SCENARIOS, AGENTS, makeCase, runCase, replay, readJson } = require("./harness");
-const { runSuite, writeReport } = require("./suite");
+const ROOT = path.join(__dirname, "..");
+const MINUTE = 60_000;
+const SESSION_TTL = 30 * MINUTE;
+const MAX_SESSIONS = 128;
+const MAX_WORKERS = 5;
+const MIME = {
+  ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+  ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2", ".zip": "application/zip"
+};
+const FILES = new Map([
+  ["/", "playground/index.html"], ["/legacy", "crashtest/ui.html"],
+  ["/classic/", "index.html"], ["/classic/index.html", "index.html"],
+  ["/marketplace.js", "marketplace.js"], ["/retail-fixture.js", "retail-fixture.js"],
+  ["/classic/marketplace.js", "marketplace.js"], ["/classic/retail-fixture.js", "retail-fixture.js"],
+  ["/playground/rewind-sdk.zip", "playground/rewind-sdk.zip"]
+]);
+const INPUTS = new Map([
+  ["/api/start", ["scenario", "agent", "amountCents"]],
+  ["/api/decide", ["id", "approve"]],
+  ["/api/replay", ["agent", "index", "sourceId", "sourceAgent"]],
+  ["/api/reset", ["suite"]],
+  ["/api/suite", ["agent", "runs", "amountCents"]]
+]);
 
-const REPORTS = path.join(__dirname, "..", "rewind-reports");
+function publicHosts(env) {
+  const entries = [env.REWIND_PUBLIC_HOSTS, env.RENDER_EXTERNAL_HOSTNAME, env.RAILWAY_PUBLIC_DOMAIN]
+    .filter(Boolean).join(",").split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
+  if (entries.some(host => !/^[a-z0-9.-]+(:\d{1,5})?$/.test(host))) {
+    throw new Error("Use a comma-separated list of hostnames without protocols or paths in REWIND_PUBLIC_HOSTS.");
+  }
+  return new Set(entries);
+}
 
-function createServer() {
-  let session = { id: 0, status: "idle" };
-  let suite = { status: "idle" };
-  let answer = null;
-  let abort = null;
+async function asset(url) {
+  // The classic simulator already exposes a standalone engine between these markers.
+  // Sharing it here keeps both marketplace views on the same implementation.
+  if (url === "/playground/rewind-engine.js") {
+    const html = await fs.readFile(path.join(ROOT, "index.html"), "utf8");
+    const engine = html.match(/\/\* REWIND_ENGINE_START \*\/([\s\S]*?)\/\* REWIND_ENGINE_END \*\//);
+    if (!engine) throw new Error("Missing simulator engine");
+    return { content: engine[1], type: MIME[".js"] };
+  }
+  const name = FILES.get(url) || (/^\/playground\/[\w-]+\.(html|css|js|svg|png|webp|woff2)$/.test(url) && url.slice(1));
+  if (!name) return null;
+  return { content: await fs.readFile(path.join(ROOT, name)), type: MIME[path.extname(name)] };
+}
 
-  function begin(info, job) {
-    if (abort) abort.abort();
-    abort = new AbortController();
-    answer = null;
-    const mine = Object.assign({ id: session.id + 1, status: "running", events: [], pending: null, run: null }, info);
-    session = mine;
-    job(mine, abort.signal).then(function (out) {
-      mine.run = out.run || out;
-      mine.identical = out.identical;
+async function readInput(req) {
+  let length = 0;
+  const parts = [];
+  for await (const chunk of req) {
+    length += chunk.length;
+    if (length > 4096) return null;
+    parts.push(chunk);
+  }
+  try { return JSON.parse(Buffer.concat(parts).toString() || "{}"); } catch { return null; }
+}
+
+function emptyRun(id) { return { id, status: "idle", events: [], pending: null, run: null }; }
+
+function reset(visitor, clearSuite) {
+  visitor.liveAbort?.abort();
+  visitor.liveAbort = null;
+  visitor.answer = null;
+  visitor.session = emptyRun(visitor.session.id + 1);
+  if (clearSuite) {
+    visitor.suiteAbort?.abort();
+    visitor.suiteAbort = null;
+    visitor.suite = { status: "idle" };
+    visitor.checks.clear();
+  }
+}
+
+function createServer(hosts = publicHosts(process.env)) {
+  // Single-process, bounded in-memory storage. No browser data goes to disk.
+  const visitors = new Map();
+  const hosted = hosts.size > 0;
+  let active = 0;
+  let budget = 0;
+  let budgetStart = Date.now();
+
+  function expire() {
+    for (const [key, visitor] of visitors) {
+      if (Date.now() - visitor.seen > SESSION_TTL) {
+        reset(visitor, true);
+        visitors.delete(key);
+      }
+    }
+  }
+  const gc = setInterval(expire, MINUTE).unref();
+
+  function visitorFor(req, res, local) {
+    const cookie = local ? "rewind" : "__Host-rewind";
+    const token = (req.headers.cookie || "").split(/;\s*/).find(s => s.startsWith(cookie + "="))?.slice(cookie.length + 1);
+    const now = Date.now();
+    let visitor = visitors.get(token);
+    if (!visitor || now - visitor.seen > SESSION_TTL) {
+      if (visitors.size >= MAX_SESSIONS) expire();
+      if (visitors.size >= MAX_SESSIONS) {
+        // Prefer reclaiming an inactive browser over interrupting any run.
+        const available = [...visitors.entries()].filter(([,v]) =>
+          v.session.status !== "running" && v.suite.status !== "running" && now - v.seen > MINUTE
+        ).sort((a, b) => a[1].seen - b[1].seen);
+        if (!available.length) return null;
+        visitors.delete(available[0][0]);
+      }
+      const key = crypto.randomBytes(32).toString("hex");
+      visitor = { session: emptyRun(0), suite: { status: "idle" }, checks: new Map(), started: now, jobs: 0, lastLargeBatch: 0 };
+      visitors.set(key, visitor);
+      res.setHeader("Set-Cookie", cookie + "=" + key + "; Path=/; HttpOnly; SameSite=Strict" + (local ? "" : "; Secure"));
+    }
+    visitor.seen = now;
+    return visitor;
+  }
+
+  // Reserve worker slots before launching. Return them only when processes exit,
+  // even on reset, timeout or a disconnect. A suite has at most two workers.
+  function reserve(visitor, runs) {
+    const slots = runs > 1 ? 2 : 1;
+    if (active + slots > MAX_WORKERS) return false;
+    const now = Date.now();
+    if (now - budgetStart > MINUTE) { budgetStart = now; budget = 0; }
+    if (now - visitor.started > MINUTE) { visitor.started = now; visitor.jobs = 0; }
+    if (hosted && (visitor.jobs >= 36 || budget + runs > 450 ||
+        (runs === 100 && now - visitor.lastLargeBatch < MINUTE))) return false;
+    active += slots;
+    budget += runs;
+    visitor.jobs++;
+    if (runs === 100) visitor.lastLargeBatch = now;
+    return true;
+  }
+
+  async function begin(visitor, agent, input, original) {
+    reset(visitor, false);
+    const mine = visitor.session;
+    const abort = visitor.liveAbort = new AbortController();
+    Object.assign(mine, { mode: original ? "replay" : "live", agent, scenario: input.scenario,
+      amountCents: input.ticket.amountCents, status: "running", original });
+    const options = { agent, signal: abort.signal, onEvent: event => mine.events.push(event) };
+    try {
+      if (original) {
+        const result = await replay(original, options);
+        mine.run = result.run;
+        mine.identical = result.identical;
+      } else {
+        mine.run = await runCase({ ...options, case: input, timeoutMs: 5 * MINUTE, approve(approval) {
+          if (abort.signal.aborted) return false;
+          mine.pending = approval;
+          return new Promise(resolve => {
+            visitor.answer = yes => { mine.pending = null; visitor.answer = null; resolve(yes); };
+          });
+        } });
+      }
       mine.status = "done";
-    }, function (err) { mine.status = "failed"; mine.error = err.message; });
-    return mine;
+    } catch {
+      mine.status = "failed";
+      mine.error = "Could not run this agent. Please try again.";
+    } finally {
+      mine.pending = null;
+      if (visitor.session === mine) { visitor.answer = null; visitor.liveAbort = null; }
+      active--;
+    }
+  }
+
+  async function batch(visitor, agent, runs, amountCents) {
+    const mine = visitor.suite = { status: "running", agent, done: 0, runs };
+    const abort = visitor.suiteAbort = new AbortController();
+    try {
+      const results = await runSuite({ agent, runs, amountCents, parallel: 2, signal: abort.signal,
+        onProgress: n => { mine.done = n; } });
+      mine.summary = summarize(results);
+      mine.results = results;
+      mine.status = "done";
+      // Retain the last five dashboard checks for each agent. A separate
+      // 100-run report must never replace the small set used for inspection.
+      if (visitor.suite === mine && runs === 5) visitor.checks.set(agent, results);
+    } catch {
+      mine.status = "failed";
+      mine.error = "Could not complete the checks. Please try again.";
+    } finally {
+      if (visitor.suite === mine) visitor.suiteAbort = null;
+      active -= 2;
+    }
   }
 
   async function handle(req, res) {
-    const send = function (code, body) {
-      res.writeHead(code, { "Content-Type": "application/json", "Cache-Control": "no-store" });
-      res.end(JSON.stringify(body));
+    const url = req.url.split("?")[0];
+    const read = req.method === "GET" || req.method === "HEAD";
+    const send = (status, data, type = "application/json") => {
+      res.writeHead(status, { "Content-Type": type });
+      res.end(req.method === "HEAD" ? "" : type === "application/json" ? JSON.stringify(data) : data);
     };
-    // Only this machine's own page may use the server.
-    if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || "")) return send(403, { error: "local use only" });
-    const route = req.method + " " + req.url.split("?")[0];
+    const fail = (code, error) => send(code, { error });
+    const busy = () => {
+      res.setHeader("Retry-After", "60");
+      return fail(429, "The playground is busy. Please try again in a minute.");
+    };
+    const host = (req.headers.host || "").toLowerCase();
+    const local = /^(127\.0\.0\.1|localhost|\[::1\])(:\d{1,5})?$/.test(host);
+    const classic = url.startsWith("/classic/") || url === "/legacy";
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Referrer-Policy", "same-origin");
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Content-Security-Policy", "default-src 'self'; base-uri 'none'; frame-ancestors 'self'; object-src 'none'; " +
+      "img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'" + (classic ? " 'unsafe-inline'" : ""));
+    if (read && url === "/healthz") return send(200, { ok: true });
+    if (!local && !hosts.has(host)) return fail(403, "Host not allowed");
+    if (req.method === "POST") {
+      if ((req.headers.origin || !local) && req.headers.origin !== (local ? "http://" : "https://") + host) {
+        return fail(403, "Origin not allowed");
+      }
+      if (!INPUTS.has(url)) return fail(404, "Unknown endpoint");
+      if (!/^application\/json(?:\s*;|$)/i.test(req.headers["content-type"] || "")) return fail(415, "JSON only");
+    } else if (read) {
+      if (url === "/classic") { res.writeHead(302, { Location: "/classic/" }); return res.end(); }
+      if (url !== "/api/state" && url !== "/report") {
+        const file = await asset(url);
+        if (!file) return fail(404, "File not found");
+        // Establish the session before the page can issue concurrent API requests.
+        if (req.method === "GET" && ["/", "/playground/index.html", "/legacy"].includes(url) &&
+          !visitorFor(req, res, local)) return busy();
+        if (file.type === MIME[".zip"]) res.setHeader("Content-Disposition", 'attachment; filename="rewind-sdk.zip"');
+        return send(200, file.content, file.type);
+      }
+    } else return fail(405, "Method not allowed");
 
-    if (route === "GET /") {
-      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      return res.end(fs.readFileSync(path.join(__dirname, "ui.html")));
+    const body = read ? null : await readInput(req);
+    if (!read && (!body || typeof body !== "object" || Array.isArray(body) ||
+        Object.keys(body).some(key => !INPUTS.get(url).includes(key)))) return fail(400, "Invalid request");
+    const visitor = visitorFor(req, res, local);
+    if (!visitor) return busy();
+    const { session, suite } = visitor;
+    if (url === "/api/state") return send(200, { session, suite, scenarios: SCENARIOS, agents: AGENTS });
+    if (url === "/report") {
+      if (suite.status !== "done") return fail(404, "No report yet");
+      return send(200, renderReport(suite.results), MIME[".html"]);
     }
-    if (route === "GET /report") {
-      const file = path.join(REPORTS, "demo-" + (req.url.indexOf("agent=safe") > 0 ? "safe" : "naive"), "report.html");
-      if (!fs.existsSync(file)) return send(404, { error: "no report yet" });
-      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      return res.end(fs.readFileSync(file));
-    }
-    if (route === "GET /api/state") return send(200, { session: session, suite: suite, scenarios: SCENARIOS, agents: AGENTS });
 
-    if (req.method !== "POST") return send(404, { error: "not found" });
-    if ((req.headers["content-type"] || "").indexOf("application/json") !== 0) return send(415, { error: "JSON only" });
-    const body = await readJson(req);
-    const agent = body.agent === "safe" ? "safe" : "naive";
-
-    if (route === "POST /api/start") {
-      if (!SCENARIOS.some(function (s) { return s.id === body.scenario; })) return send(400, { error: "unknown failure" });
-      const input = makeCase(body.scenario, 1);
-      begin({ mode: "live", agent: agent, scenario: body.scenario }, function (mine, signal) {
-        return runCase({
-          case: input, agent: agent, signal: signal, timeoutMs: 30 * 60 * 1000,
-          onEvent: function (e) { mine.events.push(e); },
-          approve: function (approval) {
-            mine.pending = approval;
-            return new Promise(function (resolve) {
-              answer = function (yes) { mine.pending = null; answer = null; resolve(yes); };
-            });
-          }
-        });
-      });
-      return send(200, { ok: true });
+    const { agent = "naive", amountCents, runs = 5 } = body;
+    if (!AGENTS.some(a => a.id === agent)) return fail(400, "Unknown agent");
+    if (amountCents !== undefined && ![5000, 25000, 100000].includes(amountCents)) return fail(400, "Unknown amount");
+    if (url === "/api/start") {
+      if (!SCENARIOS.some(s => s.id === body.scenario)) return fail(400, "Unknown failure");
+      if (!reserve(visitor, 1)) return busy();
+      begin(visitor, agent, makeCase(body.scenario, 1, amountCents));
+      return send(200, { ok: true, id: visitor.session.id });
+    } else if (url === "/api/decide") {
+      if (typeof body.approve !== "boolean") return fail(400, "Select approve or decline");
+      if (!visitor.answer || body.id !== session.id) return fail(409, "Nothing to approve");
+      visitor.answer(body.approve);
+    } else if (url === "/api/reset") {
+      reset(visitor, body.suite === true);
+    } else if (url === "/api/replay") {
+      let original;
+      if (body.index !== undefined) {
+        const results = body.sourceAgent === undefined ? suite.results : visitor.checks.get(body.sourceAgent);
+        if (body.sourceAgent !== undefined && !results) return fail(409, "These checks have expired. Run the suite again.");
+        if (!Number.isInteger(body.index) || !results?.[body.index]) return fail(400, "Unknown check");
+        original = results[body.index];
+      } else {
+        if (body.sourceId !== undefined && body.sourceId !== session.id) return fail(409, "This run has changed. Start the refund again.");
+        if (session.status !== "done") return fail(409, "No finished run to replay");
+        original = session.original || session.run;
+      }
+      if (!reserve(visitor, 1)) return busy();
+      begin(visitor, agent, original.case, original);
+      return send(200, { ok: true, id: visitor.session.id });
+    } else if (url === "/api/suite") {
+      if (suite.status === "running") return fail(409, "Checks already running");
+      if (![5, 100].includes(runs)) return fail(400, "Choose 5 or 100 checks");
+      if (!reserve(visitor, runs)) return busy();
+      batch(visitor, agent, runs, amountCents);
     }
-    if (route === "POST /api/decide") {
-      if (!answer || body.id !== session.id) return send(409, { error: "nothing to approve" });
-      answer(body.approve === true);
-      return send(200, { ok: true });
-    }
-    if (route === "POST /api/replay") {
-      const saved = session.run;
-      if (session.status !== "done") return send(409, { error: "no finished run to replay" });
-      begin({ mode: "replay", agent: agent, scenario: saved.case.scenario, original: session.original || saved }, function (mine, signal) {
-        return replay(mine.original, { agent: agent, signal: signal, onEvent: function (e) { mine.events.push(e); } });
-      });
-      return send(200, { ok: true });
-    }
-    if (route === "POST /api/suite") {
-      if (suite.status === "running") return send(409, { error: "already running" });
-      const mine = suite = { status: "running", agent: agent, done: 0, runs: 100 };
-      runSuite({ runs: 100, agent: agent, onProgress: function (n) { mine.done = n; } }).then(function (results) {
-        mine.summary = writeReport(path.join(REPORTS, "demo-" + agent), results);
-        mine.status = "done";
-      }).catch(function (err) { mine.status = "failed"; mine.error = err.message; });
-      return send(200, { ok: true });
-    }
-    return send(404, { error: "not found" });
+    return send(200, { ok: true });
   }
 
-  const server = http.createServer(function (req, res) {
-    handle(req, res).catch(function () { if (!res.headersSent) res.writeHead(400); res.end('{"error":"bad request"}'); });
+  const server = http.createServer({ requestTimeout: 15_000, headersTimeout: 10_000 }, (req, res) => {
+    handle(req, res).catch(err => {
+      if (res.headersSent) return res.end();
+      res.writeHead(err.code === "ENOENT" ? 404 : 500, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: err.code === "ENOENT" ? "File not found" : "Request failed" }));
+    });
   });
-  server.on("close", function () { if (abort) abort.abort(); });
+  server.on("close", () => {
+    clearInterval(gc);
+    for (const visitor of visitors.values()) reset(visitor, true);
+    visitors.clear();
+  });
   return server;
 }
 
-function start(port) {
-  const server = createServer();
-  return new Promise(function (resolve, reject) {
-    server.on("error", reject);
-    server.listen(port, "127.0.0.1", function () { resolve(server); });
+function start(port = Number(process.env.PORT || 4310)) {
+  const hosts = publicHosts(process.env);
+  const server = createServer(hosts);
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, hosts.size ? "0.0.0.0" : "127.0.0.1", () => resolve(server));
   });
 }
 
-module.exports = { start: start };
+module.exports = { start, createServer };

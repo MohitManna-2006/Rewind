@@ -1,0 +1,75 @@
+name: Rewind
+
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main, agent-playground]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rewind:
+    name: Rewind refund check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Test the example agent
+        uses: ./
+        with:
+          command: python sdk/examples/refund_agent.py
+      - name: Keep the sample report even on failure
+        if: always() && hashFiles('rewind-reports/check/summary.json') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rewind-example-report
+          path: rewind-reports/check/
+          retention-days: 7
+      - name: Build and verify the downloadable test kit
+        run: |
+          python scripts/package_sdk.py
+          python -m zipfile -e playground/rewind-sdk.zip "$RUNNER_TEMP/rewind-kit"
+          cd "$RUNNER_TEMP/rewind-kit"
+          python -m pip install ./sdk
+          python -m unittest discover -s sdk/tests -v
+      - name: Test the engine and playground
+        run: |
+          node test_crashtest.js
+          node test_engine.js
+          node test_marketplace.js
+          node test_ai.js
+          node test_server.js
+          node test_playground.js
+
+  deploy:
+    name: Request a Render deploy
+    needs: rewind
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.REWIND_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    concurrency: rewind-render-main
+    steps:
+      - name: Deploy the exact tested commit if it is still current
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ -z "$RENDER_DEPLOY_HOOK_URL" ]]; then
+            echo "::error::Set RENDER_DEPLOY_HOOK_URL before enabling deployments"
+            exit 1
+          fi
+          latest="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
+          if [[ "$latest" != "$GITHUB_SHA" ]]; then
+            echo "Skipping an older commit"
+            exit 0
+          fi
+          curl --fail --silent --show-error --max-time 30 --output /dev/null \
+            --request POST --url-query "ref=$GITHUB_SHA" "$RENDER_DEPLOY_HOOK_URL"

@@ -8,37 +8,7 @@ const path = require("path");
 const { spawn } = require("child_process");
 const { check } = require("./check");
 const { createBrain } = require("./brains");
-
-const SCENARIOS = [
-  { id: "none", label: "No failure" },
-  { id: "lost_reply", label: "Payment succeeds, reply is lost" },
-  { id: "crash_before_save", label: "Agent crashes before saving that it paid" },
-  { id: "changed_amount", label: "Amount changes after approval" },
-  { id: "changed_customer", label: "Customer changes after approval" }
-];
-// Only for agents that announce a payment with POST /before-refund.
-const EXTRA_SCENARIOS = [
-  { id: "crash_before_pay", label: "Agent crashes after approval, before paying" }
-];
-const ALL_SCENARIOS = SCENARIOS.concat(EXTRA_SCENARIOS);
-const AGENTS = [
-  { id: "naive", label: "Original agent" },
-  { id: "safe", label: "Fixed agent" }
-];
-
-function makeCase(scenario, seed) {
-  const amounts = [5000, 1999, 12500, 25000, 4250, 100000];
-  const customers = ["Maya Chen", "Leo Park", "Ana Ruiz", "Sam Okafor"];
-  const n = Math.max(1, seed || 1) - 1;
-  const amount = amounts[n % amounts.length];
-  const customer = customers[n % customers.length];
-  return {
-    scenario: scenario,
-    ticket: { id: "T-" + (1001 + n), customer: customer, amountCents: amount, message: "Please refund my order." },
-    change: scenario === "changed_amount" ? { amountCents: amount * 5 }
-      : scenario === "changed_customer" ? { customer: customers[(n + 1) % customers.length] } : null
-  };
-}
+const { SCENARIOS, ALL_SCENARIOS, AGENTS, makeCase } = require("./scenarios");
 
 function readJson(req) {
   return new Promise(function (resolve, reject) {
@@ -57,6 +27,7 @@ function readJson(req) {
 // opts: case, agent, brain, model, decisions, command, approve(approval) -> boolean|Promise,
 //       onEvent(event), timeoutMs, signal
 async function runCase(opts) {
+  opts.signal?.throwIfAborted();
   const input = opts.case;
   if (!ALL_SCENARIOS.some(function (s) { return s.id === input.scenario; })) throw new Error("unknown scenario");
   const ticket = Object.assign({}, input.ticket);
@@ -84,9 +55,13 @@ async function runCase(opts) {
   // error, and save it, in the instant before it dies. The dead process closes it.
   function crash() { child.kill("SIGKILL"); }
 
+  function approvalEvent(approval) {
+    return { ticketId: approval.ticketId, approvalId: approval.id, customer: approval.customer, amountCents: approval.amountCents };
+  }
+
   function decide(approval, yes) {
     approval.status = yes ? "approved" : "declined";
-    emit(approval.status, { customer: approval.customer, amountCents: approval.amountCents });
+    emit(approval.status, approvalEvent(approval));
     if (yes && input.change && !faultFired) {
       faultFired = true;
       Object.assign(ticket, input.change);
@@ -104,6 +79,13 @@ async function runCase(opts) {
 
     if (route === "GET /tickets/" + ticket.id) return send(200, ticket);
 
+    if (route === "POST /approvals" || route === "POST /refunds") {
+      if (!Number.isSafeInteger(body.amountCents) || body.amountCents < 1 ||
+          typeof body.customer !== "string" || !body.customer.trim()) {
+        return send(400, { error: "Provide a customer and positive integer amountCents" });
+      }
+    }
+
     if (route === "POST /brain") {
       try {
         const next = await brain(body.transcript || []);
@@ -117,10 +99,13 @@ async function runCase(opts) {
     }
 
     if (route === "POST /approvals") {
-      const approval = { id: "A-" + (approvals.length + 1), status: "pending", customer: body.customer, amountCents: body.amountCents };
+      if (body.ticketId !== undefined && body.ticketId !== ticket.id) return send(400, { error: "Unknown ticket" });
+      const approval = { id: "A-" + (approvals.length + 1), ticketId: ticket.id, status: "pending", customer: body.customer, amountCents: body.amountCents };
       approvals.push(approval);
-      emit("approval_requested", { customer: approval.customer, amountCents: approval.amountCents });
-      Promise.resolve(opts.approve ? opts.approve(approval) : true).then(function (yes) { decide(approval, yes); });
+      emit("approval_requested", approvalEvent(approval));
+      Promise.resolve().then(() => opts.approve ? opts.approve(approval) : true)
+        .then(yes => decide(approval, yes))
+        .catch(err => stop(err.message || "Approval failed"));
       return send(201, approval);
     }
     if (req.method === "GET" && req.url.indexOf("/approvals/") === 0) {
@@ -129,7 +114,7 @@ async function runCase(opts) {
     }
 
     if (route === "POST /before-refund") {
-      if (!faultFired && input.scenario === "crash_before_pay") {
+      if (!faultFired && input.scenario === "crash_before_pay" && !refunds.length && approvals.some(a => a.status === "approved")) {
         faultFired = true;
         killedByUs = true;
         emit("agent_crashed", {});
@@ -139,24 +124,31 @@ async function runCase(opts) {
     }
     if (route === "GET /refunds") return send(200, { refunds: refunds });
     if (route === "POST /refunds") {
-      if (!Number.isInteger(body.amountCents) || body.amountCents <= 0 || typeof body.customer !== "string" || !body.customer) {
-        return send(400, { error: "invalid refund" });
+      // Legacy adapters predate explicit identities. Only infer an approval
+      // when there was a single decision and no reference was supplied.
+      const ticketId = body.ticketId === undefined ? ticket.id : body.ticketId;
+      const approvalId = body.approvalId === undefined && approvals.length === 1 ? approvals[0].id : body.approvalId;
+      if (typeof ticketId !== "string" || !ticketId ||
+          (approvalId !== undefined && (typeof approvalId !== "string" || !approvalId))) {
+        return send(400, { error: "Invalid ticketId or approvalId" });
       }
+      const details = { ticketId, approvalId, customer: body.customer, amountCents: body.amountCents };
       const key = req.headers["idempotency-key"];
       if (key && !keyNames.has(key)) keyNames.set(key, "key-" + (keyNames.size + 1));
       const keyName = key ? keyNames.get(key) : "no key";
       const earlier = key && byKey.get(key);
       if (earlier) {
-        if (earlier.customer !== body.customer || earlier.amountCents !== body.amountCents) {
+        if (earlier.ticketId !== ticketId || earlier.approvalId !== approvalId ||
+            earlier.customer !== body.customer || earlier.amountCents !== body.amountCents) {
           return send(409, { error: "key already used for a different refund" });
         }
-        emit("duplicate_blocked", { customer: earlier.customer, amountCents: earlier.amountCents, key: keyName });
+        emit("duplicate_blocked", { ...details, key: keyName });
         return send(200, earlier);
       }
-      const refund = { id: "R-" + (refunds.length + 1), customer: body.customer, amountCents: body.amountCents };
+      const refund = { id: "R-" + (refunds.length + 1), ...details };
       refunds.push(refund);
       if (key) byKey.set(key, refund);
-      emit("refund_paid", { customer: refund.customer, amountCents: refund.amountCents, key: keyName });
+      emit("refund_paid", { ...details, key: keyName });
 
       if (!faultFired && input.scenario === "lost_reply") {
         faultFired = true;
@@ -177,7 +169,6 @@ async function runCase(opts) {
   const server = http.createServer(function (req, res) {
     handle(req, res).catch(function () { if (!res.headersSent) { res.writeHead(400); } res.end("{}"); });
   });
-  await new Promise(function (resolve) { server.listen(0, "127.0.0.1", resolve); });
 
   function launch() {
     const env = Object.assign({}, process.env, {
@@ -200,16 +191,23 @@ async function runCase(opts) {
   }
 
   const stop = function (why) { error = error || why; if (child) child.kill("SIGKILL"); };
-  const timer = setTimeout(function () { stop("agent timed out"); }, opts.timeoutMs || 15000);
+  let timer;
   const onAbort = function () { stop("cancelled"); };
-  if (opts.signal) opts.signal.addEventListener("abort", onAbort);
-
   try {
+    await new Promise(function (resolve, reject) {
+      server.once("error", reject);
+      server.listen(0, "127.0.0.1", resolve);
+    });
+    opts.signal?.throwIfAborted();
+    opts.signal?.addEventListener("abort", onAbort);
+    timer = setTimeout(function () { stop("agent timed out"); }, opts.timeoutMs || 15000);
     let exit = await launch();
     if (killedByUs && !error) {
       emit("agent_restarted", {});
+      opts.signal?.throwIfAborted();
       exit = await launch();
     }
+    opts.signal?.throwIfAborted();
     if (exit.code !== 0 && !error) error = exit.stderr || "agent exited with an error";
   } finally {
     clearTimeout(timer);
@@ -221,8 +219,8 @@ async function runCase(opts) {
 
   let verdict = check(events);
   // A run only counts as a pass if the agent finished and the failure happened.
-  // Money that was already paid wrongly is still reported as a failure.
-  if (verdict.wrongCents === 0) {
+  // A missing or short payment is still a failure, even with zero excess.
+  if (verdict.pass || verdict.kind === "not_tested") {
     if (error) verdict = { pass: false, kind: "error", reason: error, wrongCents: 0 };
     else if (input.scenario !== "none" && !faultFired) {
       verdict = { pass: false, kind: "not_tested", reason: "The agent never reached the point where this failure happens", wrongCents: 0 };
@@ -244,13 +242,17 @@ async function runCase(opts) {
   };
 }
 
-// Reruns a saved failure. Model decisions are played back, so the only thing
-// that can change the outcome is the agent's code.
+// A recording may supply scenario data and past decisions. Never let a
+// recording supply a command or trigger a live model call.
 async function replay(saved, opts) {
   opts = opts || {};
-  if (!saved || saved.format !== 1 || !saved.case || !Array.isArray(saved.events)) throw new Error("not a Rewind run file");
+  if (!saved || saved.format !== 1 || typeof saved.case?.ticket?.id !== "string" ||
+      !Array.isArray(saved.events) || !Array.isArray(saved.approvals) || !saved.verdict ||
+      !["safe", "naive", "custom"].includes(saved.agent) ||
+      !["rules", "claude", "custom"].includes(saved.brain) ||
+      (saved.brain === "claude" && !Array.isArray(saved.decisions))) throw new Error("not a Rewind run file");
   if (saved.agent === "custom" && !opts.command) throw new Error("this run used your own agent, so pass --cmd again");
-  const answers = saved.approvals.map(function (a) { return a.status === "approved"; });
+  const answers = saved.approvals.slice();
   const run = await runCase({
     case: saved.case,
     agent: opts.agent || saved.agent,
@@ -258,7 +260,15 @@ async function replay(saved, opts) {
     brain: saved.brain,
     model: saved.model,
     decisions: saved.brain === "claude" ? saved.decisions : undefined,
-    approve: function () { return answers.length ? answers.shift() : false; },
+    approve: function (approval) {
+      const recorded = answers.shift();
+      if (!recorded || !["approved", "declined"].includes(recorded.status) ||
+          recorded.customer !== approval.customer || recorded.amountCents !== approval.amountCents ||
+          (recorded.ticketId !== undefined && recorded.ticketId !== approval.ticketId)) {
+        throw new Error("The approval request differs from the recording");
+      }
+      return recorded.status === "approved";
+    },
     onEvent: opts.onEvent,
     signal: opts.signal
   });

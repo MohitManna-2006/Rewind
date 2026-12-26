@@ -1,84 +1,114 @@
 "use strict";
-// Many runs, saved failures and a report.
+// Run a bounded set of scenarios and save failures for local replay.
 
 const fs = require("fs");
 const path = require("path");
-const { SCENARIOS, ALL_SCENARIOS, makeCase, runCase } = require("./harness");
+const { runCase } = require("./harness");
+const { SCENARIOS, ALL_SCENARIOS, makeCase, summarize } = require("./scenarios");
 const { money } = require("./check");
 
 async function runSuite(opts) {
   const count = opts.runs;
-  const scenarios = opts.scenarios || SCENARIOS.map(function (s) { return s.id; });
+  const scenarios = opts.scenarios || SCENARIOS.map(s => s.id);
   const results = new Array(count);
   let next = 0;
+  let done = 0;
   async function worker() {
     while (next < count) {
+      opts.signal?.throwIfAborted();
       const i = next++;
       const scenario = scenarios[i % scenarios.length];
-      results[i] = await runCase(Object.assign({}, opts, {
-        case: makeCase(scenario, Math.floor(i / scenarios.length) + 1), approve: null
-      }));
-      if (opts.onProgress) opts.onProgress(results.filter(Boolean).length, count);
+      results[i] = await runCase({
+        ...opts,
+        case: makeCase(scenario, Math.floor(i / scenarios.length) + 1, opts.amountCents),
+        approve: null
+      });
+      done++;
+      opts.onProgress?.(done, count);
     }
   }
-  await Promise.all(Array.from({ length: Math.min(opts.parallel || 6, count) }, worker));
+  // Hosted callers release their reserved process slots when this settles.
+  const workers = Array.from({ length: Math.min(opts.parallel || 6, count) }, worker);
+  const failed = (await Promise.allSettled(workers)).find(w => w.status === "rejected");
+  if (failed) throw failed.reason;
   return results;
 }
 
-function summarize(results) {
-  const inconclusive = function (r) { return r.verdict.wrongCents === 0 && (r.verdict.kind === "error" || r.verdict.kind === "not_tested"); };
-  const count = function (rows) {
-    return {
-      runs: rows.length,
-      passed: rows.filter(function (r) { return r.verdict.pass; }).length,
-      failed: rows.filter(function (r) { return !r.verdict.pass && !inconclusive(r); }).length,
-      inconclusive: rows.filter(inconclusive).length,
-      wrongCents: rows.reduce(function (s, r) { return s + r.verdict.wrongCents; }, 0)
-    };
-  };
-  return {
-    total: count(results),
-    costUsd: results.reduce(function (s, r) { return s + r.costUsd; }, 0),
-    scenarios: ALL_SCENARIOS.map(function (s) {
-      return Object.assign({ id: s.id, label: s.label }, count(results.filter(function (r) { return r.case.scenario === s.id; })));
-    }).filter(function (s) { return s.runs; })
-  };
-}
-
 function esc(value) {
-  return String(value).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; });
+  return String(value).replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
 }
 
-function writeReport(dir, results) {
-  fs.mkdirSync(dir, { recursive: true });
+function runFile(index) {
+  return "run-" + String(index + 1).padStart(3, "0") + ".json";
+}
+
+function headline(summary) {
+  const types = summary.faultTypes;
+  if (summary.control.failed) return "The agent failed the control without an injected fault";
+  if (!summary.total.failed && summary.total.inconclusive) return "Check incomplete · review inconclusive runs";
+  if (!types.tested) return "Control passed · no faults selected";
+  const label = types.tested === 1 ? "fault type" : "fault types";
+  if (!types.failed) return "Checks passed for " + types.tested + " " + label;
+  return types.failed + " of " + types.tested + " " + label + " exposed a failure";
+}
+
+// Browser reports are generated entirely in memory. CLI reports additionally
+// reference the local replay files, never the customer's original command.
+function renderReport(results, dir) {
   const summary = summarize(results);
   const first = results[0];
   const rows = [];
   results.forEach(function (run, i) {
     if (run.verdict.pass) return;
-    const file = "run-" + String(i + 1).padStart(3, "0") + ".json";
-    fs.writeFileSync(path.join(dir, file), JSON.stringify(run, null, 2));
-    rows.push("<tr><td>" + (i + 1) + "</td><td>" + esc(ALL_SCENARIOS.find(function (s) { return s.id === run.case.scenario; }).label) +
-      "</td><td>" + esc(run.verdict.reason) + "</td><td class=n>" + money(run.verdict.wrongCents) +
-      "</td><td><code>node crashtest/cli.js replay " + esc(path.relative(process.cwd(), path.join(dir, file))) + "</code></td></tr>");
+    const label = ALL_SCENARIOS.find(s => s.id === run.case.scenario).label;
+    const events = run.events.map(e => {
+      const details = [e.ticketId, e.approvalId, e.customer, e.amountCents ? money(e.amountCents) : "", e.key];
+      return "<li>" + esc([e.type.replace(/_/g, " "), ...details].filter(Boolean).join(" · ")) + "</li>";
+    });
+    let replay = "";
+    if (dir) {
+      const file = path.relative(process.cwd(), path.join(dir, runFile(i)));
+      const quoted = file.replaceAll("'", "'\\''");
+      const cmd = "node crashtest/cli.js replay '" + quoted + "'" + (run.agent === "custom" ? ' --cmd "$REWIND_COMMAND"' : "");
+      replay = '<code>' + esc(cmd) + '</code>';
+    }
+    rows.push('<details><summary>Run ' + (i + 1) + ' · ' + esc(label) + '</summary><p>' +
+      esc(run.verdict.reason) + '</p><ol>' + events.join("") + '</ol>' + replay + '</details>');
+  });
+  const t = summary.total;
+  const decision = first.brain + (first.model ? " (" + first.model + ")" : "");
+  return `<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Rewind crash test report</title>
+<style>
+body{font:16px/1.5 ui-sans-serif,"Segoe UI",Helvetica,Arial,sans-serif;color:#1c2031;max-width:980px;margin:32px auto;padding:0 16px}
+h1{font-size:clamp(22px,4vw,32px);line-height:1.2;margin:10px 0}
+small{color:#5938bb;font-size:14px;font-weight:600}p{margin:8px 0;color:#4b5165}
+table{border-collapse:collapse;width:100%;margin:12px 0 28px}th,td{text-align:right;padding:9px;border-bottom:1px solid #e5e7eb;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}code{font-size:13px;background:#f6f5fc;display:block;padding:12px;border-radius:8px}
+div{overflow:auto}details{border-top:1px solid #e5e7eb;padding:12px 0;overflow-wrap:anywhere}summary{font-weight:600;cursor:pointer}
+</style>
+<small>Rewind · ${esc(first.agent)} agent · ${esc(decision)}</small>
+<h1>${headline(summary)}</h1>
+<p>${t.runs} total runs · ${summary.control.runs} controls · ${summary.faults.runs} with a planned fault</p>
+<p>${t.passed} passed · ${t.failed} failed · ${t.inconclusive} inconclusive · ${money(t.wrongCents)} in excess or unauthorized payments</p>
+<p>Payments and approvals are simulated. Repeated tests show how the agent responds to selected conditions. They do not estimate production failure rates.</p>
+<div><table><thead><tr><th>Scenario<th>Runs<th>Passed<th>Failed<th>Inconclusive<th>Excess</tr></thead><tbody>
+${summary.scenarios.map(s => `<tr><td>${s.id === "none" ? "Control · " : ""}${esc(s.label)}<td>${s.runs}<td>${s.passed}<td>${s.failed}<td>${s.inconclusive}<td>${money(s.wrongCents)}</tr>`).join("")}
+</tbody></table></div>
+${rows.length ? '<h2>Review runs</h2>' : '<p>All selected checks passed.</p>'}
+${rows.length && dir && first.agent === "custom" ? '<p>For local replay, set REWIND_COMMAND to your trusted agent command.</p>' : ''}
+${rows.join("")}</html>`;
+}
+
+function writeReport(dir, results) {
+  fs.mkdirSync(dir, { recursive: true });
+  const summary = summarize(results);
+  results.forEach((run, i) => {
+    if (!run.verdict.pass) fs.writeFileSync(path.join(dir, runFile(i)), JSON.stringify(run, null, 2));
   });
   fs.writeFileSync(path.join(dir, "summary.json"), JSON.stringify(summary, null, 2));
-  const t = summary.total;
-  const html = "<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width'><title>Rewind crash test report</title>" +
-    "<style>body{font:16px/1.5 ui-sans-serif,'Segoe UI',Helvetica,Arial,sans-serif;color:#111827;max-width:1060px;margin:32px auto;padding:0 16px}" +
-    "table{border-collapse:collapse;width:100%;margin:12px 0 32px}th,td{text-align:left;padding:8px;border-bottom:1px solid #e5e7eb;vertical-align:top}" +
-    ".n{text-align:right;font-variant-numeric:tabular-nums}code{font-size:12px;overflow-wrap:anywhere}.w{overflow-x:auto}</style>" +
-    "<h1>" + t.failed + " of " + t.runs + " runs broke the rule</h1><p>Agent: " + esc(first.agent) + ". Decisions: " +
-    esc(first.brain + (first.model ? " (" + first.model + ")" : "")) + ". Money paid wrongly: <strong>" + money(t.wrongCents) +
-    "</strong>. Inconclusive runs: " + t.inconclusive + ".</p><p>Payments are fake and approvals are simulated. The agent process, crashes and dropped connections are real.</p>" +
-    "<div class=w><table><tr><th>Failure<th class=n>Runs<th class=n>Passed<th class=n>Failed<th class=n>Inconclusive<th class=n>Paid wrongly</tr>" +
-    summary.scenarios.map(function (s) {
-      return "<tr><td>" + esc(s.label) + "</td><td class=n>" + s.runs + "</td><td class=n>" + s.passed + "</td><td class=n>" + s.failed +
-        "</td><td class=n>" + s.inconclusive + "</td><td class=n>" + money(s.wrongCents) + "</td></tr>";
-    }).join("") + "</table></div>" + (rows.length ? "<h2>Replay a failure</h2><div class=w><table><tr><th>Run<th>Failure<th>What happened<th class=n>Paid wrongly<th>Command</tr>" +
-    rows.join("") + "</table></div>" : "<p>No failures to replay.</p>") + "</html>";
-  fs.writeFileSync(path.join(dir, "report.html"), html);
+  fs.writeFileSync(path.join(dir, "report.html"), renderReport(results, dir));
   return summary;
 }
 
-module.exports = { runSuite: runSuite, summarize: summarize, writeReport: writeReport };
+module.exports = { runSuite, summarize, writeReport, renderReport, headline };
