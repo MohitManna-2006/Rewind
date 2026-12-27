@@ -12,6 +12,7 @@
     <script src="/retail-fixture.js" defer></script>
     <script src="/marketplace.js" defer></script>
     <!-- browser-runtime -->
+    <script src="/dropdowns.js" defer></script>
     <script src="/playground/app.js" defer></script>
   </head>
   <body>
@@ -31,15 +32,44 @@
     <main>
       <div id="error" role="alert" hidden></div>
       <section id="play" aria-labelledby="play-heading">
-        <div class="heading">
-          <div>
-            <h1 id="play-heading">Agent playground</h1>
-            <p>See what happens when a refund agent gets interrupted.</p>
+        <div id="demo-guide" class="info-strip demo-guide" role="region" aria-labelledby="guide-step" hidden>
+          <div aria-live="polite">
+            <h3 id="guide-step" tabindex="-1">Guided demo</h3>
+            <p id="guide-copy"></p>
           </div>
-          <span class="tag"><i data-icon="flask"></i>Simulated payments</span>
+          <div class="actions">
+            <button type="button" id="guide-next" class="primary">Next step</button>
+            <button type="button" id="guide-end">End guide</button>
+          </div>
         </div>
-        <div class="panel">
-          <div class="canvas">
+        <aside class="panel info-strip" id="rewind-info" aria-labelledby="rewind-info-heading">
+          <span class="tag"><i data-icon="info"></i></span>
+          <div>
+            <h3 id="rewind-info-heading">What is Rewind?</h3>
+            <p>A pre-release check for engineering teams building agents that move money. Rewind helps reproduce payment failures and verify fixes.</p>
+          </div>
+        </aside>
+        <div class="panel split-panel" data-tone="intro">
+          <div class="split-copy">
+          <div class="heading">
+            <div class="play-heading">
+              <div>
+                <h1 id="play-heading" tabindex="-1">Agent playground</h1>
+                <p>See what happens when a refund agent gets interrupted.</p>
+              </div>
+              <button type="button" class="primary" id="guide-start"><i data-icon="play"></i>Guided demo</button>
+            </div>
+            <span class="tag"><i data-icon="flask"></i>Simulated payments</span>
+          </div>
+          <div class="summary">
+            <div aria-live="polite">
+              <h2 id="headline">Refund $50 to Maya Chen?</h2>
+              <p id="detail">The agent will crash right after the first payment.</p>
+            </div>
+            <button class="primary" id="go"><i data-icon="check"></i>Approve $50</button>
+          </div>
+          </div>
+          <div class="canvas split-desk">
             <div class="toolbar">
               <label class="picker"
                 ><i data-icon="bolt"></i
@@ -62,29 +92,27 @@
                 <i data-icon="reset"></i>
               </button>
             </div>
-            <div class="flow" id="flow">
-              <div class="station">
-                <img src="/playground/receipt.svg" alt="" /><span>Your approval</span
-                ><b id="approved">Pending</b>
+            <div class="ticket-paper">
+              <div class="ticket">
+                <div class="flow" id="flow">
+                  <div class="station">
+                    <img src="/playground/receipt.svg" alt="" /><span>Your approval</span
+                    ><b id="approved">Pending</b>
+                  </div>
+                  <div class="station">
+                    <img id="robot" src="/playground/robot.svg" alt="" /><span id="agent-label">Refund agent</span
+                    ><b id="activity">Waiting</b>
+                  </div>
+                  <div class="station">
+                    <img src="/playground/wallet.svg" alt="" /><span id="recipient">Maya’s wallet</span
+                    ><b id="paid">$0</b>
+                  </div>
+                  <div class="wire first"><i></i></div>
+                  <div class="wire second"><i></i></div>
+                </div>
+                <div class="ticket-scan" aria-hidden="true"></div>
               </div>
-              <div class="station">
-                <img id="robot" src="/playground/robot.svg" alt="" /><span id="agent-label">Refund agent</span
-                ><b id="activity">Waiting</b>
-              </div>
-              <div class="station">
-                <img src="/playground/wallet.svg" alt="" /><span id="recipient">Maya’s wallet</span
-                ><b id="paid">$0</b>
-              </div>
-              <div class="wire first"><i></i></div>
-              <div class="wire second"><i></i></div>
             </div>
-          </div>
-          <div class="summary">
-            <div aria-live="polite">
-              <h2 id="headline">Refund $50 to Maya Chen?</h2>
-              <p id="detail">The agent will crash right after the first payment.</p>
-            </div>
-            <button class="primary" id="go"><i data-icon="check"></i>Approve $50</button>
           </div>
         </div>
         <div class="below">
@@ -102,15 +130,27 @@
         <p class="foot" id="runtime"></p>
       </section>
       <section id="market" hidden aria-labelledby="market-heading">
-        <div class="heading">
-          <div>
-            <h1 id="market-heading">Marketplace</h1>
-            <p>Compare seller payouts before and after a fix using the same orders.</p>
+        <div class="panel split-panel" data-tone="intro">
+          <div class="split-copy">
+          <div class="heading">
+            <div>
+              <h1 id="market-heading">Marketplace</h1>
+              <p>Compare seller payouts before and after a fix using the same orders.</p>
+            </div>
+            <a class="button" href="/classic/?mode=market&amp;intro=0">Original sandbox</a>
           </div>
-          <a class="button" href="/classic/?mode=market&amp;intro=0">Original sandbox</a>
-        </div>
-        <div class="panel">
-          <div class="canvas">
+          <div class="summary">
+            <div aria-live="polite">
+              <h2 id="market-summary">Simulated seller payouts</h2>
+              <p id="market-description">Run the same orders through both versions.</p>
+            </div>
+            <div class="toggle" aria-label="Payout version" role="group">
+              <button data-fix="false" aria-pressed="true">Original</button
+              ><button data-fix="true" aria-pressed="false">Fixed</button>
+            </div>
+          </div>
+          </div>
+          <div class="canvas split-desk">
             <div class="toolbar">
               <label class="picker"
                 ><i data-icon="shop"></i
@@ -133,32 +173,39 @@
               ></label>
               <button id="market-run" class="primary push"><i data-icon="play"></i>Run orders</button>
             </div>
-            <div class="flow marketflow">
-              <div class="station">
-                <img src="/playground/receipt.svg" alt="" /><span>Orders</span><b id="num-orders">100</b>
+            <div class="ticket-paper">
+              <div class="ticket">
+                <div class="flow marketflow">
+                  <div class="station">
+                    <img src="/playground/receipt.svg" alt="" /><span>Orders</span><b id="num-orders">100</b>
+                  </div>
+                  <div class="station">
+                    <img src="/playground/robot.svg" alt="" /><span>Duplicate payouts</span
+                    ><b id="num-errors">—</b>
+                  </div>
+                  <div class="station">
+                    <img src="/playground/wallet.svg" alt="" /><span>Overpaid</span><b id="overpaid">—</b>
+                  </div>
+                  <div class="wire first"><i></i></div>
+                  <div class="wire second"><i></i></div>
+                </div>
+                <div class="ticket-scan" aria-hidden="true"></div>
               </div>
-              <div class="station">
-                <img src="/playground/robot.svg" alt="" /><span>Duplicate payouts</span
-                ><b id="num-errors">—</b>
-              </div>
-              <div class="station">
-                <img src="/playground/wallet.svg" alt="" /><span>Overpaid</span><b id="overpaid">—</b>
-              </div>
-              <div class="wire first"><i></i></div>
-              <div class="wire second"><i></i></div>
-            </div>
-          </div>
-          <div class="summary">
-            <div aria-live="polite">
-              <h2 id="market-summary">Simulated seller payouts</h2>
-              <p id="market-description">Run the same orders through both versions.</p>
-            </div>
-            <div class="toggle" aria-label="Payout version" role="group">
-              <button data-fix="false" aria-pressed="true">Original</button
-              ><button data-fix="true" aria-pressed="false">Fixed</button>
             </div>
           </div>
         </div>
+        <section class="panel inset comparison" aria-labelledby="market-comparison-heading">
+          <h2 id="market-comparison-heading">Before and after</h2>
+          <div class="comparison-grid" id="market-comparison" aria-live="polite"></div>
+        </section>
+        <aside class="panel info-strip" aria-labelledby="source-heading">
+          <span class="tag"><i data-icon="info"></i></span>
+          <div>
+            <h3 id="source-heading">Data source</h3>
+            <p id="market-source"></p>
+            <p>Agents, crashes and payout outcomes are simulated.</p>
+          </div>
+        </aside>
         <div class="market-bottom">
           <div class="panel inset">
             <div class="between">
@@ -177,18 +224,12 @@
           </div>
           <div class="panel inset" id="order-detail" aria-live="polite"></div>
         </div>
-        <p class="foot">
-          Seller payouts are simulated in your browser. Invoice samples from
-          <a href="https://doi.org/10.24432/C5CG6D" target="_blank" rel="noreferrer"
-            >Chen, D. (2012). Online Retail II. UCI</a
-          >
-          · CC BY 4.0. <a href="/classic/">Classic demo</a>
-        </p>
+        <p class="foot"><a href="/classic/">Classic demo</a></p>
       </section>
       <section id="results" hidden aria-labelledby="results-heading">
         <div class="heading">
           <div>
-            <h1 id="results-heading">Test results</h1>
+            <h1 id="results-heading" tabindex="-1">Test results</h1>
             <p>Check one normal refund and four ways a refund can go wrong.</p>
           </div>
           <button id="import" class="button"><i data-icon="upload"></i>Open saved run</button
@@ -202,6 +243,10 @@
             </div>
             <button id="suite-run" class="primary push"><i data-icon="play"></i>Run 5 checks</button>
           </div>
+          <section class="comparison results-comparison" aria-labelledby="test-comparison-heading">
+            <h2 id="test-comparison-heading">Before and after</h2>
+            <div id="test-comparison" aria-live="polite"></div>
+          </section>
           <div id="report-head" aria-live="polite"></div>
           <div id="checks"></div>
           <div class="report-foot">

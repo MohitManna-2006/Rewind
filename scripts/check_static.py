@@ -9,8 +9,8 @@ from urllib.parse import urljoin, urlsplit
 
 ROOT = "https://example.github.io/Rewind/"
 PUBLIC = {
-    "index.html", "marketplace.js", "retail-fixture.js",
-    "classic/index.html", "classic/marketplace.js", "classic/retail-fixture.js",
+    "index.html", "marketplace.js", "retail-fixture.js", "dropdowns.js",
+    "classic/index.html", "classic/marketplace.js", "classic/retail-fixture.js", "classic/dropdowns.js",
     *("playground/" + name for name in (
         "mark.svg", "receipt.svg", "robot.svg", "wallet.svg", "styles.css",
         "rewind-engine.js", "check.js", "scenarios.js", "offline.js", "app.js",

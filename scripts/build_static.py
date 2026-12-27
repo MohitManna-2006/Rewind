@@ -23,7 +23,7 @@ def build(dest, *, demo_only=False):
         copyfile(ROOT / "playground/rewind-sdk.zip", ui / "rewind-sdk.zip")
     for path in ("rules.js", "scenarios.js", "check.js", "refund.js"):
         copyfile(ROOT / "crashtest" / path, ui / path)
-    for path in ("marketplace.js", "retail-fixture.js"):
+    for path in ("marketplace.js", "retail-fixture.js", "dropdowns.js"):
         copyfile(ROOT / path, dest / path)
         copyfile(ROOT / path, classic / path)
     source = (ROOT / "index.html").read_text()
