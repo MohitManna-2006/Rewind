@@ -22,6 +22,25 @@ Open [the playground](http://127.0.0.1:4310/). Leave **Crash after payment** sel
 
 ## Host a demo
 
+### GitHub Pages
+
+In **Settings → Pages → Build and deployment**, choose **GitHub Actions** as the source. A repository owner or maintainer needs to do this once. Check [GitHub's plan requirements](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site) for private repositories. Treat the deployed site and all its browser files as public.
+
+The [Rewind workflow](.github/workflows/rewind.yml) builds and validates the browser demo after the refund checks. Only a passing push to the current `main` commit or a manual run on `main` can publish. Other branches and pull requests can test the build without changing the site. If Pages is unavailable or set to branch publishing, the run summary explains why publication was skipped.
+
+If Pages was enabled after the last push, choose **Actions → Rewind → Run workflow** on `main`. On success, open the URL from **Publish to GitHub Pages**. For this repository the default path is `/Rewind/`. No Render hook or personal access token is needed.
+
+The public build includes the playground, Marketplace, classic simulator and test results. The SDK archive, Node server and saved reports stay out of the published files. To preview the same build locally, run these commands and open [the project path](http://127.0.0.1:8000/Rewind/).
+
+```sh
+preview="$(mktemp -d)"
+python3 scripts/build_static.py --demo-only "$preview/Rewind"
+python3 scripts/check_static.py "$preview/Rewind"
+python3 -m http.server 8000 --bind 127.0.0.1 --directory "$preview"
+```
+
+### Other hosting options
+
 To try the standalone browser demo, run `python3 scripts/build_static.py` and serve the generated `dist/` folder. To preview it locally, run `python3 -m http.server 8000 --bind 127.0.0.1 --directory dist`. This version includes the downloadable test kit and runs the same scripted agent and checker in the browser. It terminates and restarts a worker, simulates reply loss and keeps the ledger in the current tab. The Node version kills a process and drops an HTTP connection. Neither demo calls a live model.
 
 For a Node service use `python3 scripts/package_sdk.py` as the build command and `node crashtest/cli.js serve` as the start command. Set `REWIND_PUBLIC_HOSTS` to the public hostnames separated by commas, serve over HTTPS and preserve the Host and Origin headers. Render's default external hostname and PORT are detected automatically. Use one instance because sessions and reports are in memory. The browser API only offers the bundled agents. It never accepts visitor-supplied commands. Health checks can use `/healthz`. Sessions expire after 30 minutes of inactivity.
