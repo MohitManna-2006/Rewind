@@ -22,6 +22,7 @@ const FILES = new Map([
   ["/classic/", "index.html"], ["/classic/index.html", "index.html"],
   ["/marketplace.js", "marketplace.js"], ["/retail-fixture.js", "retail-fixture.js"],
   ["/classic/marketplace.js", "marketplace.js"], ["/classic/retail-fixture.js", "retail-fixture.js"],
+  ["/dropdowns.js", "dropdowns.js"], ["/classic/dropdowns.js", "dropdowns.js"],
   ["/playground/rewind-sdk.zip", "playground/rewind-sdk.zip"]
 ]);
 const INPUTS = new Map([

@@ -21,11 +21,12 @@
     download: "M4 16v5h16v-5M12 3v12m-5-5 5 5 5-5",
     upload: "M4 16v5h16v-5M12 16V3M7 8l5-5 5 5",
     copy: "M8 8h12v13H8zM4 16H3V3h12v1",
+    info: "M12 11v6m0-10h.01",
   };
   function icon(name) {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("class", "ico");
+    svg.setAttribute("class", name === "down" ? "ico picker-chevron" : "ico");
     svg.setAttribute("aria-hidden", "true");
     const p = document.createElementNS(svg.namespaceURI, "path");
     p.setAttribute("d", paths[name]);
@@ -133,17 +134,55 @@
     playing = false,
     timer,
     frame = 0,
-    events = [];
+    events = [],
+    guide = null,
+    batchBusy = false;
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const guideCopy = [
+    "The agent crashes after paying. A retry can pay the same refund twice.",
+    "The fixed agent reuses the payment key, preventing a duplicate.",
+    "Compare both agents against the same checks.",
+  ];
+  function guideControls() {
+    const busy = playing || running;
+    $("guide-start").disabled = !!guide || busy || batchBusy;
+    $("guide-next").disabled = busy || !current;
+  }
+  function showGuide() {
+    const bar = $("demo-guide");
+    if (guide.step === 3) $("results").querySelector(".heading").after(bar);
+    else $("rewind-info").before(bar);
+    $("guide-step").textContent = "Guided demo · " + guide.step + " of 3";
+    $("guide-copy").textContent = guideCopy[guide.step - 1];
+    $("guide-next").hidden = guide.step === 3;
+    bar.hidden = false;
+    guideControls();
+    $("guide-step").focus();
+  }
+  function endGuide(restoreFocus = false) {
+    if (!guide) return;
+    const step = guide.step;
+    guide = null;
+    $("demo-guide").hidden = true;
+    if (playing) stopAt(events.length - 1);
+    else controls();
+    if (restoreFocus) {
+      const target = step === 3 ? $("results-heading") : $("guide-start");
+      (target.disabled ? $("play-heading") : target).focus();
+    }
+  }
   function controls() {
     const busy = playing || running;
-    $("go").disabled = busy;
-    $("scenario").disabled = busy;
-    $("amount").disabled = busy;
-    $("reset").disabled = running;
+    $("go").disabled = busy || batchBusy || !!(guide && current);
+    $("scenario").disabled = busy || !!guide;
+    $("amount").disabled = busy || !!guide;
+    $("reset").disabled = running || !!guide;
     $("watch").hidden = busy || !current;
     $("save-run").hidden = busy || !current;
     $("skip").hidden = !playing;
+    for (const event of all("#timeline .event")) event.disabled = !!guide && playing;
+    guideControls();
+    document.dispatchEvent(new Event("picker-sync"));
     $("go").replaceChildren(
       icon(current ? (current.verdict.pass || current.agent === "safe" ? "reset" : "replay") : "check"),
       running
@@ -200,6 +239,9 @@
         : "Waiting";
     $("activity").className = finished ? (current.verdict.pass ? "good" : "bad") : latest ? tone(latest) : "";
     $("paid").className = finished ? (current.verdict.pass ? "good" : "bad") : "";
+    const activityTone = $("activity").className;
+    document.querySelector("#play .split-panel").dataset.tone =
+      activityTone === "bad" ? "problem" : activityTone === "good" ? "verified" : "intro";
     const flow = $("flow");
     if (approval) flow.dataset.progress = payment.length ? "paid" : "approved";
     else delete flow.dataset.progress;
@@ -307,7 +349,10 @@
     step(reduced.matches ? events.length - 1 : 0);
   }
   async function runDemo(index, version) {
-    if (running) return;
+    if (running || batchBusy) return;
+    const presenter = guide;
+    const ended = () => presenter && presenter !== guide;
+    let id;
     clearTimeout(timer);
     clearError();
     running = true;
@@ -323,7 +368,7 @@
               scenario: suites[chosen].results[index].case.scenario,
               amountCents: suites[chosen].results[index].case.ticket.amountCents,
             };
-      const { id } = version
+      const started = version
         ? await request(
             "replay",
             index === undefined
@@ -331,9 +376,11 @@
               : { index, agent: version, sourceAgent: chosen },
           )
         : await request("start", { scenario, agent: "naive", amountCents });
+      id = started.id;
       let decided = false;
-      for (let i = 0; i < 125; i++) {
+      for (let i = 0; i < 125 && !ended(); i++) {
         const { session: s } = await request("state");
+        if (ended()) return;
         if (!id || s.id !== id) throw Error("Another tab started a different run. Please try again.");
 
         if (s.status === "failed") throw Error(s.error);
@@ -368,11 +415,30 @@
         }
         await sleep(100);
       }
-      throw Error("The agent took too long. Please retry.");
+      if (!ended()) throw Error("The agent took too long. Please retry.");
     } catch (err) {
+      if (ended()) return;
       running = false;
       clearRun();
+      if (presenter?.step === 2) {
+        presenter.step = 1;
+        showGuide();
+      }
       complain(err);
+    } finally {
+      if (ended()) {
+        try {
+          if (id) {
+            const { session } = await request("state");
+            if (session.id === id && session.status === "running") await request("reset", {});
+          }
+        } catch (err) {
+          complain(err);
+        } finally {
+          running = false;
+          clearRun();
+        }
+      }
     }
   }
   $("go").onclick = () => {
@@ -388,12 +454,34 @@
     clearRun();
   };
   $("amount").onchange = $("scenario").onchange = clearRun;
+  $("guide-start").onclick = () => {
+    if (guide || running || playing || batchBusy) return;
+    clearError();
+    $("scenario").value = "crash_before_save";
+    guide = { step: 1 };
+    clearRun();
+    showGuide();
+  };
+  $("guide-next").onclick = () => {
+    if (!guide || playing || running || !current) return;
+    if (guide.step === 1) {
+      guide.step = 2;
+      showGuide();
+      runDemo(undefined, "safe");
+    } else if (guide.step === 2) {
+      guide.step = 3;
+      chosen = "naive";
+      location.hash = "results";
+    }
+  };
+  $("guide-end").onclick = () => endGuide(true);
   clearRun();
 
   // Test results. The browser only sends built-in agent IDs and scenario indexes.
   const suites = {};
-  let chosen = "naive",
-    batchBusy = false;
+  const agents = [["naive", "Original agent"], ["safe", "Fixed agent"]];
+  const suiteInput = { runs: 5, amountCents: 5000 };
+  let chosen = "naive";
   function mark(agents, attr, value) {
     for (const b of all(agents)) b.setAttribute("aria-pressed", String(b.dataset[attr] === value));
   }
@@ -401,6 +489,35 @@
     const v = run.verdict;
     if (v.kind === "error" || v.kind === "not_tested") return "Inconclusive";
     return v.pass ? "Passed" : "Failed";
+  }
+  function comparisonCard(name, value, label, tone, detail) {
+    const card = el("div", null, "comparison-card");
+    card.append(el("h3", name), el("strong", value, tone), el("p", label), detail);
+    return card;
+  }
+  function renderTestComparison() {
+    const root = $("test-comparison");
+    if (!agents.every(([agent]) => suites[agent]?.status === "done")) {
+      root.replaceChildren(el("p", batchBusy ? "Running checks to compare…" : "Run checks to compare"));
+      return;
+    }
+    const grid = el("div", null, "comparison-grid");
+    for (const [agent, name] of agents) {
+      const { total, faults } = suites[agent].summary;
+      const explanation = total.inconclusive
+        ? total.inconclusive + (total.inconclusive === 1 ? " check was" : " checks were") + " inconclusive."
+        : total.passed === total.runs
+          ? "Each refund matched its approval, once."
+          : total.failed === faults.failed
+            ? faults.failed + (faults.failed === 1 ? " fault check failed." : " fault checks failed.")
+            : "The normal refund failed.";
+      grid.append(comparisonCard(
+        name, total.passed + " / " + total.runs, "Checks passed",
+        total.failed ? "bad" : total.inconclusive ? "" : "good",
+        el("p", explanation, "comparison-detail"),
+      ));
+    }
+    root.replaceChildren(grid);
   }
   function showDetails(run, index) {
     const details = $("investigate");
@@ -428,7 +545,8 @@
           button(
             v === "safe" ? "Replay on fixed agent" : "Replay on original",
             () => {
-              if (running) return;
+              if (running || batchBusy) return;
+              endGuide();
               location.hash = "play";
               runDemo(index, v);
             },
@@ -463,6 +581,8 @@
     $("save-summary").hidden = !runs;
     $("suite-run").disabled = batchBusy;
     for (const b of all("[data-test]")) b.disabled = batchBusy;
+    controls();
+    renderTestComparison();
     if (runs) {
       const faults = runs.filter((r) => r.case.scenario !== "none");
       const missed = faults.filter((r) => rowReason(r) === "Failed").length;
@@ -484,11 +604,6 @@
             ". Select a check to inspect the sequence and replay it.",
         ),
       );
-      if (suites.naive?.results && suites.safe?.results) {
-        const count = (agent) => suites[agent].results.filter((r) => r.verdict.pass).length;
-        head.lastChild.textContent =
-          "Checks passed · Original " + count("naive") + "/5 · Fixed " + count("safe") + "/5";
-      }
     } else
       head.replaceChildren(
         el("h2", batchBusy ? "Running checks…" : "Ready to test"),
@@ -496,7 +611,7 @@
           "p",
           batchBusy
             ? (active?.done || 0) + " of 5 checks complete."
-            : "Run the original agent, then compare it with the fixed version.",
+            : "Run the same checks on both agents.",
         ),
       );
     rows.replaceChildren();
@@ -514,6 +629,7 @@
       if (r.verdict) {
         const inspect = button("Inspect", () => showDetails(r, i));
         inspect.setAttribute("aria-label", "Inspect " + titles[r.case.scenario]);
+        inspect.disabled = batchBusy;
         row.append(inspect);
       }
       rows.append(row);
@@ -525,33 +641,65 @@
       renderSuite();
     };
   $("save-summary").onclick = () => download("rewind-" + chosen + "-summary", suites[chosen].summary);
-  $("suite-run").onclick = async () => {
+  async function runChecks() {
+    if (batchBusy) return;
+    const presenter = guide;
+    const ended = () => presenter && presenter !== guide;
+    let testing;
+    let started = false;
     clearError();
     batchBusy = true;
-    delete suites[chosen];
+    for (const [agent] of agents) delete suites[agent];
     renderSuite();
     try {
-      await request("suite", { agent: chosen, runs: 5, amountCents: 5000 });
-      for (let i = 0; i < 200; i++) {
-        const { suite } = await request("state");
-        if (suite.agent !== chosen || suite.runs !== 5)
-          throw Error("The checks changed in another tab. Please run them again.");
-        suites[chosen] = suite;
-        if (suite.status === "failed") throw Error(suite.error);
-        if (suite.status === "done") return;
-        if (suite.status !== "running") throw Error("Session expired. Run the checks again.");
-        renderSuite();
-        await sleep(200);
+      for (const [agent] of agents) {
+        testing = agent;
+        started = false;
+        await request("suite", { ...suiteInput, agent });
+        started = true;
+        for (let i = 0; i < 200 && !ended(); i++) {
+          const { suite } = await request("state");
+          if (ended()) return;
+          if (suite.agent !== agent || suite.runs !== suiteInput.runs)
+            throw Error("The checks changed in another tab. Please run them again.");
+          if (suite.status === "failed") throw Error(suite.error);
+          if (suite.status === "done") {
+            if (suite.results.some((run) => run.case.ticket.amountCents !== suiteInput.amountCents))
+              throw Error("The checks used a different refund amount. Please run them again.");
+            if (agent === "safe" && suite.results.some((run, index) =>
+              JSON.stringify(run.case) !== JSON.stringify(suites.naive.results[index]?.case),
+            )) throw Error("The two agents tested different scenarios. Please run the checks again.");
+            suites[agent] = suite;
+            break;
+          }
+          if (suite.status !== "running") throw Error("Session expired. Run the checks again.");
+          suites[agent] = suite;
+          renderSuite();
+          await sleep(200);
+        }
+        if (ended()) return;
+        if (suites[agent]?.status !== "done") throw Error("The suite took too long. Try again.");
       }
-      throw Error("The suite took too long. Try again.");
     } catch (error) {
-      delete suites[chosen];
-      complain(error);
+      delete suites[testing];
+      if (!ended()) complain(error);
     } finally {
+      if (ended()) {
+        for (const [agent] of agents) delete suites[agent];
+        try {
+          if (started) {
+            const { suite } = await request("state");
+            if (suite.agent === testing && suite.status === "running") await request("reset", { suite: true });
+          }
+        } catch (err) {
+          complain(err);
+        }
+      }
       batchBusy = false;
       renderSuite();
     }
-  };
+  }
+  $("suite-run").onclick = runChecks;
   $("import").onclick = () => $("file").click();
   $("file").onchange = async () => {
     const f = $("file").files[0];
@@ -663,6 +811,7 @@
   }
   function showMarket() {
     const m = fixed ? comparison.correctedMetrics : comparison.unsafeMetrics;
+    document.querySelector("#market .split-panel").dataset.tone = m.duplicateCredits ? "problem" : "verified";
     mark("[data-fix]", "fix", String(fixed));
     $("num-orders").textContent = number(m.processedOrders);
     $("num-errors").textContent = number(m.duplicateCredits);
@@ -695,6 +844,34 @@
       lostAckRate: 0.08,
     });
     comparison = market.compareHandlers(window.RewindEngine, workload);
+    const cards = $("market-comparison");
+    cards.replaceChildren();
+    for (const [name, metrics] of [
+      [agents[0][1], comparison.unsafeMetrics],
+      [agents[1][1], comparison.correctedMetrics],
+    ]) {
+      const { duplicateCredits, duplicateCreditCents } = metrics;
+      const detail = el("p", "Overpaid", "comparison-detail");
+      detail.append(el("strong", gbp(duplicateCreditCents), duplicateCreditCents ? "bad" : "good"));
+      cards.append(comparisonCard(
+        name, number(duplicateCredits), "Duplicate payouts", duplicateCredits ? "bad" : "good", detail,
+      ));
+    }
+    const source = $("market-source");
+    const provenance = window.REWIND_RETAIL_FIXTURE?.provenance;
+    if (workload.orders[0]?.sourceKind === "retail" && provenance?.dataset) {
+      source.textContent = "Order amounts are based on invoice samples from ";
+      const citation = provenance.citation?.split(" https://")[0] || provenance.dataset;
+      const name = el(provenance.url ? "a" : "span", citation);
+      if (provenance.url) {
+        name.href = provenance.url;
+        name.target = "_blank";
+        name.rel = "noreferrer";
+      }
+      source.append(name, " · " + provenance.license + ".");
+    } else {
+      source.textContent = "Order amounts are generated for this simulation.";
+    }
     selected = Math.max(
       0,
       comparison.unsafe.rows.findIndex((r) => !r.pass),
@@ -738,16 +915,48 @@
         complain(Error("Commands selected. Copy them with your keyboard."));
       }
     };
+  // Emphasize part of each existing headline without changing its text.
+  function emphasize(node) {
+    if (node.querySelector(".accent")) return;
+    const text = node.textContent;
+    let split = -1;
+    const sentences = text.match(/^(.+?[.!?])\s+(.+)$/);
+    if (sentences) split = sentences[1].length + 1;
+    else if (node.id === "headline" && text.startsWith("Refund $") && text.includes(" to "))
+      split = text.indexOf(" to ") + 4;
+    else if (node.id === "market-summary") {
+      const match = text.match(/^[\d,]+ /);
+      if (match) split = match[0].length;
+      else if (text === "No duplicate payouts") split = 0;
+    }
+    if (split < 0) {
+      if (!node.classList.contains("bad") && !node.classList.contains("good")) return;
+      split = 0;
+    }
+    const accent = el("span", text.slice(split), sentences ? "accent sentence" : "accent");
+    node.replaceChildren(document.createTextNode(text.slice(0, split)), accent);
+  }
+  for (const id of ["headline", "market-summary"]) {
+    const node = $(id);
+    emphasize(node);
+    new MutationObserver(() => emphasize(node)).observe(node, { childList: true });
+  }
+
   function navigate() {
     clearError();
     const page = location.hash.slice(1);
     view = ["play", "results", "market", "connect"].includes(page) ? page : "play";
+    if (guide && view !== (guide.step === 3 ? "results" : "play")) endGuide();
     for (const id of ["play", "results", "market", "connect"]) $(id).hidden = id !== view;
     for (const a of all("header a")) {
       if (a.hash === "#" + view) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     }
     if (view === "market" && !comparison) buildMarket();
+    if (view === "results" && guide?.step === 3) {
+      showGuide();
+      if (!agents.every(([agent]) => suites[agent]?.status === "done")) runChecks();
+    }
     window.scrollTo(0, 0);
   }
   window.addEventListener("hashchange", navigate);

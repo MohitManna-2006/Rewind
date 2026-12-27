@@ -181,5 +181,6 @@ $("suite-run").onclick = act(() => post("/api/suite", { agent: $("agent").value,
 $("report").onclick = act(async () => { const s = await (await fetch("/api/state")).json(); window.open("/report?agent=" + s.suite.agent); });
 poll();
 </script>
+<script src="/dropdowns.js" defer></script>
 </body>
 </html>
