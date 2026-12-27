@@ -2,9 +2,31 @@
 """Package the standalone worker-based demonstration. No runtime server or build dependencies."""
 import argparse
 import re
+from hashlib import sha256
 from pathlib import Path
 from shutil import copyfile
 from package_sdk import ROOT, main as package_sdk
+
+
+ASSET_SUFFIXES = (".css", ".js", ".svg", ".zip")
+
+
+def asset_version(path):
+    return sha256(path.read_bytes()).hexdigest()[:16]
+
+
+def versioned_asset(directory, link):
+    return f"{link}?v={asset_version(directory / link)}"
+
+
+def version_html_assets(directory, html):
+    def version_link(match):
+        link = match[2]
+        if link.endswith(ASSET_SUFFIXES) and ":" not in link and not link.startswith(("/", "#")):
+            link = versioned_asset(directory, link)
+        return f'{match[1]}{link}"'
+
+    return re.sub(r'(\b(?:href|src)=")([^"]+)"', version_link, html)
 
 
 def build(dest, *, demo_only=False):
@@ -31,7 +53,21 @@ def build(dest, *, demo_only=False):
     if not engine:
         raise ValueError("Missing Rewind simulation engine")
     (ui / "rewind-engine.js").write_text(engine.group(1))
-    (classic / "index.html").write_text(source)
+    # Version dependencies before the scripts that reference them. A worker
+    # change then also invalidates the cached script that launches it.
+    worker = ui / "worker.js"
+    worker.write_text(re.sub(
+        r'"(\./[^"]+\.js)"',
+        lambda match: f'"{versioned_asset(ui, match[1])}"',
+        worker.read_text(),
+    ))
+    offline = ui / "offline.js"
+    worker_link = "./playground/worker.js"
+    offline.write_text(offline.read_text().replace(
+        f'new Worker("{worker_link}")',
+        f'new Worker("{versioned_asset(dest, worker_link)}")',
+    ))
+    (classic / "index.html").write_text(version_html_assets(classic, source))
     html = (ROOT / "playground/index.html").read_text()
     if demo_only:
         html = re.sub(r"<!-- kit-only -->.*?<!-- end-kit -->", "", html, flags=re.S)
@@ -44,7 +80,7 @@ def build(dest, *, demo_only=False):
                         for name in ("check", "scenarios", "offline"))
     # Keep assets relative so the standalone demo also works in a subdirectory.
     html = re.sub(r'(\b(?:href|src)=")/(?!/)', r'\1./', html.replace(marker, scripts))
-    (dest / "index.html").write_text(html)
+    (dest / "index.html").write_text(version_html_assets(dest, html))
     print(f"Static playground ready at {dest}")
 
 

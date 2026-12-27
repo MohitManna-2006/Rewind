@@ -6,6 +6,8 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
+from build_static import ASSET_SUFFIXES, asset_version
+
 
 ROOT = "https://example.github.io/Rewind/"
 PUBLIC = {
@@ -19,21 +21,25 @@ PUBLIC = {
 }
 
 
-def resolve(page, link):
+def resolve(dest, page, link):
     url = urljoin(ROOT + page, link)
     if not url.startswith(ROOT):
         raise ValueError(f"{page} links outside /Rewind/: {link}")
-    target = urlsplit(url[len(ROOT):]).path
+    parts = urlsplit(url[len(ROOT):])
+    target = parts.path
     if not target or target.endswith("/"):
         target += "index.html"
     if target not in PUBLIC:
         raise ValueError(f"Broken link in {page}: {link}")
+    if target.endswith(ASSET_SUFFIXES) and parts.query != f"v={asset_version(dest / target)}":
+        raise ValueError(f"Missing or stale asset version in {page}: {link}")
     return target
 
 
 class Links(HTMLParser):
-    def __init__(self, page):
+    def __init__(self, dest, page):
         super().__init__()
+        self.dest = dest
         self.page = page
         self.targets = set()
 
@@ -43,7 +49,7 @@ class Links(HTMLParser):
                 continue
             if tag == "a" and link.startswith("https://"):
                 continue
-            self.targets.add(resolve(self.page, link))
+            self.targets.add(resolve(self.dest, self.page, link))
 
 
 def check(dest):
@@ -64,7 +70,7 @@ def check(dest):
 
     linked = {"index.html"}
     for page in ("index.html", "classic/index.html"):
-        links = Links(page)
+        links = Links(dest, page)
         links.feed((dest / page).read_text())
         linked.update(links.targets)
 
@@ -72,10 +78,10 @@ def check(dest):
     offline = (dest / "playground/offline.js").read_text()
     worker = (dest / "playground/worker.js").read_text()
     for link in re.findall(r"""new Worker\(\s*["']([^"']+)["']""", offline):
-        linked.add(resolve("index.html", link))
+        linked.add(resolve(dest, "index.html", link))
     for args in re.findall(r"importScripts\(([^)]*)\)", worker):
         for link in re.findall(r"""["']([^"']+)["']""", args):
-            linked.add(resolve("playground/worker.js", link))
+            linked.add(resolve(dest, "playground/worker.js", link))
     if linked != PUBLIC:
         raise ValueError(f"Unreferenced public files: {sorted(PUBLIC - linked)}")
     print(f"Verified {len(files)} public demo files and their links under /Rewind/")
