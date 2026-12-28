@@ -21,7 +21,7 @@ from rewind import (
     evaluate_refund,
 )
 from rewind.agent import GroqRefundAgent, LiveAgentError
-from rewind.evidence import build_policy_evidence
+from rewind.evidence import build_policy_evidence, build_policy_transition
 from rewind.live import LiveRecommendation, RecommendationReceipt, review_reason
 from rewind.models import Decision
 from rewind.policy import format_usd
@@ -181,6 +181,9 @@ def evaluate_request(data: dict, receipts: RecommendationReceipt) -> tuple[int, 
         "changed": changed,
         "shadow": evaluate_shadow_suite(SHADOW_CASES, draft),
     }
+    if changed:
+        previous = decision_payload(active, merchant["id"])["evidence"]
+        result["transition"] = build_policy_transition(previous, result["evidence"])
     receipt = data.get("live_receipt")
     if receipt is not None:
         try:

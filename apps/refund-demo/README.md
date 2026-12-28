@@ -19,6 +19,12 @@ Open [the presentation view](http://127.0.0.1:8000/?presentation=1). It opens th
 - **60–80s:** Open **Evidence**. The independently evaluated rows share one decision identity. Verified facts retain the same content identity while the approved policy and resulting decision change. The JSON receipt is copyable.
 - **80–90s:** If asked about exceptions, set the review threshold below $10 to show the review hold, then reset. No actual money moves.
 
+After applying an edit, **Evidence** also displays a before/after comparison of the two evaluated versions. **Copy policy change** returns both scoped receipts, each unchanged example offer, each prior and current outcome, the number of financial outcomes that changed, and a SHA-256 identity for the complete comparison. A threshold edit that does not alter the decision is reported as zero changed outcomes; a review hold is never counted as a $0 payment. The offline presentation deliberately hides unavailable live buttons and makes the fixture complaint read-only, so the demonstration is fully functional rather than a screen full of disabled controls.
+
+A copied local JSON receipt can be verified independently using the importable Python functions `rewind.evidence.verify_policy_evidence(receipt)` or `rewind.evidence.verify_policy_transition(receipt)`. They re-evaluate the stated facts and both policies, not merely recompute the submitted digest. A rehashed but incorrect monetary decision fails replay. This is reproducibility evidence, not external authentication or proof of actual merchant ground truth.
+
+In technical details, **Shadow mode** shows money mismatches separately from review mismatches. **Copy simulated report** exports the selected merchant, active policy identity, synthetic cases and computed aggregate totals. Nothing is paid, and review cases are not assigned fictitious dollar losses.
+
 The fixed examples demonstrate the deterministic financial rule, not observed model accuracy or production leakage. The receipt's SHA-256 identities bind the sandbox facts, merchant policy and outcome; they are not signatures or claims of production-grade audit integrity. A live classification can conservatively require review, but it cannot set the authorized amount. Keep optional live inference for questions rather than making the rehearsed flow depend on it.
 
 ## Enable live AI

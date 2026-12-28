@@ -55,18 +55,31 @@ def evaluate_shadow_case(case: ShadowCase, policy: MerchantPolicy) -> dict:
 
     delta_cents: int | None = None
     if decision.status == "needs_review":
-        if proposed is None or case.agent_escalated:
+        if proposed is None and case.agent_escalated:
             kind = "match"
             mismatch = False
             status_label = "Match · Needs review"
-            discrepancy_summary = "Simulated agent and policy both routed this case to human review."
+            discrepancy_summary = "Simulated agent and policy both explicitly routed this case to human review."
         else:
             kind = "review_mismatch"
             mismatch = True
             status_label = "Policy mismatch · Review"
-            discrepancy_summary = (
-                f"Simulated agent proposed {proposed_label}, but policy v{policy.version} requires human review."
-            )
+            if proposed is None:
+                discrepancy_summary = (
+                    f"Policy v{policy.version} requires human review, but the simulated agent did not explicitly escalate."
+                )
+            else:
+                discrepancy_summary = (
+                    f"Simulated agent proposed {proposed_label}, but policy v{policy.version} requires human review."
+                )
+    elif case.agent_escalated:
+        kind = "review_mismatch"
+        mismatch = True
+        status_label = "Policy mismatch · Review"
+        discrepancy_summary = (
+            f"Simulated agent escalated, while policy v{policy.version} authorizes {authorized_label}. "
+            "This is a routing discrepancy, not a measured monetary loss."
+        )
     elif proposed is None:
         kind = "missing_proposal"
         mismatch = True

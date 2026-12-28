@@ -1,9 +1,11 @@
 import unittest
+from copy import deepcopy
 from dataclasses import replace
 from decimal import Decimal, ROUND_HALF_UP
 
 from rewind import AgentProposal, MerchantPolicy, TrustedOrder, VerifiedIssue, evaluate_refund
-from rewind.evidence import build_policy_evidence, canonical_sha256
+from rewind.evidence import (build_policy_evidence, build_policy_transition, canonical_sha256,
+                             replay_policy_evidence, verify_policy_evidence, verify_policy_transition)
 
 
 class DecisionEvidenceTests(unittest.TestCase):
@@ -60,6 +62,71 @@ class DecisionEvidenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_policy_evidence(merchant_id="demo-kitchen", order=self.order, issue=self.issue,
                                   policy=self.policy, decisions=[first], offers=[])
+
+    def test_transition_is_exact_replay_of_both_policy_versions(self):
+        old = self.receipt()
+        new = self.receipt(policy=MerchantPolicy(73, 2500, 2))
+        transition = build_policy_transition(old, new)
+        self.assertEqual(transition["before"], old)
+        self.assertEqual(transition["after"], new)
+        self.assertEqual(transition["changed_outcomes"], 3)
+        self.assertTrue(transition["facts_unchanged"])
+        self.assertTrue(transition["offers_unchanged"])
+        self.assertEqual(transition["model_calls"], 0)
+        self.assertEqual(transition["payment_calls"], 0)
+        for row in transition["cases"]:
+            self.assertEqual(row["before"]["authorized_cents"], 1000)
+            self.assertEqual(row["after"]["authorized_cents"], 730)
+        checksum = transition.pop("transition_sha256")
+        self.assertEqual(checksum, canonical_sha256(transition))
+
+    def test_transition_distinguishes_rule_edits_from_financial_changes(self):
+        original = self.receipt(policy=MerchantPolicy(73, 2500, 2))
+        equivalent = self.receipt(policy=MerchantPolicy(73, 1000, 3))
+        held = self.receipt(policy=MerchantPolicy(73, 999, 4))
+        self.assertEqual(build_policy_transition(original, equivalent)["changed_outcomes"], 0)
+        blocked = build_policy_transition(equivalent, held)
+        self.assertEqual(blocked["changed_outcomes"], 3)
+        self.assertTrue(all(row["after"] == {"status": "needs_review", "authorized_cents": None}
+                            for row in blocked["cases"]))
+
+    def test_transition_rejects_cross_merchant_and_nonmatching_case_inputs(self):
+        old = self.receipt()
+        for incompatible in (
+            self.receipt(policy=MerchantPolicy(73, 2500, 2), merchant="mealkit-co"),
+            self.receipt(policy=MerchantPolicy(73, 2500, 3)),
+            self.receipt(policy=MerchantPolicy(73, 2500, 2), order=replace(self.order, net_item_cents=1001)),
+            self.receipt(policy=MerchantPolicy(73, 2500, 2), offers=[400, 500, 999]),
+            self.receipt(policy=MerchantPolicy(73, 2500, 2), offers=[400, 500]),
+        ):
+            with self.assertRaises(ValueError):
+                build_policy_transition(old, incompatible)
+
+    def test_detached_receipt_replays_and_altered_money_is_rejected_even_if_rehashed(self):
+        old = self.receipt()
+        new = self.receipt(policy=MerchantPolicy(73, 2500, 2))
+        transition = build_policy_transition(old, new)
+        self.assertEqual(replay_policy_evidence(new), new)
+        self.assertTrue(verify_policy_evidence(new))
+        self.assertTrue(verify_policy_transition(transition))
+        changed = deepcopy(new)
+        for case in changed["cases"]:
+            case["decision"]["authorized_cents"] = 731
+            case["decision_sha256"] = canonical_sha256({
+                "schema": changed["schema"], "facts_sha256": changed["facts_sha256"],
+                "policy_sha256": changed["policy_sha256"], "decision": case["decision"],
+            })
+        self.assertFalse(verify_policy_evidence(changed))
+        altered = build_policy_transition(old, changed)
+        self.assertFalse(verify_policy_transition(altered))
+        altered_summary = deepcopy(transition)
+        altered_summary["changed_outcomes"] = 0
+        altered_summary["transition_sha256"] = canonical_sha256({
+            key: value for key, value in altered_summary.items() if key != "transition_sha256"
+        })
+        self.assertFalse(verify_policy_transition(altered_summary))
+        self.assertFalse(verify_policy_evidence({"schema": "wrong"}))
+        self.assertFalse(verify_policy_transition(None))
 
     def test_all_percentages_match_independent_decimal_oracle_and_keep_proposals_display_only(self):
         # Every percentage Tim can choose, several cents-level rounding boundaries,

@@ -1,8 +1,9 @@
 import unittest
+from dataclasses import replace
 from pathlib import Path
 
 from rewind import MerchantPolicy
-from rewind.shadow import evaluate_shadow_suite, load_shadow_cases
+from rewind.shadow import evaluate_shadow_case, evaluate_shadow_suite, load_shadow_cases
 
 FIXTURE_PATH = Path(__file__).resolve().parent.parent / "data" / "shadow_fixtures.json"
 
@@ -48,3 +49,17 @@ class ShadowModeTests(unittest.TestCase):
         by_id = {case["id"]: case for case in suite["cases"]}
         self.assertEqual(by_id["SHD-101"]["discrepancy_kind"], "overpayment")
         self.assertEqual(by_id["SHD-103"]["discrepancy_kind"], "match")
+
+    def test_review_requires_explicit_routing_and_not_a_money_proposal(self):
+        policy = MerchantPolicy(100, 2500, 1)
+        review = self.cases[-1]
+        missed = evaluate_shadow_case(replace(review, agent_escalated=False), policy)
+        conflicting = evaluate_shadow_case(replace(review, agent_proposed_cents=500), policy)
+        for row in (missed, conflicting):
+            self.assertEqual(row["discrepancy_kind"], "review_mismatch")
+            self.assertTrue(row["mismatch"])
+            self.assertIsNone(row["delta_cents"])
+        held = evaluate_shadow_case(replace(self.cases[0], agent_escalated=True,
+                                            agent_proposed_cents=None), policy)
+        self.assertEqual(held["discrepancy_kind"], "review_mismatch")
+        self.assertIsNone(held["delta_cents"])
