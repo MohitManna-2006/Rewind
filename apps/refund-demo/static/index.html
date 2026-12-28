@@ -40,9 +40,14 @@
   <main class="frame">
     <div class="page-heading">
       <h1>Refund playground</h1>
-      <button class="button primary" id="edit" type="button" aria-haspopup="dialog" disabled>
-        <svg class="icon" aria-hidden="true"><use href="#icon-edit"></use></svg>Edit policy
-      </button>
+      <div class="heading-actions">
+        <button class="button evidence-button" id="open-evidence" type="button" aria-haspopup="dialog" disabled>
+          <svg class="icon" aria-hidden="true"><use href="#icon-check"></use></svg>Evidence
+        </button>
+        <button class="button primary" id="edit" type="button" aria-haspopup="dialog" disabled>
+          <svg class="icon" aria-hidden="true"><use href="#icon-edit"></use></svg>Edit policy
+        </button>
+      </div>
     </div>
     <p class="alert" id="load-error" role="alert" hidden></p>
     <p class="sr-only" id="announcement" role="status"></p>
@@ -149,6 +154,11 @@
           </tr>
         </template>
       </section>
+
+      <div class="presentation-footer" id="presentation-footer" hidden>
+        <p>One verified order. One active policy. Three independent examples. No money moves.</p>
+        <button class="button" id="show-details" type="button" aria-expanded="false" aria-controls="shadow-panel integration-panel enforcement-panel">Show technical details</button>
+      </div>
 
       <section class="panel shadow" id="shadow-panel" aria-labelledby="shadow-heading">
         <div class="shadow-heading">
@@ -334,6 +344,32 @@
       </section>
     </div>
   </main>
+
+  <dialog aria-labelledby="evidence-heading" id="evidence-dialog">
+    <header class="evidence-header">
+      <div>
+        <span class="pill sandbox">Local decision evidence</span>
+        <h2 id="evidence-heading">Why all three match</h2>
+        <p id="evidence-merchant"></p>
+      </div>
+      <button class="close" id="close-evidence" type="button" aria-label="Close decision evidence" autofocus>
+        <svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg>
+      </button>
+    </header>
+    <div class="evidence-content">
+      <ol class="evidence-path">
+        <li><span>Verified facts</span><strong id="evidence-facts"></strong><code id="evidence-facts-id"></code></li>
+        <li><span>Approved merchant rule</span><strong id="evidence-rule"></strong><code id="evidence-policy-id"></code></li>
+        <li><span>Deterministic decision</span><strong id="evidence-outcome"></strong><p id="evidence-explanation"></p><code id="evidence-decision-id"></code></li>
+      </ol>
+      <p class="evidence-note" id="evidence-agreement"></p>
+      <p class="evidence-disclaimer">Example offers are illustrative and excluded from the decision identity. Live classification may add a review hold; it cannot choose the authorized amount. These content hashes identify reproducible local evidence, not signatures or a production audit ledger.</p>
+    </div>
+    <footer class="evidence-footer">
+      <button class="button" id="copy-evidence" type="button">Copy JSON receipt</button>
+      <button class="button primary" id="done-evidence" type="button">Back to demo</button>
+    </footer>
+  </dialog>
 
   <dialog aria-labelledby="editor-heading" id="editor">
     <form id="policy-form" novalidate>

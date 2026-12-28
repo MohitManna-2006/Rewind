@@ -21,6 +21,7 @@ from rewind import (
     evaluate_refund,
 )
 from rewind.agent import GroqRefundAgent, LiveAgentError
+from rewind.evidence import build_policy_evidence
 from rewind.live import LiveRecommendation, RecommendationReceipt, review_reason
 from rewind.models import Decision
 from rewind.policy import format_usd
@@ -100,7 +101,7 @@ def format_decision(decision: Decision) -> dict:
     return {**asdict(decision), "label": format_usd(cents) if cents is not None else "Needs review"}
 
 
-def decision_payload(policy: MerchantPolicy) -> dict:
+def decision_payload(policy: MerchantPolicy, merchant_id: str = DEFAULT_MERCHANT_ID) -> dict:
     decisions = [
         evaluate_refund(ORDER, ISSUE, policy, AgentProposal(example["offer_cents"]))
         for example in EXAMPLES
@@ -126,6 +127,10 @@ def decision_payload(policy: MerchantPolicy) -> dict:
         ],
         "decisions": [format_decision(decision) for decision in decisions],
         "summary": summary,
+        "evidence": build_policy_evidence(
+            merchant_id=merchant_id, order=ORDER, issue=ISSUE, policy=policy,
+            decisions=decisions, offers=[example["offer_cents"] for example in EXAMPLES],
+        ),
         "integration_example": build_integration_example(
             policy, ORDER, ISSUE, first, EXAMPLES[0]["offer_cents"]
         ),
@@ -171,7 +176,7 @@ def evaluate_request(data: dict, receipts: RecommendationReceipt) -> tuple[int, 
     if changed:
         draft = replace(draft, version=active.version + 1)
     result = {
-        **decision_payload(draft),
+        **decision_payload(draft, merchant["id"]),
         "merchant_id": merchant["id"],
         "changed": changed,
         "shadow": evaluate_shadow_suite(SHADOW_CASES, draft),
@@ -447,7 +452,7 @@ class DemoHandler(BaseHTTPRequestHandler):
                         "id": merchant["id"],
                         "name": merchant["name"],
                         "description": merchant["description"],
-                        "result": decision_payload(merchant["policy"]),
+                        "result": decision_payload(merchant["policy"], merchant["id"]),
                         "shadow": evaluate_shadow_suite(SHADOW_CASES, merchant["policy"]),
                     }
                     for merchant in MERCHANTS.values()

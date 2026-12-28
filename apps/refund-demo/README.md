@@ -10,6 +10,17 @@ python3 apps/refund-demo/run.py
 
 Open [http://127.0.0.1:8000](http://127.0.0.1:8000). The app uses Python 3.10+ and the standard library. The wording tests and policy editor work offline.
 
+## Investor screen-share (90 seconds)
+
+Open [the presentation view](http://127.0.0.1:8000/?presentation=1). It opens the same application with Shadow Mode, integration, and enforcement details collapsed; **Show technical details** reveals them without leaving the page. For an offline rehearsal, launch with `GROQ_API_KEY= python3 apps/refund-demo/run.py`.
+
+- **0–20s:** Show the verified $10 wrong-item order and three clearly labeled example offers ($4, $5, $10). All authorize $10 under the merchant's v1 policy.
+- **20–60s:** Let the investor choose any whole refund percentage, e.g. 73. Edit policy, show the preview, and apply. All three authorize $7.30 under v2 while the original offers remain unchanged. No model call, code edit, or restart.
+- **60–80s:** Open **Evidence**. The independently evaluated rows share one decision identity. Verified facts retain the same content identity while the approved policy and resulting decision change. The JSON receipt is copyable.
+- **80–90s:** If asked about exceptions, set the review threshold below $10 to show the review hold, then reset. No actual money moves.
+
+The fixed examples demonstrate the deterministic financial rule, not observed model accuracy or production leakage. The receipt's SHA-256 identities bind the sandbox facts, merchant policy and outcome; they are not signatures or claims of production-grade audit integrity. A live classification can conservatively require review, but it cannot set the authorized amount. Keep optional live inference for questions rather than making the rehearsed flow depend on it.
+
 ## Enable live AI
 
 Create the local configuration from the template:

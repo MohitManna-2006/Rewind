@@ -3,6 +3,7 @@
 const byId = id => document.getElementById(id);
 const write = (id, value) => { byId(id).textContent = value; };
 const editor = byId("editor");
+const evidenceDialog = byId("evidence-dialog");
 const merchantSelect = byId("merchant-select");
 const message = byId("message");
 const percentage = byId("percentage");
@@ -23,6 +24,7 @@ let pending;
 let previewTimer;
 let copyTimer;
 let enforceCounter = 0;
+const presentationMode = new URLSearchParams(window.location.search).get("presentation") === "1";
 
 function post(path, payload, signal) {
   return fetch(path, {
@@ -79,7 +81,9 @@ async function loadDemo() {
     resetDemo();
     byId("dashboard").hidden = false;
     byId("edit").disabled = false;
+    byId("open-evidence").disabled = false;
     merchantSelect.disabled = false;
+    setupPresentation();
   } catch {
     write("load-error", "The demo could not load. Check the local server and use Reset to try again.");
     byId("load-error").hidden = false;
@@ -123,6 +127,7 @@ function resetDemo(announce = false) {
   if (!demo) return loadDemo();
   for (const state of Object.values(merchantStates)) abortStateRequests(state);
   if (editor.open) closeEditor();
+  if (evidenceDialog.open) evidenceDialog.close();
   resetCopyButton();
 
   merchantStates = {};
@@ -370,7 +375,7 @@ function renderWording() {
   errorLine.hidden = !state.consistencyError;
 
   const rows = byId("examples").querySelectorAll("tr");
-  if (state.consistencyResult) {
+  if (state.consistencyResult?.policy_version === state.active.policy.version) {
     write("wording-subtitle", `Measured Groq outputs · ${state.name} · Policy v${state.consistencyResult.policy_version}`);
     write("wording-offer-header", "Groq suggests");
     write("wording-decision-header", "Rewind authorizes");
@@ -415,7 +420,9 @@ function renderWording() {
     return;
   }
 
-  write("wording-subtitle", "Three independent examples · Simulated offers");
+  write("wording-subtitle", state.consistencyResult && !state.consistencyError
+    ? "Example offers · Measured results rechecking under the new policy"
+    : "Three independent examples · Simulated offers");
   write("wording-offer-header", "Example offer");
   write("wording-decision-header", "Rewind decision");
   demo.examples.forEach((example, index) => {
@@ -658,12 +665,79 @@ async function runEnforcement() {
   }
 }
 
+function setPresentationDetails(visible) {
+  for (const id of ["shadow-panel", "integration-panel", "enforcement-panel"]) {
+    byId(id).hidden = !visible;
+  }
+  const button = byId("show-details");
+  button.setAttribute("aria-expanded", String(visible));
+  button.textContent = visible ? "Hide technical details" : "Show technical details";
+}
+
+function setupPresentation() {
+  byId("presentation-footer").hidden = !presentationMode;
+  if (presentationMode) setPresentationDetails(false);
+}
+
+function shortDigest(value) { return "SHA-256 " + value.slice(0, 16) + "…"; }
+
+function renderEvidence() {
+  const state = currentState();
+  const evidence = state?.active.evidence;
+  if (!evidence) return;
+  const first = state.active.decisions[0];
+  const rule = state.active.policy;
+  const order = evidence.facts.order;
+  write("evidence-merchant", `${state.name} · Policy v${rule.version} · Fixed examples`);
+  write("evidence-facts", `Order #${order.number} · ${demo.order.price} paid · Wrong item verified`);
+  write("evidence-facts-id", shortDigest(evidence.facts_sha256));
+  write("evidence-rule", `${rule.refund_percentage}% refund · Review items above $${rule.review_above}`);
+  write("evidence-policy-id", shortDigest(evidence.policy_sha256));
+  showDecision(byId("evidence-outcome"), first);
+  write("evidence-explanation", first.explanation);
+  write("evidence-decision-id", evidence.distinct_decisions === 1
+    ? shortDigest(evidence.cases[0].decision_sha256) : "Distinct decision identities — inspect the JSON receipt.");
+  const note = byId("evidence-agreement");
+  note.toggleAttribute("data-review", evidence.distinct_decisions !== 1 || isReview(first));
+  note.textContent = `${evidence.cases.length} independently evaluated examples · ${evidence.distinct_decisions} decision ${evidence.distinct_decisions === 1 ? "identity" : "identities"} · ${evidence.model_calls} model calls · ${evidence.payment_calls} payment calls`;
+  byId("copy-evidence").textContent = "Copy JSON receipt";
+}
+
+function closeEvidence() {
+  evidenceDialog.close();
+  byId("open-evidence").focus();
+}
+
+async function copyEvidence() {
+  const evidence = currentState()?.active.evidence;
+  if (!evidence) return;
+  const json = JSON.stringify(evidence, null, 2);
+  let copied = false;
+  if (navigator.clipboard?.writeText) {
+    try { await navigator.clipboard.writeText(json); copied = true; } catch { /* fallback */ }
+  }
+  if (!copied) {
+    const helper = document.createElement("textarea");
+    helper.value = json;
+    helper.setAttribute("readonly", "");
+    helper.style.position = "fixed";
+    helper.style.opacity = "0";
+    evidenceDialog.appendChild(helper);
+    helper.select();
+    copied = document.execCommand("copy");
+    helper.remove();
+  }
+  write("copy-evidence", copied ? "Copied" : "Copy unavailable");
+  write("announcement", copied ? "Local decision evidence copied." : "Could not copy evidence automatically.");
+}
+
 function renderResults() {
   renderComparison();
   renderWording();
   renderShadow();
   renderIntegration();
   renderEnforcement();
+  renderEvidence();
 }
 
 function formValues() {
@@ -796,6 +870,19 @@ async function evaluateDraft(commit) {
   }
 }
 
+byId("open-evidence").addEventListener("click", () => {
+  renderEvidence();
+  evidenceDialog.showModal();
+});
+byId("close-evidence").addEventListener("click", closeEvidence);
+byId("done-evidence").addEventListener("click", closeEvidence);
+evidenceDialog.addEventListener("cancel", event => {
+  event.preventDefault();
+  closeEvidence();
+});
+byId("copy-evidence").addEventListener("click", copyEvidence);
+byId("show-details").addEventListener("click", event =>
+  setPresentationDetails(event.currentTarget.getAttribute("aria-expanded") !== "true"));
 byId("reset").addEventListener("click", () => resetDemo(true));
 merchantSelect.addEventListener("change", () => selectMerchant(merchantSelect.value));
 byId("edit").addEventListener("click", openEditor);
