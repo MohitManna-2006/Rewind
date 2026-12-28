@@ -93,6 +93,24 @@ class DemoHTTPTests(unittest.TestCase):
             active = result["policy"]
         self.assertEqual(self.demo(), demo)
 
+    def test_evidence_tracks_actual_policy_edit_without_model_or_payment_calls(self):
+        demo = self.demo()
+        initial = demo["result"]
+        evidence = initial["evidence"]
+        self.assertEqual(evidence["distinct_decisions"], 1)
+        self.assertEqual(evidence["model_calls"], 0)
+        self.assertEqual(evidence["payment_calls"], 0)
+        self.assertEqual([row["example_offer_cents"] for row in evidence["cases"]], [400, 500, 1000])
+        status, edited = self.evaluate(initial["policy"], "73", "25.00")
+        self.assertEqual(status, 200)
+        self.assertEqual(edited["evidence"]["facts_sha256"], evidence["facts_sha256"])
+        self.assertNotEqual(edited["evidence"]["policy_sha256"], evidence["policy_sha256"])
+        self.assertEqual([row["decision"]["authorized_cents"] for row in edited["evidence"]["cases"]], [730] * 3)
+        _, held = self.evaluate(edited["policy"], "73", "8.00")
+        self.assertEqual(held["evidence"]["distinct_decisions"], 1)
+        self.assertTrue(all(row["decision"]["authorized_cents"] is None for row in held["evidence"]["cases"]))
+        self.assertEqual(self.demo()["result"]["evidence"], evidence)
+
     def test_preview_does_not_change_active_or_increment_equivalent_drafts(self):
         initial = self.demo()["result"]
         _, preview = self.evaluate(initial["policy"], "60", "25")
