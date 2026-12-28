@@ -48,19 +48,25 @@ STATIC = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+    "/money.js": ("money.js", "text/javascript; charset=utf-8"),
     **{f"/assets/{name}.svg": (f"assets/{name}.svg", "image/svg+xml")
        for name in ("mark", "receipt", "robot", "wallet")},
 }
 MAX_BODY_BYTES = 2048
 MAX_MESSAGE_CHARS = 1200
 MAX_LIVE_BODY_BYTES = 8192
+# JSON numbers must survive the browser round-trip exactly.
+MAX_BROWSER_INTEGER = (1 << 53) - 1
 
 
 def parse_money(value: object) -> int:
     if not isinstance(value, str) or not re.fullmatch(r"(?:[0-9]+(?:\.[0-9]{1,2})?|\.[0-9]{1,2})", value):
         raise ValueError("Enter a nonnegative amount with up to two decimal places.")
     dollars, _, fraction = value.partition(".")
-    return int(dollars or "0") * 100 + int(fraction.ljust(2, "0"))
+    cents = int(dollars or "0") * 100 + int(fraction.ljust(2, "0"))
+    if cents > MAX_BROWSER_INTEGER:
+        raise ValueError("Enter an amount no greater than $90,071,992,547,409.91.")
+    return cents
 
 
 def parse_fields(fields: dict) -> tuple[dict, dict]:
@@ -82,7 +88,7 @@ def parse_active(fields: object) -> MerchantPolicy:
     if isinstance(fields, dict):
         values, errors = parse_fields(fields)
         version = fields.get("version")
-        if not errors and type(version) is int and version >= 1:
+        if not errors and type(version) is int and 1 <= version <= MAX_BROWSER_INTEGER:
             return MerchantPolicy(**values, version=version)
     raise ValueError("The active policy is invalid. Reset the demo and try again.")
 
@@ -174,6 +180,8 @@ def evaluate_request(data: dict, receipts: RecommendationReceipt) -> tuple[int, 
     draft = replace(active, **draft_fields)
     changed = draft != active
     if changed:
+        if active.version == MAX_BROWSER_INTEGER:
+            return 400, {"error": "The demo policy version limit was reached. Reset the demo and try again."}
         draft = replace(draft, version=active.version + 1)
     result = {
         **decision_payload(draft, merchant["id"]),

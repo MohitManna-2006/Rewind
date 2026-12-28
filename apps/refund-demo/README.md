@@ -25,6 +25,8 @@ A copied local JSON receipt can be verified independently using the importable P
 
 In technical details, **Shadow mode** shows money mismatches separately from review mismatches. **Copy simulated report** exports the selected merchant, active policy identity, synthetic cases and computed aggregate totals. Nothing is paid, and review cases are not assigned fictitious dollar losses.
 
+The demo bounds editable monetary inputs to $90,071,992,547,409.91, the largest whole number of cents representable exactly as a JavaScript JSON integer. The UI formats cents by integer quotient/remainder rather than floating-point dollars, so copyable receipts and displayed policy thresholds preserve the exact cent. This is a sandbox interoperability bound, not a merchant policy.
+
 The fixed examples demonstrate the deterministic financial rule, not observed model accuracy or production leakage. The receipt's SHA-256 identities bind the sandbox facts, merchant policy and outcome; they are not signatures or claims of production-grade audit integrity. A live classification can conservatively require review, but it cannot set the authorized amount. Keep optional live inference for questions rather than making the rehearsed flow depend on it.
 
 ## Enable live AI

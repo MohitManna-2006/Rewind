@@ -680,6 +680,11 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   await click("#open-evidence");
   assert.equal(await text("transition-after-outcome"), "$7.30");
   await click("#done-evidence");
+  await change("threshold", "90071992547409.91", "$7.30");
+  await assertResults("$7.30", 3, "3 of 3 authorize $7.30");
+  await click("#open-evidence");
+  assert.match(await text("transition-after-policy"), /review above \$90,071,992,547,409\.91/);
+  await click("#done-evidence");
   await click("#reset");
   await assertResults("$10.00", 1, "3 of 3 authorize $10.00");
   await click("#open-evidence");
