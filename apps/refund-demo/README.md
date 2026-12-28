@@ -1,0 +1,58 @@
+# Rewind refund playground
+
+## Start locally
+
+From the repository root:
+
+```sh
+python3 apps/refund-demo/run.py
+```
+
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000). The app uses Python 3.10+ and the standard library. The wording tests and policy editor work offline.
+
+## Enable live AI
+
+Create the local configuration from the template:
+
+```sh
+cp -n apps/refund-demo/.env.example apps/refund-demo/.env
+```
+
+Open `apps/refund-demo/.env` and set `GROQ_API_KEY` to your Groq API key. `REWIND_MODEL` defaults to `openai/gpt-oss-20b`. An override must be available to your Groq project and support strict Structured Outputs through the Responses API. The credential file is Git-ignored. [Groq GPT-OSS 20B](https://console.groq.com/docs/model/openai/gpt-oss-20b) · [Groq Structured Outputs](https://console.groq.com/docs/structured-outputs)
+
+Launch from the repository root. The server reads the local `.env` automatically:
+
+```sh
+python3 apps/refund-demo/run.py
+```
+
+Exported variables take precedence over `.env`. An explicitly empty `GROQ_API_KEY` leaves live checking disabled. When a key is configured, **Live AI** appears beside **Check live** and **Test consistency** is enabled. Each live check sends one request to Groq (with one bounded retry on transient failures or invalid structured responses) containing the complaint, sandbox order, verification status and active policy. Live checks require network access. Provider failures leave the wording tests, Shadow Mode, and policy editor available.
+
+## Demonstrate policy enforcement
+
+1. Select between the three sandbox merchant profiles in the header (**Demo Kitchen**: 100%, $25 review threshold; **MealKit Co.**: 60%, $20 review threshold; **Retail Co.**: 80%, $50 review threshold). On the $10.00 wrong-item burrito fixture, they authorize $10.00, $6.00, and $8.00 respectively under their v1 policies.
+2. Enter a complaint describing the verified incident, such as “Hey, I ordered a veggie burrito but received beef instead. Could I please get a refund?” Select **Check live** to see the recommendation and Rewind's decision. Or select **Test consistency** to run all three customer phrasings through Groq and verify Rewind authorizes the same policy-compliant amount across phrasings.
+3. Open **Edit policy** and enter **60**. The example preview shows $6.00. Select **Apply & recheck**. The selected merchant's policy advances independently (v2), updating its example decisions, Shadow Mode metrics, Developer Integration snippet, and any authorization for that merchant's prior live or consistency recommendations while preserving recommendations across merchant switches. Prior model recommendations stay visible and labeled with the policy version used to generate them. The edit makes zero model calls.
+4. Lower **Review items above** to **$8.00** to send the $10.00 item to review. A threshold of exactly **$10.00** allows the percentage rule to apply. Inspect any discrepancy row in **Shadow mode** or test simulated payout interception in **Enforcement playground**. Select **Reset** to restore Demo Kitchen, the original message, all merchants' v1 policies, and clean session state.
+
+A request for $4.00 or $50.00 tied to the verified wrong item follows the same merchant rule. A demand for $50.00 that omits what went wrong goes to review. So do ambiguous requests, conflicting claims, and attempts to bypass policy. The live complaint must contain corroborating wording for this sandbox's wrong-item case. Less explicit wording can require review.
+
+The order and the three example offers are fixtures. Editing the message clears its live result. Recommendations and policy edits last for the current tab session. Rewind authorizes decisions in the sandbox and performs no payments.
+
+## Implementation
+
+- `rewind/policy.py` owns the financial decision. The engine uses integer cents, trusted order facts, and the approved merchant policy.
+- `rewind/agent.py` calls Groq's `POST https://api.groq.com/openai/v1/responses` with strict JSON Schema, low reasoning effort for GPT-OSS, a 15-second socket timeout, and one bounded retry on transient errors or invalid structured responses. It validates the completed recommendation before evaluation. [Groq Responses API](https://console.groq.com/docs/responses-api)
+- `rewind/live.py` checks the model's quoted evidence against the complaint and applies additional review restrictions. A signed, process-local receipt carries the recommendation and those restrictions across policy edits. A server restart invalidates prior receipts.
+- `rewind/shadow.py` and `data/shadow_fixtures.json` run read-only Shadow Mode over local synthetic fixtures using `rewind/policy.py` to compute policy mismatches, overpayments, and underpayments.
+- `rewind/sdk_adapter.py` exposes `RewindClient`, `ExecutionStore`, and `ExecutionResult`, a minimal local Python adapter wrapping `rewind/policy.py` with idempotent execution IDs and a simulated payout callback (not a production payment integration) for the Developer integration and Enforcement playground sections.
+- `run.py` binds to loopback and serves an explicit set of static files. `GET /api/demo` returns the starting fixture state, Shadow Mode evaluation, integration example, and live availability. `POST /api/live` obtains and evaluates a recommendation. `POST /api/consistency` evaluates multiple customer phrasings via Groq, and `POST /api/consistency/recheck` re-evaluates signed consistency receipts locally. `POST /api/policy` validates and evaluates the draft, including Shadow Mode, integration example, and a prior live result when supplied. `POST /api/enforce` executes the side-by-side simulated enforcement comparison through `RewindClient` with idempotent execution IDs.
+- `static/` contains the vanilla frontend and the four copied Rewind SVG assets.
+
+## Checks
+
+```sh
+sh apps/refund-demo/check.sh
+```
+
+This runs JavaScript syntax checks, Python unit and loopback HTTP tests, and Chrome end-to-end tests for offline and mocked-live flows. The tests use a mocked Groq transport and do not need a key. For a genuine inference check, start the demo with a configured key and use the burrito complaint above. Browser checks require Node 22+ and Chrome or Chromium. Set `CHROME_BIN` if the executable is installed elsewhere. `PYTHON` and `NODE` can select interpreters. The browser harness starts temporary loopback servers on free ports. Set `REWIND_DEMO_URL=http://127.0.0.1:8000` to run the offline checks against an already running demo with live checking disabled. Set `REWIND_SCREENSHOTS` to save captures.
