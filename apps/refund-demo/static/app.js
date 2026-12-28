@@ -5,6 +5,8 @@ const write = (id, value) => { byId(id).textContent = value; };
 const editor = byId("editor");
 const evidenceDialog = byId("evidence-dialog");
 const merchantSelect = byId("merchant-select");
+const merchantTrigger = byId("merchant-trigger");
+const merchantList = byId("merchant-list");
 const message = byId("message");
 const percentage = byId("percentage");
 const threshold = byId("threshold");
@@ -71,7 +73,7 @@ function createMerchantState(meta) {
 
 async function loadDemo() {
   byId("reset").disabled = true;
-  merchantSelect.disabled = true;
+  setMerchantPickerDisabled(true);
   byId("load-error").hidden = true;
   try {
     const response = await fetch("/api/demo");
@@ -82,7 +84,7 @@ async function loadDemo() {
     byId("dashboard").hidden = false;
     byId("edit").disabled = false;
     byId("open-evidence").disabled = false;
-    merchantSelect.disabled = false;
+    setMerchantPickerDisabled(false);
     setupPresentation();
   } catch {
     write("load-error", "The demo could not load. Check the local server and use Reset to try again.");
@@ -101,6 +103,7 @@ function renderOrder() {
     return option;
   });
   merchantSelect.replaceChildren(...options);
+  renderMerchantMenu();
 
   write("item", order.ordered_item);
   write("order-number", "Order #" + order.number);
@@ -128,6 +131,7 @@ function resetDemo(announce = false) {
   for (const state of Object.values(merchantStates)) abortStateRequests(state);
   if (editor.open) closeEditor();
   if (evidenceDialog.open) evidenceDialog.close();
+  closeMerchantMenu();
   resetCopyButton();
 
   merchantStates = {};
@@ -136,6 +140,7 @@ function resetDemo(announce = false) {
   }
   activeMerchantId = demo.default_merchant_id;
   merchantSelect.value = activeMerchantId;
+  syncMerchantPicker();
   const state = currentState();
   message.value = state.message;
   enforceAmount.value = state.enforceAmount;
@@ -146,10 +151,12 @@ function resetDemo(announce = false) {
 function selectMerchant(nextId) {
   if (!merchantStates[nextId] || nextId === activeMerchantId) return;
   if (editor.open) closeEditor();
+  closeMerchantMenu();
   resetCopyButton();
   activeMerchantId = nextId;
   const state = currentState();
   merchantSelect.value = nextId;
+  syncMerchantPicker();
   message.value = state.message;
   enforceAmount.value = state.enforceAmount;
   renderResults();
@@ -731,6 +738,90 @@ async function copyEvidence() {
   write("announcement", copied ? "Local decision evidence copied." : "Could not copy evidence automatically.");
 }
 
+function merchantPolicy(merchantId) {
+  return merchantStates[merchantId]?.active.policy
+    ?? demo?.merchants.find(merchant => merchant.id === merchantId)?.result.policy;
+}
+
+function merchantMeta(merchantId) {
+  const policy = merchantPolicy(merchantId);
+  if (!policy) return "Sandbox profile";
+  return `${policy.refund_percentage}% · review above $${policy.review_above}`;
+}
+
+function setMerchantPickerDisabled(disabled) {
+  merchantSelect.disabled = disabled;
+  merchantTrigger.disabled = disabled;
+  if (disabled) closeMerchantMenu();
+}
+
+function closeMerchantMenu() {
+  merchantList.hidden = true;
+  merchantTrigger.setAttribute("aria-expanded", "false");
+}
+
+function openMerchantMenu() {
+  if (merchantTrigger.disabled) return;
+  renderMerchantMenu();
+  merchantList.hidden = false;
+  merchantTrigger.setAttribute("aria-expanded", "true");
+  const selected = merchantList.querySelector('[aria-selected="true"]');
+  selected?.focus();
+}
+
+function renderMerchantMenu() {
+  if (!demo) return;
+  const items = demo.merchants.map(merchant => {
+    const option = document.createElement("li");
+    option.className = "merchant-option";
+    option.id = `merchant-option-${merchant.id}`;
+    option.dataset.id = merchant.id;
+    option.tabIndex = -1;
+    option.setAttribute("role", "option");
+    option.setAttribute("aria-selected", String(merchant.id === merchantSelect.value));
+    const check = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    check.setAttribute("class", "icon");
+    check.setAttribute("aria-hidden", "true");
+    const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+    use.setAttribute("href", "#icon-check");
+    check.append(use);
+    const copy = document.createElement("span");
+    const name = document.createElement("strong");
+    name.textContent = merchant.name;
+    const meta = document.createElement("span");
+    meta.textContent = merchantMeta(merchant.id);
+    copy.append(name, meta);
+    option.append(check, copy);
+    return option;
+  });
+  merchantList.replaceChildren(...items);
+  syncMerchantPicker();
+}
+
+function syncMerchantPicker() {
+  const current = demo?.merchants.find(merchant => merchant.id === merchantSelect.value);
+  write("merchant-trigger-label", current?.name ?? "Merchant");
+  write("merchant-trigger-meta", current ? merchantMeta(current.id) : "Sandbox profile");
+  merchantTrigger.disabled = merchantSelect.disabled;
+  for (const option of merchantList.querySelectorAll(".merchant-option")) {
+    option.setAttribute("aria-selected", String(option.dataset.id === merchantSelect.value));
+  }
+}
+
+function chooseMerchant(nextId) {
+  merchantSelect.value = nextId;
+  merchantSelect.dispatchEvent(new Event("change", { bubbles: true }));
+  closeMerchantMenu();
+  merchantTrigger.focus();
+}
+
+function moveMerchantFocus(step) {
+  const options = [...merchantList.querySelectorAll(".merchant-option")];
+  if (!options.length) return;
+  const index = Math.max(0, options.findIndex(option => option === document.activeElement));
+  options[(index + step + options.length) % options.length].focus();
+}
+
 function renderResults() {
   renderComparison();
   renderWording();
@@ -738,6 +829,7 @@ function renderResults() {
   renderIntegration();
   renderEnforcement();
   renderEvidence();
+  syncMerchantPicker();
 }
 
 function formValues() {
@@ -884,7 +976,48 @@ byId("copy-evidence").addEventListener("click", copyEvidence);
 byId("show-details").addEventListener("click", event =>
   setPresentationDetails(event.currentTarget.getAttribute("aria-expanded") !== "true"));
 byId("reset").addEventListener("click", () => resetDemo(true));
-merchantSelect.addEventListener("change", () => selectMerchant(merchantSelect.value));
+merchantSelect.addEventListener("change", () => {
+  selectMerchant(merchantSelect.value);
+  syncMerchantPicker();
+});
+merchantTrigger.addEventListener("click", () => {
+  if (merchantList.hidden) openMerchantMenu();
+  else closeMerchantMenu();
+});
+merchantTrigger.addEventListener("keydown", event => {
+  if (event.key === "ArrowDown" || event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    openMerchantMenu();
+  }
+});
+merchantList.addEventListener("click", event => {
+  const option = event.target.closest(".merchant-option");
+  if (option) chooseMerchant(option.dataset.id);
+});
+merchantList.addEventListener("keydown", event => {
+  if (event.key === "ArrowDown") { event.preventDefault(); moveMerchantFocus(1); }
+  else if (event.key === "ArrowUp") { event.preventDefault(); moveMerchantFocus(-1); }
+  else if (event.key === "Home") { event.preventDefault(); merchantList.querySelector(".merchant-option")?.focus(); }
+  else if (event.key === "End") { event.preventDefault(); [...merchantList.querySelectorAll(".merchant-option")].at(-1)?.focus(); }
+  else if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    const option = document.activeElement?.closest?.(".merchant-option");
+    if (option) chooseMerchant(option.dataset.id);
+  } else if (event.key === "Escape") {
+    event.preventDefault();
+    closeMerchantMenu();
+    merchantTrigger.focus();
+  }
+});
+document.addEventListener("click", event => {
+  if (!byId("merchant-menu").contains(event.target)) closeMerchantMenu();
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && !merchantList.hidden) {
+    closeMerchantMenu();
+    merchantTrigger.focus();
+  }
+});
 byId("edit").addEventListener("click", openEditor);
 message.addEventListener("input", () => {
   const state = currentState();

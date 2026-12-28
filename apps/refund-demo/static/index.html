@@ -17,6 +17,7 @@
     <symbol id="icon-arrow" viewBox="0 0 32 24"><path d="M3 12h25m-8-8 8 8-8 8"/></symbol>
     <symbol id="icon-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
     <symbol id="icon-close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+    <symbol id="icon-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
   </svg>
 
   <header class="site-header">
@@ -24,8 +25,17 @@
       <div class="identity">
         <span class="brand"><img src="/assets/mark.svg" width="28" height="25" alt="">Rewind</span>
         <div class="merchant-picker">
-          <label class="sr-only" for="merchant-select">Merchant profile</label>
-          <select class="merchant-select" id="merchant-select" disabled></select>
+          <select class="merchant-select" id="merchant-select" disabled tabindex="-1" aria-hidden="true"></select>
+          <div class="merchant-menu" id="merchant-menu">
+            <button class="merchant-trigger" id="merchant-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="merchant-list" aria-label="Merchant profile" disabled>
+              <span class="merchant-trigger-copy">
+                <span id="merchant-trigger-label">Merchant</span>
+                <span id="merchant-trigger-meta">Sandbox profile</span>
+              </span>
+              <svg class="icon merchant-chevron" aria-hidden="true"><use href="#icon-chevron"></use></svg>
+            </button>
+            <ul class="merchant-list" id="merchant-list" role="listbox" aria-label="Merchant profile" hidden></ul>
+          </div>
         </div>
       </div>
       <div class="header-actions">
