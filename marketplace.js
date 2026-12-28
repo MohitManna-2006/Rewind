@@ -552,12 +552,14 @@
 
   function canvasSize() {
     const canvas = $("market-canvas");
-    const width = canvas.clientWidth || 960;
-    const height = canvas.clientHeight || 320;
-    if (canvas.width !== width || canvas.height !== height) {
-      canvas.width = width;
-      canvas.height = height;
-    }
+    const rect = canvas.getBoundingClientRect();
+    const width = rect.width || canvas.clientWidth || 960;
+    const height = rect.height || canvas.clientHeight || 320;
+    const ratio = root.devicePixelRatio || 1;
+    const pixelWidth = Math.round(width * ratio);
+    const pixelHeight = Math.round(height * ratio);
+    if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+    if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
     return { canvas: canvas, width: width, height: height };
   }
 
@@ -574,6 +576,7 @@
     const size = canvasSize();
     const ctx = size.canvas.getContext("2d");
     const pts = layoutPoints(size.width, size.height);
+    ctx.setTransform(size.canvas.width / size.width, 0, 0, size.canvas.height / size.height, 0, 0);
     ctx.clearRect(0, 0, size.width, size.height);
     ctx.fillStyle = "#f8f7ff";
     roundRect(ctx, 16, 16, size.width - 32, size.height - 32, 18);
@@ -581,17 +584,17 @@
 
     const interrupted = Boolean(state.comparison && state.playing && !state.paused && (state.frame % 90) > 62);
     const compact = size.width < 560;
-    drawStation(ctx, pts.customers, compact ? "Customers" : "Customers", "#6d4aff", "people");
-    drawStation(ctx, pts.market, compact ? "Orders" : "Marketplace orders", "#5b3ee0", "orders");
-    drawStation(ctx, pts.service, state.paused ? (compact ? "Paused" : "Service paused") : interrupted ? (compact ? "Interrupted" : "Service interrupted") : (compact ? "Payments" : "Payment processing"), interrupted ? "#e11d48" : "#6d4aff", "service");
-    drawStation(ctx, pts.wallets, compact ? "Wallets" : "Seller wallets", "#059669", "wallets");
-
     ctx.strokeStyle = "#ddd6fe";
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(pts.customers.x + 42, pts.customers.y);
     ctx.lineTo(pts.wallets.x - 42, pts.wallets.y);
     ctx.stroke();
+
+    drawStation(ctx, pts.customers, compact ? "Customers" : "Customers", "#6d4aff", "people");
+    drawStation(ctx, pts.market, compact ? "Orders" : "Marketplace orders", "#5b3ee0", "orders");
+    drawStation(ctx, pts.service, state.paused ? (compact ? "Paused" : "Service paused") : interrupted ? (compact ? "Interrupted" : "Service interrupted") : (compact ? "Payments" : "Payment processing"), interrupted ? "#e11d48" : "#6d4aff", "service");
+    drawStation(ctx, pts.wallets, compact ? "Wallets" : "Seller wallets", "#059669", "wallets");
 
     if (interrupted) {
       ctx.fillStyle = "rgba(225, 29, 72, 0.12)";
@@ -709,8 +712,8 @@
     if (!state.visual) return;
     const canvas = $("market-canvas");
     const rect = canvas.getBoundingClientRect();
-    const x = (event.clientX - rect.left) * (canvas.width / rect.width);
-    const y = (event.clientY - rect.top) * (canvas.height / rect.height);
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
     let best = null;
     let bestDist = 14;
     state.visual.forEach(function (row) {
@@ -845,7 +848,20 @@
       event.stopImmediatePropagation();
       $("market-restart").click();
     }, true);
-    window.addEventListener("resize", function () { if (state.mode === "market") drawCanvas(); });
+    const redraw = function () { if (state.mode === "market") drawCanvas(); };
+    window.addEventListener("resize", redraw);
+    if (root.ResizeObserver) new root.ResizeObserver(redraw).observe($("market-canvas"));
+    if (root.matchMedia) {
+      const watchResolution = function () {
+        const query = root.matchMedia("(resolution: " + (root.devicePixelRatio || 1) + "dppx)");
+        const changed = function () {
+          redraw();
+          watchResolution();
+        };
+        if (query.addEventListener) query.addEventListener("change", changed, { once: true });
+      };
+      watchResolution();
+    }
   }
 
   function bootMarket() {

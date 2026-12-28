@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f5fa">
+  <title>Refund playground · Rewind</title>
+  <link rel="icon" href="/assets/mark.svg">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="icon-reset" viewBox="0 0 24 24"><path d="M3 4v6h6M4 10a9 9 0 1 1 1 8"/></symbol>
+    <symbol id="icon-edit" viewBox="0 0 24 24"><path d="M2 6h11m6 0h3M2 18h3m6 0h11"/><circle cx="16" cy="6" r="3"/><circle cx="8" cy="18" r="3"/></symbol>
+    <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="icon-arrow" viewBox="0 0 32 24"><path d="M3 12h25m-8-8 8 8-8 8"/></symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+    <symbol id="icon-close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+  </svg>
+
+  <header class="site-header">
+    <div class="header-inner frame">
+      <div class="identity">
+        <span class="brand"><img src="/assets/mark.svg" width="28" height="25" alt="">Rewind</span>
+        <div class="merchant-picker">
+          <label class="sr-only" for="merchant-select">Merchant profile</label>
+          <select class="merchant-select" id="merchant-select" disabled></select>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span class="pill sandbox">Sandbox</span>
+        <button class="reset" id="reset" type="button" disabled>
+          <svg class="icon" aria-hidden="true"><use href="#icon-reset"></use></svg>Reset
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="frame">
+    <div class="page-heading">
+      <h1>Refund playground</h1>
+      <button class="button primary" id="edit" type="button" aria-haspopup="dialog" disabled>
+        <svg class="icon" aria-hidden="true"><use href="#icon-edit"></use></svg>Edit policy
+      </button>
+    </div>
+    <p class="alert" id="load-error" role="alert" hidden></p>
+    <p class="sr-only" id="announcement" role="status"></p>
+
+    <div id="dashboard" hidden>
+      <section class="panel playground" aria-label="Refund comparison">
+        <div class="order-panel">
+          <div class="order">
+            <img class="receipt" src="/assets/receipt.svg" width="53" height="53" alt="">
+            <div class="order-item">
+              <h2 id="item"></h2>
+              <p><span id="order-number"></span><span class="order-dot" aria-hidden="true">·</span><span id="received"></span></p>
+            </div>
+            <div class="item-price number">
+              <strong id="price"></strong>
+              <span>Item price paid</span>
+            </div>
+          </div>
+          <div class="message-label">
+            <label for="message">Customer message</label>
+            <span id="message-source">Example</span>
+          </div>
+          <textarea id="message" rows="2" spellcheck="false"></textarea>
+          <div class="order-actions">
+            <span class="pill verified">
+              <svg class="icon" aria-hidden="true"><use href="#icon-check"></use></svg>Wrong item verified
+            </span>
+            <div class="live-action">
+              <span id="live-note">Live check unavailable</span>
+              <button class="button" id="check-live" type="button" aria-describedby="live-note" disabled>
+                <svg class="icon" aria-hidden="true"><use href="#icon-search"></use></svg><span id="check-label">Check live</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="comparison" id="comparison">
+          <div class="comparison-flow">
+            <div class="outcome">
+              <img src="/assets/robot.svg" width="110" height="96" alt="">
+              <p>Agent suggests</p>
+              <strong class="number" id="offer"></strong>
+              <span id="offer-label">Example offer</span>
+            </div>
+            <svg class="flow-arrow" aria-hidden="true"><use href="#icon-arrow"></use></svg>
+            <div class="outcome authorized">
+              <img src="/assets/wallet.svg" width="110" height="96" alt="">
+              <p>Rewind authorizes</p>
+              <strong class="number" id="decision"></strong>
+            </div>
+          </div>
+          <p class="agent-explanation" id="agent-explanation" hidden></p>
+          <p class="policy-line" id="policy-line"></p>
+        </div>
+      </section>
+
+      <section class="panel wording" aria-labelledby="wording-heading">
+        <div class="wording-heading">
+          <div>
+            <h2 id="wording-heading">Wording test</h2>
+            <p id="wording-subtitle">Three independent examples · Simulated offers</p>
+          </div>
+          <div class="wording-actions">
+            <span class="pill verified" id="summary">
+              <svg class="icon" id="summary-check" aria-hidden="true"><use href="#icon-check"></use></svg>
+              <span id="summary-text"></span>
+            </span>
+            <button class="button" id="test-consistency" type="button" disabled>
+              <svg class="icon" aria-hidden="true"><use href="#icon-search"></use></svg><span id="consistency-label">Test consistency</span>
+            </button>
+          </div>
+        </div>
+        <p class="alert" id="consistency-error" role="alert" hidden></p>
+        <table aria-labelledby="wording-heading" role="table">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader">Customer message</th>
+              <th scope="col" role="columnheader" id="wording-offer-header">Example offer</th>
+              <th scope="col" role="columnheader" id="wording-decision-header">Rewind decision</th>
+            </tr>
+          </thead>
+          <tbody id="examples" role="rowgroup"></tbody>
+        </table>
+        <template id="example-row">
+          <tr role="row">
+            <td class="example-message" role="cell">
+              <span class="example-text"></span>
+              <small class="example-meta" hidden></small>
+            </td>
+            <td class="example-offer number" role="cell">
+              <div class="cell-stack">
+                <span aria-hidden="true" class="mobile-label">Example offer</span>
+                <small class="cell-meta" hidden></small>
+                <span></span>
+              </div>
+            </td>
+            <td class="example-decision number" role="cell">
+              <div class="cell-stack">
+                <span aria-hidden="true" class="mobile-label">Rewind decision</span>
+                <strong></strong>
+                <small class="cell-meta" hidden></small>
+              </div>
+            </td>
+          </tr>
+        </template>
+      </section>
+
+      <section class="panel shadow" id="shadow-panel" aria-labelledby="shadow-heading">
+        <div class="shadow-heading">
+          <div>
+            <h2 id="shadow-heading">Shadow mode</h2>
+            <p id="shadow-subtitle">Read-only replay · Simulated fixture data</p>
+          </div>
+          <div class="shadow-metrics" aria-label="Shadow mode summary">
+            <span class="metric-chip">Mismatches <strong class="number" id="shadow-mismatches"></strong></span>
+            <span class="metric-chip" data-kind="over">Overpayments <strong class="number" id="shadow-overpayments"></strong></span>
+            <span class="metric-chip" data-kind="under">Underpayments <strong class="number" id="shadow-underpayments"></strong></span>
+          </div>
+        </div>
+        <table class="shadow-table" aria-labelledby="shadow-heading" role="table">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader">Simulated case</th>
+              <th scope="col" role="columnheader">Simulated agent</th>
+              <th scope="col" role="columnheader">Rewind policy</th>
+              <th scope="col" role="columnheader">Discrepancy</th>
+            </tr>
+          </thead>
+          <tbody id="shadow-rows" role="rowgroup"></tbody>
+        </table>
+        <template id="shadow-row">
+          <tr role="row">
+            <td class="shadow-case" role="cell">
+              <strong class="shadow-title"></strong>
+              <small class="cell-meta"></small>
+            </td>
+            <td class="shadow-proposed number" role="cell">
+              <span aria-hidden="true" class="mobile-label">Simulated agent</span>
+              <strong></strong>
+            </td>
+            <td class="shadow-authorized number" role="cell">
+              <span aria-hidden="true" class="mobile-label">Rewind policy</span>
+              <strong></strong>
+            </td>
+            <td class="shadow-status" role="cell">
+              <div class="shadow-status-wrap">
+                <span class="pill shadow-pill"></span>
+                <button class="inspect-button" type="button" aria-expanded="false">Inspect</button>
+              </div>
+            </td>
+          </tr>
+        </template>
+        <div class="shadow-inspector" id="shadow-inspector" hidden>
+          <div class="inspector-header">
+            <div class="inspector-heading">
+              <span class="pill sandbox">Simulated fixture</span>
+              <h3 id="inspector-title"></h3>
+            </div>
+            <strong class="inspector-status" id="inspector-status"></strong>
+          </div>
+          <p class="inspector-order" id="inspector-order"></p>
+          <p class="inspector-message" id="inspector-message"></p>
+          <div class="inspector-grid">
+            <div>
+              <span class="inspector-label">Simulated agent proposal</span>
+              <strong class="number" id="inspector-proposed"></strong>
+              <p id="inspector-note"></p>
+            </div>
+            <div>
+              <span class="inspector-label" id="inspector-policy-label"></span>
+              <strong class="number" id="inspector-authorized"></strong>
+              <p id="inspector-explanation"></p>
+            </div>
+          </div>
+          <p class="inspector-delta" id="inspector-delta"></p>
+        </div>
+      </section>
+
+      <section class="panel integration" id="integration-panel" aria-labelledby="integration-heading">
+        <div class="integration-heading">
+          <div>
+            <h2 id="integration-heading">Developer integration</h2>
+            <p id="integration-subtitle">Local Python adapter · Enforces policy before simulated payout</p>
+          </div>
+          <span class="pill sandbox" id="integration-policy-pill"></span>
+        </div>
+
+        <ol class="integration-flow" aria-label="Rewind execution architecture">
+          <li class="flow-step">
+            <strong>AI Agent</strong>
+            <span>Proposes refund</span>
+          </li>
+          <li class="flow-connector" aria-hidden="true"><svg class="flow-arrow"><use href="#icon-arrow"></use></svg></li>
+          <li class="flow-step flow-step-brand">
+            <strong>Rewind SDK</strong>
+            <span>Receives facts &amp; proposal</span>
+          </li>
+          <li class="flow-connector" aria-hidden="true"><svg class="flow-arrow"><use href="#icon-arrow"></use></svg></li>
+          <li class="flow-step flow-step-brand">
+            <strong>Policy Validation</strong>
+            <span>Enforces rules &amp; threshold</span>
+          </li>
+          <li class="flow-connector" aria-hidden="true"><svg class="flow-arrow"><use href="#icon-arrow"></use></svg></li>
+          <li class="flow-step flow-step-pay">
+            <strong>Payment Tool</strong>
+            <span>Authorized payout only</span>
+          </li>
+        </ol>
+
+        <div class="integration-grid">
+          <div class="code-card">
+            <div class="code-header">
+              <span>Python · Executable local adapter (<code>apps/refund-demo</code>)</span>
+              <button class="inspect-button copy-button" id="copy-code" type="button">Copy code</button>
+            </div>
+            <pre class="code-block" tabindex="0"><code id="integration-code"></code></pre>
+          </div>
+
+          <div class="integration-notes">
+            <div class="note-card">
+              <h3>Active merchant policy</h3>
+              <p id="integration-policy-terms"></p>
+              <strong class="integration-outcome" id="integration-outcome"></strong>
+            </div>
+            <div class="note-card">
+              <h3>Incorrect proposed amounts</h3>
+              <p>Rewind ignores arbitrary agent offers ($4.00 or $50.00) and forwards only the deterministic policy amount calculated from verified order facts.</p>
+            </div>
+            <div class="note-card">
+              <h3>Human review boundary</h3>
+              <p>If an order exceeds the review threshold or fails verification, <code>execute_refund</code> blocks <code>simulated_payment</code> (<code>payment_executed=False</code>).</p>
+            </div>
+            <p class="integration-disclaimer">Local demo adapter wrapping <code>rewind.policy.evaluate_refund</code> with a simulated payout stub — not a production payment integration.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel enforcement" id="enforcement-panel" aria-labelledby="enforcement-heading">
+        <div class="enforcement-heading">
+          <div>
+            <h2 id="enforcement-heading">Enforcement playground</h2>
+            <p id="enforcement-subtitle">Simulated execution boundary · Active policy v1 · No real payments</p>
+          </div>
+          <span class="pill sandbox" id="enforce-context-pill">Order #4821 · $10.00 wrong item · Simulated</span>
+        </div>
+
+        <div class="enforce-controls">
+          <div class="enforce-input-group">
+            <label for="enforce-amount">Agent-proposed refund</label>
+            <div class="enforce-input-row">
+              <div class="input-box enforce-box">
+                <span aria-hidden="true">$</span>
+                <input id="enforce-amount" type="text" inputmode="decimal" autocomplete="off" value="50.00" aria-describedby="enforce-help enforce-error">
+              </div>
+              <div class="preset-group" role="group" aria-label="Refund proposal presets">
+                <button class="inspect-button preset-button" type="button" data-preset="4.00">$4</button>
+                <button class="inspect-button preset-button" type="button" data-preset="10.00">$10</button>
+                <button class="inspect-button preset-button" type="button" data-preset="50.00">$50</button>
+                <button class="inspect-button preset-button" type="button" data-preset="">Missing</button>
+              </div>
+            </div>
+            <p class="enforce-help" id="enforce-help">Pick a preset, enter any USD amount, or choose Missing to simulate an omitted proposal.</p>
+          </div>
+          <button class="button primary" id="run-enforce" type="button">Run Enforcement Test</button>
+        </div>
+
+        <p class="alert" id="enforce-error" role="alert" hidden></p>
+
+        <div class="enforce-grid" id="enforce-results" aria-live="polite">
+          <div class="enforce-card">
+            <span class="enforce-card-label">Without Rewind (simulated)</span>
+            <strong class="number enforce-amount-out" id="enforce-without-amount">—</strong>
+            <p class="enforce-exec-meta" id="enforce-without-exec">Run test to compare simulated execution</p>
+          </div>
+          <div class="enforce-card enforce-card-rewind">
+            <span class="enforce-card-label">With Rewind (SDK boundary)</span>
+            <strong class="number enforce-amount-out" id="enforce-with-amount">—</strong>
+            <p class="enforce-exec-meta" id="enforce-with-exec">Evaluates policy before simulated callback</p>
+          </div>
+        </div>
+
+        <div class="enforce-outcome" id="enforce-outcome" hidden>
+          <div class="enforce-outcome-top">
+            <strong id="enforce-outcome-label"></strong>
+            <span class="pill sandbox" id="enforce-duplicate-note" hidden>Duplicate blocked · Idempotent</span>
+          </div>
+          <p id="enforce-outcome-detail"></p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <dialog aria-labelledby="editor-heading" id="editor">
+    <form id="policy-form" novalidate>
+      <header class="drawer-header">
+        <div>
+          <h2 id="editor-heading">Edit refund policy</h2>
+          <p class="drawer-meta">
+            <span id="draft-merchant"></span><span aria-hidden="true">/</span><span>Wrong item</span><span aria-hidden="true">/</span><span id="draft-version"></span>
+          </p>
+        </div>
+        <button class="close" id="close" type="button" aria-label="Close policy editor">
+          <svg class="icon" aria-hidden="true"><use href="#icon-close"></use></svg>
+        </button>
+      </header>
+
+      <div class="drawer-content">
+        <div class="clause">
+          <h3>When a wrong item is verified</h3>
+          <p id="draft-description">Use the item price after discounts.</p>
+        </div>
+        <div class="fields">
+          <div class="field">
+            <label for="percentage">Refund percentage</label>
+            <p id="percentage-help">Share of the item price</p>
+            <div class="input-box">
+              <input id="percentage" type="text" inputmode="numeric" autocomplete="off" aria-describedby="percentage-help percentage-error" autofocus>
+              <span aria-hidden="true">%</span>
+            </div>
+            <p class="field-error" id="percentage-error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="threshold">Review items above</label>
+            <p id="threshold-help">A person checks higher-priced items.</p>
+            <div class="input-box">
+              <span aria-hidden="true">$</span>
+              <input id="threshold" type="text" inputmode="decimal" autocomplete="off" aria-describedby="threshold-help threshold-error">
+            </div>
+            <p class="field-error" id="threshold-error" hidden></p>
+          </div>
+        </div>
+
+        <div class="terms">
+          <h3>Draft terms</h3>
+          <p><span id="refund-term"></span><span id="review-term"></span></p>
+        </div>
+        <div class="preview">
+          <h3 id="preview-heading"></h3>
+          <div class="preview-flow">
+            <div>
+              <p>Current</p>
+              <strong class="number" id="current-amount"></strong>
+            </div>
+            <svg class="flow-arrow" aria-hidden="true"><use href="#icon-arrow"></use></svg>
+            <div aria-live="polite" aria-atomic="true">
+              <p>Draft</p>
+              <strong class="number" id="draft-amount"></strong>
+            </div>
+          </div>
+          <p>All three examples will use this rule.</p>
+        </div>
+        <p class="alert" id="draft-error" role="alert" hidden></p>
+      </div>
+
+      <footer class="drawer-actions">
+        <button class="button" id="cancel" type="button">Cancel</button>
+        <button class="button primary" id="apply" type="submit" disabled>Apply &amp; recheck</button>
+      </footer>
+    </form>
+  </dialog>
+</body>
+</html>

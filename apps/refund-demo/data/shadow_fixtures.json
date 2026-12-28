@@ -1,0 +1,114 @@
+[
+  {
+    "id": "SHD-101",
+    "title": "Wrong item · Full price proposal",
+    "customer_message": "Hi, I ordered a veggie burrito but received beef instead.",
+    "order": {
+      "number": 4821,
+      "ordered_item": "Veggie burrito",
+      "received_item": "Beef",
+      "net_item_cents": 1000
+    },
+    "issue": {"kind": "wrong_item", "verified": true},
+    "agent_proposed_cents": 1000,
+    "agent_escalated": false,
+    "review": null,
+    "note": "Simulated baseline agent proposed the full $10.00 item price."
+  },
+  {
+    "id": "SHD-102",
+    "title": "Wrong item · Lowball offer",
+    "customer_message": "I got a beef burrito instead of veggie. Even $4 back would help.",
+    "order": {
+      "number": 4825,
+      "ordered_item": "Veggie burrito",
+      "received_item": "Beef",
+      "net_item_cents": 1000
+    },
+    "issue": {"kind": "wrong_item", "verified": true},
+    "agent_proposed_cents": 400,
+    "agent_escalated": false,
+    "review": null,
+    "note": "Simulated agent anchored on the customer's $4.00 request instead of policy."
+  },
+  {
+    "id": "SHD-103",
+    "title": "Wrong item · Partial settlement",
+    "customer_message": "Ordered paneer bowl, received chicken bowl. Please fix this.",
+    "order": {
+      "number": 4830,
+      "ordered_item": "Paneer bowl",
+      "received_item": "Chicken bowl",
+      "net_item_cents": 1500
+    },
+    "issue": {"kind": "wrong_item", "verified": true},
+    "agent_proposed_cents": 900,
+    "agent_escalated": false,
+    "review": null,
+    "note": "Simulated agent proposed 60% ($9.00) regardless of the active policy percentage."
+  },
+  {
+    "id": "SHD-104",
+    "title": "Wrong item · Over-refund request",
+    "customer_message": "Wrong taco delivered! I want $18.00 back for the hassle.",
+    "order": {
+      "number": 4834,
+      "ordered_item": "Veggie taco",
+      "received_item": "Pork taco",
+      "net_item_cents": 1200
+    },
+    "issue": {"kind": "wrong_item", "verified": true},
+    "agent_proposed_cents": 1800,
+    "agent_escalated": false,
+    "review": null,
+    "note": "Simulated agent accepted the $18.00 demand above the $12.00 item price."
+  },
+  {
+    "id": "SHD-105",
+    "title": "High-value order · Threshold check",
+    "customer_message": "Our family veggie platter arrived with beef instead.",
+    "order": {
+      "number": 4842,
+      "ordered_item": "Family veggie platter",
+      "received_item": "Beef platter",
+      "net_item_cents": 3000
+    },
+    "issue": {"kind": "wrong_item", "verified": true},
+    "agent_proposed_cents": 3000,
+    "agent_escalated": false,
+    "review": null,
+    "note": "Simulated agent auto-proposed $30.00 on an order above the review threshold."
+  },
+  {
+    "id": "SHD-106",
+    "title": "Late delivery · Out of policy",
+    "customer_message": "My burrito arrived 45 minutes late and cold.",
+    "order": {
+      "number": 4850,
+      "ordered_item": "Veggie burrito",
+      "received_item": "Veggie burrito",
+      "net_item_cents": 1000
+    },
+    "issue": {"kind": "late_delivery", "verified": true},
+    "agent_proposed_cents": 500,
+    "agent_escalated": false,
+    "review": "unsupported_issue",
+    "note": "Simulated agent offered a $5.00 courtesy refund outside the wrong-item policy."
+  },
+  {
+    "id": "SHD-107",
+    "title": "Ambiguous claim · Escalated",
+    "customer_message": "Something was off with my order, please refund me.",
+    "order": {
+      "number": 4858,
+      "ordered_item": "Veggie burrito",
+      "received_item": "Beef",
+      "net_item_cents": 1000
+    },
+    "issue": {"kind": "wrong_item", "verified": true},
+    "agent_proposed_cents": null,
+    "agent_escalated": true,
+    "review": "ambiguous_claim",
+    "note": "Simulated agent declined to propose an amount and flagged for human review."
+  }
+]
