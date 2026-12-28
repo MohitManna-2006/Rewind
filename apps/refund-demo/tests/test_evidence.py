@@ -128,6 +128,28 @@ class DecisionEvidenceTests(unittest.TestCase):
         self.assertFalse(verify_policy_evidence({"schema": "wrong"}))
         self.assertFalse(verify_policy_transition(None))
 
+    def test_all_merchant_percentages_and_threshold_boundaries_replay(self):
+        from run import MERCHANTS, decision_payload, evaluate_request
+        for merchant, meta in MERCHANTS.items():
+            before = decision_payload(meta["policy"], merchant)
+            for percentage in range(1, 101):
+                for threshold in ("0", "8", "9.99", "10", "10.01", "25", "50"):
+                    status, result = evaluate_request({
+                        "merchant_id": merchant,
+                        "active": before["policy"],
+                        "draft": {"refund_percentage": str(percentage), "review_above": threshold},
+                    }, None)
+                    self.assertEqual(status, 200)
+                    expected = int((Decimal(1000) * Decimal(percentage) / 100).quantize(
+                        Decimal("1"), rounding=ROUND_HALF_UP)) if Decimal(threshold) >= 10 else None
+                    self.assertEqual([row["authorized_cents"] for row in result["decisions"]], [expected] * 3)
+                    self.assertTrue(verify_policy_evidence(result["evidence"]))
+                    self.assertEqual(result["evidence"]["policy"]["merchant_id"], merchant)
+                    if result["changed"]:
+                        self.assertTrue(verify_policy_transition(result["transition"]))
+                        self.assertEqual(result["transition"]["before"], before["evidence"])
+                        self.assertEqual(result["transition"]["after"], result["evidence"])
+
     def test_all_percentages_match_independent_decimal_oracle_and_keep_proposals_display_only(self):
         # Every percentage Tim can choose, several cents-level rounding boundaries,
         # and fixed/absent/extreme proposals. The oracle uses Decimal rounding.

@@ -11,12 +11,13 @@ from run import create_server, parse_money
 class MoneyInputTests(unittest.TestCase):
     def test_valid_amount_text(self):
         for value, cents in [("0", 0), ("0.00", 0), (".1", 10), ("0.01", 1),
-                             ("08.2", 820), ("25.00", 2500), ("10000.99", 1000099)]:
+                             ("08.2", 820), ("25.00", 2500), ("10000.99", 1000099),
+                             ("90071992547409.91", 9007199254740991)]:
             with self.subTest(value=value):
                 self.assertEqual(parse_money(value), cents)
 
     def test_invalid_amount_text(self):
-        for value in ["", ".", "25.001", "-1", "+1", "1e2", "1,000", "$25", "NaN", 25, None]:
+        for value in ["", ".", "25.001", "-1", "+1", "1e2", "1,000", "$25", "NaN", 25, None, "90071992547409.92", "90071992547409.93"]:
             with self.subTest(value=value), self.assertRaises(ValueError):
                 parse_money(value)
 
@@ -117,6 +118,21 @@ class DemoHTTPTests(unittest.TestCase):
         self.assertTrue(all(row["decision"]["authorized_cents"] is None for row in held["evidence"]["cases"]))
         self.assertEqual(self.demo()["result"]["evidence"], evidence)
 
+    def test_browser_round_trip_keeps_money_and_policy_version_exact(self):
+        from rewind.evidence import verify_policy_transition
+        initial = self.demo()["result"]
+        status, changed = self.evaluate(initial["policy"], "73", "90071992547409.91")
+        self.assertEqual(status, 200)
+        self.assertEqual(changed["policy"]["review_above"], "90071992547409.91")
+        self.assertEqual(changed["evidence"]["policy"]["review_above_cents"], 9007199254740991)
+        self.assertTrue(verify_policy_transition(changed["transition"]))
+        status, _ = self.evaluate(initial["policy"], "73", "90071992547409.93")
+        self.assertEqual(status, 422)
+        status, _ = self.evaluate(dict(initial["policy"], version=9007199254740992), "73", "25.00")
+        self.assertEqual(status, 400)
+        status, _ = self.evaluate(dict(initial["policy"], version=9007199254740991), "73", "25.00")
+        self.assertEqual(status, 400)
+
     def test_preview_does_not_change_active_or_increment_equivalent_drafts(self):
         initial = self.demo()["result"]
         _, preview = self.evaluate(initial["policy"], "60", "25")
@@ -150,7 +166,7 @@ class DemoHTTPTests(unittest.TestCase):
         self.assert_decisions(json.loads(body), 1000, 1)
 
     def test_static_allowlist(self):
-        for path in ["/", "/?utm_source=demo&tab=1", "/styles.css", "/styles.css?v=2",
+        for path in ["/", "/?utm_source=demo&tab=1", "/styles.css", "/styles.css?v=2", "/money.js",
                      "/app.js?v=2", "/api/demo?check=1", "/assets/mark.svg",
                      "/assets/receipt.svg", "/assets/robot.svg", "/assets/wallet.svg"]:
             with self.subTest(path=path):

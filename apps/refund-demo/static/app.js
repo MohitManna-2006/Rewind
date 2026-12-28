@@ -726,7 +726,7 @@ function renderEvidence() {
   if (transition) {
     const old = transition.before.policy;
     const next = transition.after.policy;
-    const formatMoney = cents => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
+    const formatMoney = formatBrowserCents;
     const policyText = value => `v${value.version} · ${value.refund_percentage}% · review above ${formatMoney(value.review_above_cents)}`;
     const label = outcome => outcome.status === "needs_review" ? "Needs review" : formatMoney(outcome.authorized_cents);
     write("transition-before-policy", policyText(old));
