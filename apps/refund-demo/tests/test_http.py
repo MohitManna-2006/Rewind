@@ -106,8 +106,14 @@ class DemoHTTPTests(unittest.TestCase):
         self.assertEqual(edited["evidence"]["facts_sha256"], evidence["facts_sha256"])
         self.assertNotEqual(edited["evidence"]["policy_sha256"], evidence["policy_sha256"])
         self.assertEqual([row["decision"]["authorized_cents"] for row in edited["evidence"]["cases"]], [730] * 3)
+        self.assertEqual(edited["transition"]["before"], evidence)
+        self.assertEqual(edited["transition"]["after"], edited["evidence"])
+        self.assertEqual(edited["transition"]["changed_outcomes"], 3)
+        self.assertEqual([row["example_offer_cents"] for row in edited["transition"]["cases"]], [400, 500, 1000])
         _, held = self.evaluate(edited["policy"], "73", "8.00")
         self.assertEqual(held["evidence"]["distinct_decisions"], 1)
+        self.assertEqual(held["transition"]["before"], edited["evidence"])
+        self.assertEqual(held["transition"]["changed_outcomes"], 3)
         self.assertTrue(all(row["decision"]["authorized_cents"] is None for row in held["evidence"]["cases"]))
         self.assertEqual(self.demo()["result"]["evidence"], evidence)
 
@@ -117,6 +123,7 @@ class DemoHTTPTests(unittest.TestCase):
         self.assert_decisions(preview, 600, 2)
         _, unchanged = self.evaluate(initial["policy"], "100", "025.0")
         self.assertFalse(unchanged["changed"])
+        self.assertNotIn("transition", unchanged)
         self.assert_decisions(unchanged, 1000, 1)
         self.assertEqual(self.demo()["result"], initial)
 

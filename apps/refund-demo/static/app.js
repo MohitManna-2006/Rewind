@@ -182,7 +182,8 @@ function renderComparison() {
     : state.liveResult?.decision.policy_version === state.active.policy.version ? state.liveResult.decision : null;
   const messageLength = [...state.message.trim()].length;
   const availability = byId("live-note");
-  availability.textContent = demo.live_available ? "Live AI" : "Live check unavailable";
+  availability.textContent = demo.live_available ? "Live AI"
+    : presentationMode ? "Offline examples · No model calls" : "Live check unavailable";
   availability.toggleAttribute("data-live", demo.live_available);
   check.disabled = !demo.live_available || !!state.liveRequest || !!state.consistencyRequest
     || !messageLength || messageLength > maxMessageChars;
@@ -491,6 +492,8 @@ function renderShadow() {
   write("shadow-mismatches", `${shadow.mismatch_count} of ${shadow.total_cases}`);
   write("shadow-overpayments", `${shadow.overpayment_count} · ${shadow.overpayment_total}`);
   write("shadow-underpayments", `${shadow.underpayment_count} · ${shadow.underpayment_total}`);
+  write("shadow-review-mismatches", String(shadow.review_mismatch_count));
+  write("copy-shadow", "Copy simulated report");
 
   const rows = shadow.cases.map(item => {
     const row = byId("shadow-row").content.firstElementChild.cloneNode(true);
@@ -683,7 +686,14 @@ function setPresentationDetails(visible) {
 
 function setupPresentation() {
   byId("presentation-footer").hidden = !presentationMode;
-  if (presentationMode) setPresentationDetails(false);
+  if (presentationMode) {
+    setPresentationDetails(false);
+    // Offline presentation is an intentional, complete demo, not a broken live form.
+    check.hidden = !demo.live_available;
+    consistency.hidden = !demo.live_available;
+    message.readOnly = !demo.live_available;
+    if (!demo.live_available) write("live-note", "Offline examples · No model calls");
+  }
 }
 
 function shortDigest(value) { return "SHA-256 " + value.slice(0, 16) + "…"; }
@@ -708,6 +718,29 @@ function renderEvidence() {
   note.toggleAttribute("data-review", evidence.distinct_decisions !== 1 || isReview(first));
   note.textContent = `${evidence.cases.length} independently evaluated examples · ${evidence.distinct_decisions} decision ${evidence.distinct_decisions === 1 ? "identity" : "identities"} · ${evidence.model_calls} model calls · ${evidence.payment_calls} payment calls`;
   byId("copy-evidence").textContent = "Copy JSON receipt";
+  const transition = state.active.transition;
+  evidenceDialog.toggleAttribute("data-transition", !!transition);
+  byId("evidence-transition").hidden = !transition;
+  byId("copy-transition").hidden = !transition;
+  byId("copy-transition").textContent = "Copy policy change";
+  if (transition) {
+    const old = transition.before.policy;
+    const next = transition.after.policy;
+    const formatMoney = cents => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
+    const policyText = value => `v${value.version} · ${value.refund_percentage}% · review above ${formatMoney(value.review_above_cents)}`;
+    const label = outcome => outcome.status === "needs_review" ? "Needs review" : formatMoney(outcome.authorized_cents);
+    write("transition-before-policy", policyText(old));
+    write("transition-after-policy", policyText(next));
+    const common = key => {
+      const labels = new Set(transition.cases.map(row => label(row[key])));
+      return labels.size === 1 ? [...labels][0] : "Mixed outcomes";
+    };
+    write("transition-before-outcome", common("before"));
+    write("transition-after-outcome", common("after"));
+    byId("transition-after-outcome").toggleAttribute("data-review", transition.cases.every(row => row.after.status === "needs_review"));
+    write("transition-summary", `${transition.changed_outcomes} of ${transition.cases.length} financial outcomes changed · ${transition.model_calls} model calls · ${transition.payment_calls} payment calls`);
+    write("transition-id", shortDigest(transition.transition_sha256));
+  }
 }
 
 function closeEvidence() {
@@ -715,10 +748,30 @@ function closeEvidence() {
   byId("open-evidence").focus();
 }
 
-async function copyEvidence() {
-  const evidence = currentState()?.active.evidence;
+async function copyEvidence(kind = "evidence") {
+  const active = currentState()?.active;
+  const evidence = active?.[kind];
   if (!evidence) return;
-  const json = JSON.stringify(evidence, null, 2);
+  const button = kind === "transition" ? "copy-transition" : "copy-evidence";
+  await copyJson(evidence, button, "Local decision evidence");
+}
+
+async function copyShadowReport() {
+  const state = currentState();
+  if (!state?.shadow) return;
+  await copyJson({
+    schema: "rewind.shadow-report.v1",
+    merchant_id: state.id,
+    policy: state.active.evidence.policy,
+    policy_sha256: state.active.evidence.policy_sha256,
+    read_only: true,
+    payment_calls: 0,
+    ...state.shadow,
+  }, "copy-shadow", "Simulated Shadow Mode report");
+}
+
+async function copyJson(payload, button, description) {
+  const json = JSON.stringify(payload, null, 2);
   let copied = false;
   if (navigator.clipboard?.writeText) {
     try { await navigator.clipboard.writeText(json); copied = true; } catch { /* fallback */ }
@@ -729,13 +782,14 @@ async function copyEvidence() {
     helper.setAttribute("readonly", "");
     helper.style.position = "fixed";
     helper.style.opacity = "0";
-    evidenceDialog.appendChild(helper);
+    const openDialog = document.querySelector("dialog[open]");
+    (openDialog || document.body).appendChild(helper);
     helper.select();
     copied = document.execCommand("copy");
     helper.remove();
   }
-  write("copy-evidence", copied ? "Copied" : "Copy unavailable");
-  write("announcement", copied ? "Local decision evidence copied." : "Could not copy evidence automatically.");
+  write(button, copied ? "Copied" : "Copy unavailable");
+  write("announcement", copied ? description + " copied." : "Could not copy data automatically.");
 }
 
 function merchantPolicy(merchantId) {
@@ -856,6 +910,8 @@ function showDraft(result) {
   write("refund-term", result?.terms[0] ?? "Enter valid policy values to preview the draft.");
   write("review-term", result?.terms[1] ?? "");
   showDecision(byId("draft-amount"), result?.decisions[0]);
+  const reason = result?.decisions[0]?.explanation;
+  write("draft-reason", reason ? reason.replace(/\.$/, "") + ". All three examples use this rule." : "All three examples will use a valid draft rule.");
 }
 
 function openEditor() {
@@ -864,7 +920,7 @@ function openEditor() {
   percentage.value = state.active.policy.refund_percentage;
   threshold.value = state.active.policy.review_above;
   write("draft-merchant", state.name);
-  write("draft-description", state.description);
+  write("draft-description", `Active v${state.active.policy.version} · ${state.active.policy.refund_percentage}% wrong-item refund · review above $${state.active.policy.review_above}.`);
   write("draft-version", "Draft v" + (state.active.policy.version + 1));
   showDecision(byId("current-amount"), state.active.decisions[0]);
   showFields();
@@ -972,7 +1028,9 @@ evidenceDialog.addEventListener("cancel", event => {
   event.preventDefault();
   closeEvidence();
 });
-byId("copy-evidence").addEventListener("click", copyEvidence);
+byId("copy-evidence").addEventListener("click", () => copyEvidence());
+byId("copy-transition").addEventListener("click", () => copyEvidence("transition"));
+byId("copy-shadow").addEventListener("click", copyShadowReport);
 byId("show-details").addEventListener("click", event =>
   setPresentationDetails(event.currentTarget.getAttribute("aria-expanded") !== "true"));
 byId("reset").addEventListener("click", () => resetDemo(true));

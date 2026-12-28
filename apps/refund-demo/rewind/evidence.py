@@ -8,7 +8,8 @@ import hashlib
 import json
 from dataclasses import asdict
 
-from .models import Decision, MerchantPolicy, TrustedOrder, VerifiedIssue
+from .models import AgentProposal, Decision, MerchantPolicy, TrustedOrder, VerifiedIssue
+from .policy import evaluate_refund
 
 SCHEMA = "rewind.policy-evidence.v1"
 
@@ -55,3 +56,96 @@ def build_policy_evidence(
         "model_calls": 0,
         "payment_calls": 0,
     }
+
+TRANSITION_SCHEMA = "rewind.policy-transition.v1"
+
+
+def build_policy_transition(before: dict, after: dict) -> dict:
+    """Compare independently evaluated local receipts for an adjacent policy edit.
+
+    A change in policy version is not automatically a change in money or review status.
+    """
+    if (before["policy"]["merchant_id"] != after["policy"]["merchant_id"]
+            or after["policy"]["version"] != before["policy"]["version"] + 1
+            or before["facts_sha256"] != after["facts_sha256"]
+            or len(before["cases"]) != len(after["cases"])):
+        raise ValueError("A policy transition requires the same merchant, facts and adjacent versions.")
+    cases = []
+    for old, new in zip(before["cases"], after["cases"]):
+        if (old["example"] != new["example"]
+                or old["example_offer_cents"] != new["example_offer_cents"]):
+            raise ValueError("A policy transition requires identical case inputs.")
+        def financial_outcome(row):
+            decision = row["decision"]
+            return {"status": decision["status"], "authorized_cents": decision["authorized_cents"]}
+        old_outcome, new_outcome = financial_outcome(old), financial_outcome(new)
+        cases.append({
+            "example": old["example"],
+            "example_offer_cents": old["example_offer_cents"],
+            "before": old_outcome,
+            "after": new_outcome,
+            "outcome_changed": old_outcome != new_outcome,
+        })
+    payload = {
+        "schema": TRANSITION_SCHEMA,
+        "simulated": True,
+        "before": before,
+        "after": after,
+        "cases": cases,
+        "facts_unchanged": True,
+        "offers_unchanged": True,
+        "changed_outcomes": sum(case["outcome_changed"] for case in cases),
+        "model_calls": 0,
+        "payment_calls": 0,
+    }
+    return {**payload, "transition_sha256": canonical_sha256(payload)}
+
+
+def replay_policy_evidence(receipt: dict) -> dict:
+    """Recompute money and review outcomes from the receipt's stated inputs.
+
+    This establishes reproducibility, not the truth or approval of external facts.
+    Never use a local receipt to authenticate a merchant or authorize real money.
+    """
+    if receipt["schema"] != SCHEMA or receipt["simulated"] is not True:
+        raise ValueError("Only local policy-evidence receipts are supported.")
+    order = TrustedOrder(**receipt["facts"]["order"])
+    issue = VerifiedIssue(**receipt["facts"]["issue"])
+    if (type(order.number) is not int or type(issue.verified) is not bool
+            or not isinstance(issue.kind, str)
+            or any(item is not None and not isinstance(item, str)
+                   for item in (order.ordered_item, order.received_item))):
+        raise ValueError("Invalid stated order facts.")
+    rules = dict(receipt["policy"])
+    merchant_id = rules.pop("merchant_id")
+    if not isinstance(merchant_id, str) or not merchant_id:
+        raise ValueError("Invalid merchant scope.")
+    policy = MerchantPolicy(**rules)
+    rows = receipt["cases"]
+    if not isinstance(rows, list) or not 1 <= len(rows) <= 1000:
+        raise ValueError("Invalid case count.")
+    offers = [row["example_offer_cents"] for row in rows]
+    if any(offer is not None and (type(offer) is not int or offer < 0) for offer in offers):
+        raise ValueError("Invalid stated example offer.")
+    decisions = [evaluate_refund(order, issue, policy, AgentProposal(offer)) for offer in offers]
+    return build_policy_evidence(merchant_id=merchant_id, order=order, issue=issue,
+                                 policy=policy, decisions=decisions, offers=offers)
+
+
+def verify_policy_evidence(receipt: dict) -> bool:
+    """Check all receipt fields against a fresh policy-engine replay."""
+    try:
+        return canonical_sha256(receipt) == canonical_sha256(replay_policy_evidence(receipt))
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return False
+
+
+def verify_policy_transition(transition: dict) -> bool:
+    """Replay both receipts and independently rebuild the change comparison."""
+    try:
+        before, after = transition["before"], transition["after"]
+        if not (verify_policy_evidence(before) and verify_policy_evidence(after)):
+            return False
+        return canonical_sha256(transition) == canonical_sha256(build_policy_transition(before, after))
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return False

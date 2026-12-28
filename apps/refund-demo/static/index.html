@@ -180,6 +180,7 @@
             <span class="metric-chip">Mismatches <strong class="number" id="shadow-mismatches"></strong></span>
             <span class="metric-chip" data-kind="over">Overpayments <strong class="number" id="shadow-overpayments"></strong></span>
             <span class="metric-chip" data-kind="under">Underpayments <strong class="number" id="shadow-underpayments"></strong></span>
+            <span class="metric-chip" data-kind="under">Review mismatches <strong class="number" id="shadow-review-mismatches"></strong></span>
           </div>
         </div>
         <table class="shadow-table" aria-labelledby="shadow-heading" role="table">
@@ -215,6 +216,10 @@
             </td>
           </tr>
         </template>
+        <div class="shadow-report-actions">
+          <p>Simulated decision discrepancies, not measured leakage or losses. Review cases have no authorized amount.</p>
+          <button class="button" id="copy-shadow" type="button">Copy simulated report</button>
+        </div>
         <div class="shadow-inspector" id="shadow-inspector" hidden>
           <div class="inspector-header">
             <div class="inspector-heading">
@@ -372,10 +377,24 @@
         <li><span>Approved merchant rule</span><strong id="evidence-rule"></strong><code id="evidence-policy-id"></code></li>
         <li><span>Deterministic decision</span><strong id="evidence-outcome"></strong><p id="evidence-explanation"></p><code id="evidence-decision-id"></code></li>
       </ol>
+      <section class="evidence-transition" id="evidence-transition" aria-labelledby="transition-heading" hidden>
+        <div class="transition-heading">
+          <h3 id="transition-heading">What changed</h3>
+          <span class="pill verified">Same facts · Same offers</span>
+        </div>
+        <div class="transition-comparison">
+          <div><span id="transition-before-policy"></span><strong id="transition-before-outcome"></strong></div>
+          <svg class="flow-arrow" aria-hidden="true"><use href="#icon-arrow"></use></svg>
+          <div><span id="transition-after-policy"></span><strong id="transition-after-outcome"></strong></div>
+        </div>
+        <p id="transition-summary"></p>
+        <code id="transition-id"></code>
+      </section>
       <p class="evidence-note" id="evidence-agreement"></p>
       <p class="evidence-disclaimer">Example offers are illustrative and excluded from the decision identity. Live classification may add a review hold; it cannot choose the authorized amount. These content hashes identify reproducible local evidence, not signatures or a production audit ledger.</p>
     </div>
     <footer class="evidence-footer">
+      <button class="button" id="copy-transition" type="button" hidden>Copy policy change</button>
       <button class="button" id="copy-evidence" type="button">Copy JSON receipt</button>
       <button class="button primary" id="done-evidence" type="button">Back to demo</button>
     </footer>
@@ -438,7 +457,7 @@
               <strong class="number" id="draft-amount"></strong>
             </div>
           </div>
-          <p>All three examples will use this rule.</p>
+          <p id="draft-reason">All three examples will use this rule.</p>
         </div>
         <p class="alert" id="draft-error" role="alert" hidden></p>
       </div>

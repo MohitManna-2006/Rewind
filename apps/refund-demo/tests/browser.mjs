@@ -102,11 +102,11 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
     await send("Input.dispatchKeyEvent", { type: "keyUp", ...options });
   };
   const selectMerchant = async id => {
-    await evaluate(`(() => {
-      const sel = document.getElementById("merchant-select");
-      sel.value = ${JSON.stringify(id)};
-      sel.dispatchEvent(new Event("change", { bubbles: true }));
-    })()`);
+    await click("#merchant-trigger");
+    assert.equal(await evaluate("document.getElementById('merchant-trigger').getAttribute('aria-expanded')"), "true");
+    await click("#merchant-option-" + id);
+    assert.equal(await evaluate("document.getElementById('merchant-select').value"), id);
+    assert.equal(await evaluate("document.getElementById('merchant-trigger').getAttribute('aria-expanded')"), "false");
   };
   const viewport = (width, height, mobile = false) =>
     send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile });
@@ -359,6 +359,7 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   assert.equal(await text("shadow-mismatches"), "5 of 7");
   assert.equal(await text("shadow-overpayments"), "1 · $6.00");
   assert.equal(await text("shadow-underpayments"), "2 · $12.00");
+  assert.equal(await text("shadow-review-mismatches"), "2");
   await assertShadowLayout("desktop-1280x720");
   assert.equal(await text("integration-policy-pill"), "Policy v1 · 100% · Review > $25.00");
   assert.match(await text("integration-outcome"), /Authorizes \$10\.00/);
@@ -366,11 +367,23 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   assert.deepEqual(await evaluate("[...document.querySelectorAll('.flow-step strong')].map(el => el.textContent)"),
     ["AI Agent", "Rewind SDK", "Policy Validation", "Payment Tool"]);
   await screenshot("dashboard-1280x720");
+  await click("#merchant-trigger");
+  assert.equal(await evaluate("document.activeElement.id"), "merchant-option-demo-kitchen");
+  await keypress("ArrowDown", 40);
+  assert.equal(await evaluate("document.activeElement.id"), "merchant-option-mealkit-co");
+  await keypress("Escape", 27);
+  assert.equal(await evaluate("document.activeElement.id"), "merchant-trigger");
+  assert.equal(await evaluate("document.getElementById('merchant-select').value"), "demo-kitchen");
+  await click("#copy-shadow");
+  await waitText("copy-shadow", "Copied");
+  assert.equal(await text("announcement"), "Simulated Shadow Mode report copied.");
+  await evaluate("window.scrollTo(0, 0)");
 
   await click("#open-evidence");
   assert.equal(await evaluate("document.getElementById('evidence-dialog').open"), true);
   assert.match(await text("evidence-agreement"), /3 independently evaluated examples · 1 decision identity · 0 model calls · 0 payment calls/);
   assert.equal(await text("evidence-outcome"), "$10.00");
+  assert.equal(await evaluate("document.getElementById('evidence-transition').hidden"), true);
   const initialFacts = await text("evidence-facts-id");
   const initialPolicy = await text("evidence-policy-id");
   const initialDecision = await text("evidence-decision-id");
@@ -462,6 +475,7 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   assert.equal(await evaluate("document.getElementById('apply').disabled"), true);
   await fill("percentage", "60");
   await waitText("draft-amount", "$6.00");
+  assert.match(await text("draft-reason"), /60% of the \$10\.00 item price/);
   await waitApply();
   assert.equal(await text("current-amount"), "$10.00");
   assert.equal(await text("refund-term"), "For a verified wrong item, refund 60% of the price paid.");
@@ -494,6 +508,18 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   assert.notEqual(await text("evidence-policy-id"), initialPolicy);
   assert.notEqual(await text("evidence-decision-id"), initialDecision);
   assert.equal(await text("evidence-outcome"), "$6.00");
+  assert.equal(await evaluate("document.getElementById('evidence-transition').hidden"), false);
+  assert.equal(await text("transition-before-outcome"), "$10.00");
+  assert.equal(await text("transition-after-outcome"), "$6.00");
+  assert.match(await text("transition-before-policy"), /^v1 · 100%/);
+  assert.match(await text("transition-after-policy"), /^v2 · 60%/);
+  assert.match(await text("transition-summary"), /3 of 3 financial outcomes changed · 0 model calls · 0 payment calls/);
+  const evidenceDimensions = await evaluate("(() => {const d = document.getElementById('evidence-dialog'); return {width:d.clientWidth, actual:d.scrollHeight, viewport:d.clientHeight};})()");
+  await screenshot("policy-change-before-copy-1280x720");
+  assert.ok(evidenceDimensions.actual <= evidenceDimensions.viewport + 1, JSON.stringify(evidenceDimensions));
+  await click("#copy-transition");
+  await waitText("copy-transition", "Copied");
+  await screenshot("policy-change-1280x720");
   await click("#done-evidence");
   await change("percentage", "73", "$7.30");
   await assertResults("$7.30", 3, "3 of 3 authorize $7.30");
@@ -502,6 +528,10 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   await click("#open-evidence");
   assert.equal(await text("evidence-outcome"), "Needs review");
   assert.equal(await text("evidence-facts-id"), initialFacts);
+  assert.equal(await text("transition-before-outcome"), "$7.30");
+  assert.equal(await text("transition-after-outcome"), "Needs review");
+  assert.match(await text("transition-after-policy"), /review above \$8\.00/);
+  await screenshot("policy-review-1280x720");
   await click("#done-evidence");
   assert.ok((await text("policy-line")).includes("over the $8.00 review threshold"));
   assert.match(await text("integration-outcome"), /Needs review \(simulated_payment blocked\)/);
@@ -531,6 +561,7 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   await evaluate("window.releaseOld(); window.fetch = window.realFetch");
   await delay(100);
   assert.equal(await text("draft-amount"), "$7.20");
+  assert.match(await text("draft-description"), /Active v5 · 73% wrong-item refund/);
   await click("#close");
   await waitClosed();
 
@@ -642,6 +673,18 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   assert.equal(focused.errorText, undefined);
   await assertResults("$10.00", 1, "3 of 3 authorize $10.00");
   assert.equal(await evaluate("document.getElementById('presentation-footer').hidden"), false);
+  assert.equal(await evaluate("document.getElementById('check-live').hidden && document.getElementById('test-consistency').hidden && document.getElementById('message').readOnly"), true);
+  assert.equal(await text("live-note"), "Offline examples · No model calls");
+  await change("percentage", "73", "$7.30");
+  await assertResults("$7.30", 2, "3 of 3 authorize $7.30");
+  await click("#open-evidence");
+  assert.equal(await text("transition-after-outcome"), "$7.30");
+  await click("#done-evidence");
+  await click("#reset");
+  await assertResults("$10.00", 1, "3 of 3 authorize $10.00");
+  await click("#open-evidence");
+  assert.equal(await evaluate("document.getElementById('evidence-transition').hidden"), true);
+  await click("#done-evidence");
   assert.equal(await evaluate("['shadow-panel','integration-panel','enforcement-panel'].every(id => document.getElementById(id).hidden)"), true);
   await screenshot("presentation-1280x720");
   await click("#show-details");
