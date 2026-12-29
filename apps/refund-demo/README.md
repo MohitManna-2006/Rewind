@@ -49,7 +49,7 @@ Exported variables take precedence over `.env`. An explicitly empty `GROQ_API_KE
 
 ## Demonstrate policy enforcement
 
-1. Select between the three sandbox merchant profiles in the header (**Demo Kitchen**: 100%, $25 review threshold; **MealKit Co.**: 60%, $20 review threshold; **Retail Co.**: 80%, $50 review threshold). On the $10.00 wrong-item burrito fixture, they authorize $10.00, $6.00, and $8.00 respectively under their v1 policies.
+1. Select between the three sandbox merchant profiles in the header (**Demo Kitchen**: 100%, $25 review threshold; **MealKit Co.**: 60%, $20 review threshold; **Retail Co.**: 80%, $50 review threshold). On their distinct $10.00 verified wrong-item fixtures (burrito, meal kit and earphones), they authorize $10.00, $6.00, and $8.00 respectively under their v1 policies.
 2. Enter a complaint describing the verified incident, such as “Hey, I ordered a veggie burrito but received beef instead. Could I please get a refund?” Select **Check live** to see the recommendation and Rewind's decision. Or select **Test consistency** to run all three customer phrasings through Groq and verify Rewind authorizes the same policy-compliant amount across phrasings.
 3. Open **Edit policy** and enter **60**. The example preview shows $6.00. Select **Apply & recheck**. The selected merchant's policy advances independently (v2), updating its example decisions, Shadow Mode metrics, Developer Integration snippet, and any authorization for that merchant's prior live or consistency recommendations while preserving recommendations across merchant switches. Prior model recommendations stay visible and labeled with the policy version used to generate them. The edit makes zero model calls.
 4. Lower **Review items above** to **$8.00** to send the $10.00 item to review. A threshold of exactly **$10.00** allows the percentage rule to apply. Inspect any discrepancy row in **Shadow mode** or test simulated payout interception in **Enforcement playground**. Select **Reset** to restore Demo Kitchen, the original message, all merchants' v1 policies, and clean session state.
@@ -75,3 +75,30 @@ sh apps/refund-demo/check.sh
 ```
 
 This runs JavaScript syntax checks, Python unit and loopback HTTP tests, and Chrome end-to-end tests for offline and mocked-live flows. The tests use a mocked Groq transport and do not need a key. For a genuine inference check, start the demo with a configured key and use the burrito complaint above. Browser checks require Node 22+ and Chrome or Chromium. Set `CHROME_BIN` if the executable is installed elsewhere. `PYTHON` and `NODE` can select interpreters. The browser harness starts temporary loopback servers on free ports. Set `REWIND_DEMO_URL=http://127.0.0.1:8000` to run the offline checks against an already running demo with live checking disabled. Set `REWIND_SCREENSHOTS` to save captures.
+
+
+## Investor review improvements
+
+The three merchant profiles now use distinct trusted orders and corresponding messages. The
+policy editor accepts 0–100% and exposes the resolved versioned YAML. The engine also evaluates
+verified late delivery (credit only, capped), missing-item allocated tax/eligible fees when
+merchant fault is verified, damaged goods with verified photos, refund velocity, and remaining
+net-paid caps. Zero-dollar decisions and store credits never invoke the cash callback.
+The scenario selector in Enforcement calls the same SDK boundary on each trusted fixture;
+the structured response shows the outcome, instrument, reason, execution identity and content hash.
+Shadow mode compares two versions on the same fixtures, shows raw synthetic tool proposals and
+trace hashes, and projects the fixture mix at selectable hypothetical monthly volumes.
+These are not observed production rates or real funds. The three fixed examples, policy preview,
+shadow evaluation and SDK use the local Python server and do not depend on a model provider.
+
+Run the standalone policy regression gate (also suitable for a CI job):
+
+```sh
+python3 apps/refund-demo/policy_gate.py
+```
+
+Launch on another free port if needed: `python3 apps/refund-demo/run.py --port 8001`.
+Check `http://127.0.0.1:8000/api/health` before the presentation. Keep the terminal/server
+running; reload the page if the server was restarted. A provider key only enables the optional
+live controls; test a genuine request before the meeting. With no key or internet access,
+use the fully working offline examples and synthetic proposals, not a substitute labeled live.

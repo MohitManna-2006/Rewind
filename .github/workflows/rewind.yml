@@ -53,6 +53,11 @@ jobs:
           node test_ai.js
           node test_server.js
           node test_playground.js
+      - name: Verify refund policy control plane
+        run: |
+          python apps/refund-demo/policy_gate.py
+          node --check apps/refund-demo/static/app.js
+          node apps/refund-demo/tests/money.mjs
       - name: Build and check the public demo
         run: |
           python scripts/build_static.py --demo-only "$RUNNER_TEMP/rewind-pages"

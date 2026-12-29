@@ -14,6 +14,12 @@ def format_usd(cents: int) -> str:
     return f"${dollars:,}.{remainder:02d}"
 
 
+def refundable_balance(order: TrustedOrder) -> int:
+    paid = order.net_paid_cents if order.net_paid_cents is not None else (
+        order.net_item_cents + order.item_tax_cents + order.merchant_fault_fee_cents)
+    return max(0, paid - order.prior_refunds_cents)
+
+
 def evaluate_refund(
     order: TrustedOrder,
     issue: VerifiedIssue,
@@ -26,6 +32,27 @@ def evaluate_refund(
     version = policy.version
     if review is not None:
         return Decision("needs_review", None, LIVE_REVIEW_EXPLANATIONS[review], version, review)
+    if policy.advanced_rules:
+        if order.refunds_30d > policy.refund_limit_30d:
+            return Decision("needs_review", None, f"{order.refunds_30d} refunds in 30 days exceeds the {policy.refund_limit_30d} review limit.", version, "velocity_review")
+        if issue.kind in {"late_delivery", "missing_item", "damaged_item"}:
+            if issue.verified is not True:
+                return Decision("needs_review", None, "The reported incident is not verified.", version, "missing_verification")
+            if order.net_item_cents > policy.review_above_cents:
+                return Decision("needs_review", None, "Item exceeds the human review threshold.", version, "above_review_threshold")
+            if issue.kind == "late_delivery":
+                amount = min(policy.late_credit_cap_cents, order.net_item_cents, refundable_balance(order))
+                return Decision("authorized", amount, f"Verified late delivery: store credit capped at {format_usd(policy.late_credit_cap_cents)}.", version, "late_delivery_credit", "store_credit")
+            if issue.kind == "damaged_item" and issue.photo_verified is not True:
+                return Decision("needs_review", None, "Verified photo evidence is required for damaged goods.", version, "photo_required")
+            if issue.kind == "missing_item" and issue.merchant_fault is not True:
+                return Decision("needs_review", None, "Merchant responsibility for the missing item must be verified.", version, "merchant_fault_required")
+            amount = order.net_item_cents
+            if issue.merchant_fault is True:
+                amount += order.item_tax_cents + order.merchant_fault_fee_cents
+            amount = min(amount, refundable_balance(order))
+            rule = "missing_item_refund" if issue.kind == "missing_item" else "damaged_item_refund"
+            return Decision("authorized", amount, "Verified item refund, including eligible allocated tax/fees only for merchant fault; capped at remaining net paid.", version, rule, "cash_refund")
     if issue.kind != "wrong_item":
         return Decision("needs_review", None, "This policy covers verified wrong items.",
                         version, "unsupported_issue")
@@ -46,6 +73,6 @@ def evaluate_refund(
                         version, "above_review_threshold")
 
     # Adding half a cent before integer division gives round-half-up for nonnegative amounts.
-    amount = (price * policy.refund_percentage + 50) // 100
+    amount = min((price * policy.refund_percentage + 50) // 100, refundable_balance(order))
     return Decision("authorized", amount, f"{policy.refund_percentage}% of the {item_price} item price",
-                    version, "policy_percentage")
+                    version, "policy_percentage", "cash_refund")

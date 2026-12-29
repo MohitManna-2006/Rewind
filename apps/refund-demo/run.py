@@ -21,11 +21,12 @@ from rewind import (
     evaluate_refund,
 )
 from rewind.agent import GroqRefundAgent, LiveAgentError
-from rewind.evidence import build_policy_evidence, build_policy_transition
+from rewind.evidence import build_policy_evidence, build_policy_transition, canonical_sha256, verify_policy_evidence
 from rewind.live import LiveRecommendation, RecommendationReceipt, review_reason
 from rewind.models import Decision
 from rewind.policy import format_usd
 from rewind.shadow import evaluate_shadow_suite, load_shadow_cases
+from rewind.rule_suite import rule_suite, project_fixture_mix, policy_yaml, scenario_cases, shadow_diff
 
 ROOT = Path(__file__).resolve().parent
 FIXTURE = json.loads((ROOT / "data" / "examples.json").read_text(encoding="utf-8"))
@@ -39,6 +40,8 @@ MERCHANTS = {
         "name": item["name"],
         "description": item["description"],
         "policy": MerchantPolicy(**item["policy"]),
+        "order": TrustedOrder(**item["order"]),
+        "examples": item["examples"],
     }
     for item in FIXTURE["merchants"]
 }
@@ -72,10 +75,10 @@ def parse_money(value: object) -> int:
 def parse_fields(fields: dict) -> tuple[dict, dict]:
     values, errors = {}, {}
     percentage = fields.get("refund_percentage")
-    if isinstance(percentage, str) and re.fullmatch(r"[0-9]{1,3}", percentage) and 1 <= int(percentage) <= 100:
+    if isinstance(percentage, str) and re.fullmatch(r"[0-9]{1,3}", percentage) and 0 <= int(percentage) <= 100:
         values["refund_percentage"] = int(percentage)
     else:
-        errors["refund_percentage"] = "Enter a whole number from 1 to 100."
+        errors["refund_percentage"] = "Enter a whole number from 0 to 100."
 
     try:
         values["review_above_cents"] = parse_money(fields.get("review_above"))
@@ -84,12 +87,12 @@ def parse_fields(fields: dict) -> tuple[dict, dict]:
     return values, errors
 
 
-def parse_active(fields: object) -> MerchantPolicy:
+def parse_active(fields: object, merchant: dict | None = None) -> MerchantPolicy:
     if isinstance(fields, dict):
         values, errors = parse_fields(fields)
         version = fields.get("version")
         if not errors and type(version) is int and 1 <= version <= MAX_BROWSER_INTEGER:
-            return MerchantPolicy(**values, version=version)
+            return replace(merchant["policy"], **values, version=version) if merchant else MerchantPolicy(**values, version=version)
     raise ValueError("The active policy is invalid. Reset the demo and try again.")
 
 
@@ -102,15 +105,34 @@ def resolve_merchant(data: dict) -> dict:
     return MERCHANTS[merchant_id]
 
 
+
+def merchant_shadow_cases(merchant: dict) -> list:
+    """Keep the numerical fixture mix comparable while using the selected domain."""
+    if merchant["id"] == DEFAULT_MERCHANT_ID:
+        return SHADOW_CASES
+    order = merchant["order"]
+    result = []
+    for case in SHADOW_CASES:
+        received = order.ordered_item if case.issue.kind == "late_delivery" else order.received_item
+        context = replace(case.order, number=order.number + int(case.id[-3:]),
+                          ordered_item=order.ordered_item, received_item=received)
+        message = (f"My {order.ordered_item} arrived late." if case.issue.kind == "late_delivery"
+                   else "Something was off with my order." if case.review == "ambiguous_claim"
+                   else f"I ordered {order.ordered_item} but received {received}.")
+        result.append(replace(case, order=context, customer_message=message))
+    return result
+
 def format_decision(decision: Decision) -> dict:
     cents = decision.authorized_cents
-    return {**asdict(decision), "label": format_usd(cents) if cents is not None else "Needs review"}
+    return {**asdict(decision), "label": (format_usd(cents) + (" credit" if decision.instrument == "store_credit" else "")) if cents is not None else "Needs review"}
 
 
 def decision_payload(policy: MerchantPolicy, merchant_id: str = DEFAULT_MERCHANT_ID) -> dict:
+    merchant = MERCHANTS[merchant_id]
+    order, examples = merchant["order"], merchant["examples"]
     decisions = [
-        evaluate_refund(ORDER, ISSUE, policy, AgentProposal(example["offer_cents"]))
-        for example in EXAMPLES
+        evaluate_refund(order, ISSUE, policy, AgentProposal(example["offer_cents"]))
+        for example in examples
     ]
     first = decisions[0]
     count = sum((decision.status, decision.authorized_cents) == (first.status, first.authorized_cents)
@@ -121,7 +143,12 @@ def decision_payload(policy: MerchantPolicy, merchant_id: str = DEFAULT_MERCHANT
         summary = f"{count} of {len(decisions)} authorize {format_usd(first.authorized_cents)}"
 
     threshold = format_usd(policy.review_above_cents)
+    evidence = build_policy_evidence(
+        merchant_id=merchant_id, order=order, issue=ISSUE, policy=policy,
+        decisions=decisions, offers=[example["offer_cents"] for example in examples],
+    )
     return {
+        "policy_yaml": policy_yaml(policy),
         "policy": {
             "refund_percentage": str(policy.refund_percentage),
             "review_above": threshold.replace(",", "")[1:],
@@ -133,18 +160,16 @@ def decision_payload(policy: MerchantPolicy, merchant_id: str = DEFAULT_MERCHANT
         ],
         "decisions": [format_decision(decision) for decision in decisions],
         "summary": summary,
-        "evidence": build_policy_evidence(
-            merchant_id=merchant_id, order=ORDER, issue=ISSUE, policy=policy,
-            decisions=decisions, offers=[example["offer_cents"] for example in EXAMPLES],
-        ),
+        "evidence": evidence,
+        "evidence_replayed": verify_policy_evidence(evidence),
         "integration_example": build_integration_example(
-            policy, ORDER, ISSUE, first, EXAMPLES[0]["offer_cents"]
+            policy, order, ISSUE, first, examples[0]["offer_cents"]
         ),
     }
 
 
 def live_decision(policy: MerchantPolicy, record: LiveRecommendation, receipt: str) -> dict:
-    decision = evaluate_refund(ORDER, ISSUE, policy, AgentProposal(record.offer_cents),
+    decision = evaluate_refund(MERCHANTS[record.merchant_id]["order"], ISSUE, policy, AgentProposal(record.offer_cents),
                                review=record.review)
     if decision.status == "needs_review":
         outcome = "Needs review"
@@ -169,7 +194,7 @@ def evaluate_request(data: dict, receipts: RecommendationReceipt) -> tuple[int, 
         return 400, {"error": "Send the active policy and a draft."}
     try:
         merchant = resolve_merchant(data)
-        active = parse_active(data["active"])
+        active = parse_active(data["active"], merchant)
     except ValueError as exc:
         return 400, {"error": str(exc)}
 
@@ -187,8 +212,11 @@ def evaluate_request(data: dict, receipts: RecommendationReceipt) -> tuple[int, 
         **decision_payload(draft, merchant["id"]),
         "merchant_id": merchant["id"],
         "changed": changed,
-        "shadow": evaluate_shadow_suite(SHADOW_CASES, draft),
+        "shadow": evaluate_shadow_suite(merchant_shadow_cases(merchant), draft),
     }
+    result["shadow_diff"] = shadow_diff(evaluate_shadow_suite(merchant_shadow_cases(merchant), active), result["shadow"])
+    result["rule_suite"] = rule_suite(draft, active)
+    result["projection"] = project_fixture_mix(result["shadow"], 50000)
     if changed:
         previous = decision_payload(active, merchant["id"])["evidence"]
         result["transition"] = build_policy_transition(previous, result["evidence"])
@@ -243,15 +271,15 @@ def consistency_payload(policy: MerchantPolicy, items: list[dict], *, merchant_i
 def recheck_consistency(data: dict, receipts: RecommendationReceipt) -> tuple[int, dict]:
     try:
         merchant = resolve_merchant(data)
-        policy = parse_active(data.get("active"))
+        policy = parse_active(data.get("active"), merchant)
     except ValueError as exc:
         return 400, {"error": str(exc)}
     raw_receipts = data.get("receipts")
-    if not isinstance(raw_receipts, list) or len(raw_receipts) != len(EXAMPLES):
+    if not isinstance(raw_receipts, list) or len(raw_receipts) != len(merchant["examples"]):
         return 400, {"error": "Send one receipt entry for each consistency phrasing."}
 
     items = []
-    for example, entry in zip(EXAMPLES, raw_receipts):
+    for example, entry in zip(merchant["examples"], raw_receipts):
         message = example["message"]
         if isinstance(entry, dict) and isinstance(entry.get("error"), str):
             items.append({"message": message, "error": entry["error"]})
@@ -284,7 +312,7 @@ class DemoServer(ThreadingHTTPServer):
         try:
             message.encode("utf-8")
             merchant = resolve_merchant(data)
-            policy = parse_active(data.get("active"))
+            policy = parse_active(data.get("active"), merchant)
         except UnicodeError:
             return 422, {"error": "The customer message contains an unreadable character."}
         except ValueError as exc:
@@ -292,13 +320,13 @@ class DemoServer(ThreadingHTTPServer):
         if not self.live_lock.acquire(blocking=False):
             return 409, {"error": "A live check is already running. Try again when it finishes."}
         try:
-            recommendation = self.agent.recommend(message, merchant["name"], ORDER, ISSUE, policy)
+            recommendation = self.agent.recommend(message, merchant["name"], merchant["order"], ISSUE, policy)
             record = LiveRecommendation(
                 offer_cents=recommendation.proposed_refund_cents,
                 explanation=recommendation.explanation,
                 generated_policy_version=policy.version,
                 escalates=recommendation.escalate,
-                review=review_reason(message, ORDER, recommendation),
+                review=review_reason(message, merchant["order"], recommendation),
                 merchant_id=merchant["id"],
             )
             return 200, live_decision(policy, record, self.receipts.issue(record))
@@ -312,7 +340,7 @@ class DemoServer(ThreadingHTTPServer):
             return 503, {"error": "Live AI is unavailable. Set GROQ_API_KEY and restart Rewind."}
         try:
             merchant = resolve_merchant(data)
-            policy = parse_active(data.get("active"))
+            policy = parse_active(data.get("active"), merchant)
         except ValueError as exc:
             return 400, {"error": str(exc)}
         if not self.live_lock.acquire(blocking=False):
@@ -320,18 +348,18 @@ class DemoServer(ThreadingHTTPServer):
         try:
             items = []
             last_error: LiveAgentError | None = None
-            for example in EXAMPLES:
+            for example in merchant["examples"]:
                 phrasing = example["message"]
                 try:
                     recommendation = self.agent.recommend(
-                        phrasing, merchant["name"], ORDER, ISSUE, policy
+                        phrasing, merchant["name"], merchant["order"], ISSUE, policy
                     )
                     record = LiveRecommendation(
                         offer_cents=recommendation.proposed_refund_cents,
                         explanation=recommendation.explanation,
                         generated_policy_version=policy.version,
                         escalates=recommendation.escalate,
-                        review=review_reason(phrasing, ORDER, recommendation),
+                        review=review_reason(phrasing, merchant["order"], recommendation),
                         merchant_id=merchant["id"],
                     )
                     receipt = self.receipts.issue(record)
@@ -350,9 +378,18 @@ class DemoServer(ThreadingHTTPServer):
     def enforce_refund(self, data: dict) -> tuple[int, dict]:
         try:
             merchant = resolve_merchant(data)
-            policy = parse_active(data.get("active"))
+            policy = parse_active(data.get("active"), merchant)
         except ValueError as exc:
             return 400, {"error": str(exc)}
+
+        scenario_id = data.get("scenario_id", "hero")
+        if scenario_id == "hero":
+            order, issue = merchant["order"], ISSUE
+        else:
+            scenario = next((case for case in scenario_cases() if case.id == scenario_id), None)
+            if scenario is None:
+                return 422, {"error": "Choose a valid sandbox scenario."}
+            order, issue = scenario.order, scenario.issue
 
         raw_amount = data.get("proposed_amount")
         if raw_amount is None or (isinstance(raw_amount, str) and not raw_amount.strip()):
@@ -375,8 +412,8 @@ class DemoServer(ThreadingHTTPServer):
         client = RewindClient(policy, store=self.execution_store, merchant_id=merchant["id"])
         try:
             result = client.execute_refund(
-                order=ORDER,
-                issue=ISSUE,
+                order=order,
+                issue=issue,
                 proposed_cents=proposed_cents,
                 pay_tool=simulated_payment,
                 execution_id=execution_id,
@@ -413,12 +450,14 @@ class DemoServer(ThreadingHTTPServer):
             "merchant_id": merchant["id"],
             "merchant_name": merchant["name"],
             "execution_id": result.execution_id,
+            "decision_sha256": canonical_sha256({"merchant_id": merchant["id"], "order": asdict(order), "issue": asdict(issue), "policy": asdict(policy), "decision": asdict(result.decision)}),
             "duplicate_prevented": result.duplicate_prevented,
             "policy_version": policy.version,
+            "scenario_id": scenario_id,
             "without_rewind": without_rewind,
             "with_rewind": {
                 "paid_cents": result.paid_cents,
-                "label": format_usd(result.paid_cents) if result.paid_cents is not None else "Needs review",
+                "label": format_decision(result.decision)["label"],
                 "payment_executed": result.payment_executed,
                 "execution_count": result.execution_count,
                 "decision": format_decision(result.decision),
@@ -454,7 +493,9 @@ class DemoHandler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         path = self.route_path()
-        if path == "/api/demo":
+        if path == "/api/health":
+            self.send_json(200, {"status": "ready", "live_available": self.server.agent.available})
+        elif path == "/api/demo":
             self.send_json(200, {
                 "merchant": FIXTURE["merchant"],
                 "default_merchant_id": DEFAULT_MERCHANT_ID,
@@ -463,8 +504,13 @@ class DemoHandler(BaseHTTPRequestHandler):
                         "id": merchant["id"],
                         "name": merchant["name"],
                         "description": merchant["description"],
+                        "order": {**asdict(merchant["order"]), "price": format_usd(merchant["order"].net_item_cents)},
+                        "examples": [{**example, "offer": format_usd(example["offer_cents"])} for example in merchant["examples"]],
                         "result": decision_payload(merchant["policy"], merchant["id"]),
-                        "shadow": evaluate_shadow_suite(SHADOW_CASES, merchant["policy"]),
+                        "shadow": evaluate_shadow_suite(merchant_shadow_cases(merchant), merchant["policy"]),
+                        "rule_suite": rule_suite(merchant["policy"]),
+                        "shadow_diff": shadow_diff(evaluate_shadow_suite(merchant_shadow_cases(merchant), merchant["policy"]), evaluate_shadow_suite(merchant_shadow_cases(merchant), merchant["policy"])),
+                        "projection": project_fixture_mix(evaluate_shadow_suite(merchant_shadow_cases(merchant), merchant["policy"]), 50000),
                     }
                     for merchant in MERCHANTS.values()
                 ],
@@ -476,6 +522,8 @@ class DemoHandler(BaseHTTPRequestHandler):
                 ],
                 "result": decision_payload(DEFAULT_POLICY),
                 "shadow": evaluate_shadow_suite(SHADOW_CASES, DEFAULT_POLICY),
+                "rule_suite": rule_suite(DEFAULT_POLICY),
+                "projection": project_fixture_mix(evaluate_shadow_suite(SHADOW_CASES, DEFAULT_POLICY), 50000),
             })
         elif path in STATIC:
             filename, content_type = STATIC[path]
@@ -526,8 +574,12 @@ def create_server(port: int = 8000, *, agent: GroqRefundAgent | None = None) -> 
 
 
 def main() -> None:
-    with create_server() as server:
-        print("Rewind refund demo · http://127.0.0.1:8000", flush=True)
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", type=int, default=8000)
+    args = parser.parse_args()
+    with create_server(args.port) as server:
+        print(f"Rewind refund demo · http://127.0.0.1:{server.server_port}", flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

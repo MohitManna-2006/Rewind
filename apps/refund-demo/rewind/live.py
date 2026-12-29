@@ -59,6 +59,10 @@ def _expand_order_terms(text: str | None, aliases: dict[str, tuple[str, ...]]) -
 def _matches_order_contrast(text: str, order: TrustedOrder) -> bool:
     ordered_terms = _expand_order_terms(order.ordered_item, _ORDERED_ALIASES)
     received_terms = _expand_order_terms(order.received_item, _RECEIVED_ALIASES)
+    # Shared words (e.g. earphones or kit) do not establish a contrast.
+    common = set(ordered_terms) & set(received_terms)
+    ordered_terms = tuple(term for term in ordered_terms if term not in common)
+    received_terms = tuple(term for term in received_terms if term not in common)
     if not ordered_terms or not received_terms:
         return False
     ordered_re = "|".join(re.escape(term) for term in ordered_terms)

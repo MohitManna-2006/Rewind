@@ -6,19 +6,94 @@
       "id": "demo-kitchen",
       "name": "Demo Kitchen",
       "description": "Full 100% wrong-item refund with human review above $25.00.",
-      "policy": {"refund_percentage": 100, "review_above_cents": 2500, "version": 1}
+      "policy": {
+        "refund_percentage": 100,
+        "review_above_cents": 2500,
+        "version": 1,
+        "advanced_rules": true
+      },
+      "order": {
+        "number": 4821,
+        "ordered_item": "Veggie burrito",
+        "received_item": "Beef",
+        "net_item_cents": 1000
+      },
+      "examples": [
+        {
+          "message": "Hi, I ordered a veggie burrito but got beef.\nCould I get a refund?",
+          "offer_cents": 400
+        },
+        {
+          "message": "I ordered veggie. Got a beef burrito.",
+          "offer_cents": 500
+        },
+        {
+          "message": "This is ridiculous! I ordered veggie and you sent beef!",
+          "offer_cents": 1000
+        }
+      ]
     },
     {
       "id": "mealkit-co",
       "name": "MealKit Co.",
-      "description": "Partial 60% wrong-item credit with human review above $20.00.",
-      "policy": {"refund_percentage": 60, "review_above_cents": 2000, "version": 1}
+      "description": "60% wrong-item refund, with review above $20.00.",
+      "policy": {
+        "refund_percentage": 60,
+        "review_above_cents": 2000,
+        "version": 1,
+        "advanced_rules": true
+      },
+      "order": {
+        "number": 7312,
+        "ordered_item": "Vegetarian meal kit",
+        "received_item": "Chicken meal kit",
+        "net_item_cents": 1000
+      },
+      "examples": [
+        {
+          "message": "Hi, my vegetarian meal kit was replaced with chicken. Could I get a refund?",
+          "offer_cents": 400
+        },
+        {
+          "message": "Ordered the vegetarian kit. Received chicken.",
+          "offer_cents": 500
+        },
+        {
+          "message": "I cannot use this chicken kit! I ordered vegetarian.",
+          "offer_cents": 1000
+        }
+      ]
     },
     {
       "id": "retail-co",
       "name": "Retail Co.",
       "description": "80% wrong-item merchandise refund with human review above $50.00.",
-      "policy": {"refund_percentage": 80, "review_above_cents": 5000, "version": 1}
+      "policy": {
+        "refund_percentage": 80,
+        "review_above_cents": 5000,
+        "version": 1,
+        "advanced_rules": true
+      },
+      "order": {
+        "number": 9154,
+        "ordered_item": "USB-C earphones",
+        "received_item": "Lightning earphones",
+        "net_item_cents": 1000
+      },
+      "examples": [
+        {
+          "message": "Hi, my USB-C earphones arrived as Lightning earphones. Could I get a refund?",
+          "offer_cents": 400
+        },
+        {
+          "message": "Ordered USB-C, received Lightning.",
+          "offer_cents": 500
+        },
+        {
+          "message": "These Lightning earphones don't fit my phone! I ordered USB-C!",
+          "offer_cents": 1000
+        }
+      ]
     }
   ],
   "order": {
@@ -27,8 +102,15 @@
     "received_item": "Beef",
     "net_item_cents": 1000
   },
-  "issue": {"kind": "wrong_item", "verified": true},
-  "policy": {"refund_percentage": 100, "review_above_cents": 2500, "version": 1},
+  "issue": {
+    "kind": "wrong_item",
+    "verified": true
+  },
+  "policy": {
+    "refund_percentage": 100,
+    "review_above_cents": 2500,
+    "version": 1
+  },
   "examples": [
     {
       "message": "Hi, I ordered a veggie burrito but got beef.\nCould I get a refund?",

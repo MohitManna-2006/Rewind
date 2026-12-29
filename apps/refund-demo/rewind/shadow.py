@@ -6,6 +6,7 @@ from pathlib import Path
 
 from .models import AgentProposal, LiveReviewReason, MerchantPolicy, TrustedOrder, VerifiedIssue
 from .policy import evaluate_refund, format_usd
+from .evidence import canonical_sha256
 
 
 @dataclass(frozen=True)
@@ -51,7 +52,7 @@ def evaluate_shadow_case(case: ShadowCase, policy: MerchantPolicy) -> dict:
     proposed = case.agent_proposed_cents
     proposed_label = format_usd(proposed) if proposed is not None else "No refund proposed"
     authorized = decision.authorized_cents
-    authorized_label = format_usd(authorized) if authorized is not None else "Needs review"
+    authorized_label = (format_usd(authorized) + (" store credit" if decision.instrument == "store_credit" else "")) if authorized is not None else "Needs review"
 
     delta_cents: int | None = None
     if decision.status == "needs_review":
@@ -72,6 +73,11 @@ def evaluate_shadow_case(case: ShadowCase, policy: MerchantPolicy) -> dict:
                 discrepancy_summary = (
                     f"Simulated agent proposed {proposed_label}, but policy v{policy.version} requires human review."
                 )
+    elif decision.instrument == "store_credit" and proposed is not None:
+        kind = "instrument_mismatch"
+        mismatch = True
+        status_label = "Wrong instrument · credit only"
+        discrepancy_summary = f"Simulated cash proposal {proposed_label}; policy allows {authorized_label} instead. No cash amount authorized."
     elif case.agent_escalated:
         kind = "review_mismatch"
         mismatch = True
@@ -118,7 +124,7 @@ def evaluate_shadow_case(case: ShadowCase, policy: MerchantPolicy) -> dict:
         "id": case.id,
         "title": case.title,
         "customer_message": case.customer_message,
-        "note": case.note,
+        "note": (f"Simulated agent proposed {proposed_label} on an item priced {format_usd(case.order.net_item_cents)}; active review threshold is {format_usd(policy.review_above_cents)}." if case.id == "SHD-105" else case.note),
         "simulated": True,
         "order": {**asdict(case.order), "price": format_usd(case.order.net_item_cents)},
         "issue": asdict(case.issue),
@@ -126,6 +132,16 @@ def evaluate_shadow_case(case: ShadowCase, policy: MerchantPolicy) -> dict:
         "agent_proposed_label": proposed_label,
         "agent_escalated": case.agent_escalated,
         "decision": {**asdict(decision), "label": authorized_label},
+        "trace": {
+            "proposal": {"tool": "issue_refund", "arguments": {"amount_cents": proposed}},
+            "verified_context": asdict(case.order),
+            "rule_id": decision.reason,
+            "policy_version": policy.version,
+            "decision_sha256": canonical_sha256({
+                "order": asdict(case.order), "issue": asdict(case.issue),
+                "policy": asdict(policy), "decision": asdict(decision),
+            }),
+        },
         "discrepancy_kind": kind,
         "mismatch": mismatch,
         "delta_cents": delta_cents,
