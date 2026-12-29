@@ -10,6 +10,24 @@ python3 apps/refund-demo/run.py
 
 Open [http://127.0.0.1:8000](http://127.0.0.1:8000). The app uses Python 3.10+ and the standard library. The wording tests and policy editor work offline.
 
+To run with live AI disabled even when `.env` contains a key, start the server with `GROQ_API_KEY= python3 apps/refund-demo/run.py`.
+
+## Customer history
+
+In **Customer history**, choose **Partial refund** to see Demo Kitchen's $4.00 settled email refund and $6.00 authorization. **Fully refunded** authorizes $0.00. **Recent refunds** starts with four settled refunds on the customer's other orders and requires review under the default limit of three. **No prior refund** starts with the full paid balance. Each merchant and scenario has its own fictional dataset, and changing either recalculates the decision locally. Open **Decision evidence** to see the paid, settled and reserved amounts, the 30-day count and the active policy.
+
+The server creates and seeds the ignored `apps/refund-demo/data/customer-history.sqlite3` on first launch. Use `--history-db /path/to/demo.sqlite3` for a separate sandbox database. Order facts, refund events, pending reservations and execution IDs survive a restart. Policy edits remain in the current tab. The tab remembers the selected scenario across reloads. **Reset** restores the seeded orders and clears their simulated activity and the tab's policy edits. It leaves unrelated orders and their records intact.
+
+For a persistence walkthrough, choose **Partial refund**, then select **Customer history · simulated reservation** in **Enforcement playground** and click **Simulate refund reservation**. The $6.00 chat event is marked **Pending** and the available balance drops to $0.00. Restart the server using the same database and reload the tab to see the same event and balance. In the UI, reservations stay pending until **Reset**. All events are fictional and no money moves.
+
+Settlement, failure, and cancellation are storage-layer operations. `POST /api/reset` always restores all demo merchants, including when the request contains a merchant ID. Tests verify that unrelated orders and their records survive Reset.
+
+SQLite reads verified order facts and settled history before policy evaluation. Settled refunds and pending reservations on the current order reduce available balance. Failed and canceled reservations release it. The 30-day review rule counts settled events for the same customer and merchant, including other orders, and excludes pending reservations. The percentage rule still computes its amount from the item price and then caps each decision at the available balance.
+
+The reservation path uses a single SQLite write transaction for the idempotency lookup, policy evaluation, and reservation. Identical merchant-scoped execution IDs replay their original result, and changed inputs return a conflict. A demo generation invalidates requests from before Reset. The other SDK playground options are repeatable what-if comparisons. Wording examples, policy previews, and live recommendations only evaluate decisions.
+
+The independent harness covers restart, merchant isolation, concurrent requests, and duplicate execution. [Customer history QA coverage and commands](../../benchmarks/customer-history/README.md)
+
 ## Investor screen-share (90 seconds)
 
 Open [the presentation view](http://127.0.0.1:8000/?presentation=1). It opens the same application with Shadow Mode, integration, and enforcement details collapsed; **Show technical details** reveals them without leaving the page. For an offline rehearsal, launch with `GROQ_API_KEY= python3 apps/refund-demo/run.py`.
@@ -61,11 +79,12 @@ The order and the three example offers are fixtures. Editing the message clears 
 ## Implementation
 
 - `rewind/policy.py` owns the financial decision. The engine uses integer cents, trusted order facts, and the approved merchant policy.
+- `rewind/history.py` owns the SQLite schema, demo seed, merchant-scoped snapshots, and durable simulated reservations through the SDK adapter.
 - `rewind/agent.py` calls Groq's `POST https://api.groq.com/openai/v1/responses` with strict JSON Schema, low reasoning effort for GPT-OSS, a 15-second socket timeout, and one bounded retry on transient errors or invalid structured responses. It validates the completed recommendation before evaluation. [Groq Responses API](https://console.groq.com/docs/responses-api)
 - `rewind/live.py` checks the model's quoted evidence against the complaint and applies additional review restrictions. A signed, process-local receipt carries the recommendation and those restrictions across policy edits. A server restart invalidates prior receipts.
 - `rewind/shadow.py` and `data/shadow_fixtures.json` run read-only Shadow Mode over local synthetic fixtures using `rewind/policy.py` to compute policy mismatches, overpayments, and underpayments.
 - `rewind/sdk_adapter.py` exposes `RewindClient`, `ExecutionStore`, and `ExecutionResult`, a minimal local Python adapter wrapping `rewind/policy.py` with idempotent execution IDs and a simulated payout callback (not a production payment integration) for the Developer integration and Enforcement playground sections.
-- `run.py` binds to loopback and serves an explicit set of static files. `GET /api/demo` returns the starting fixture state, Shadow Mode evaluation, integration example, and live availability. `POST /api/live` obtains and evaluates a recommendation. `POST /api/consistency` evaluates multiple customer phrasings via Groq, and `POST /api/consistency/recheck` re-evaluates signed consistency receipts locally. `POST /api/policy` validates and evaluates the draft, including Shadow Mode, integration example, and a prior live result when supplied. `POST /api/enforce` executes the side-by-side simulated enforcement comparison through `RewindClient` with idempotent execution IDs.
+- `run.py` binds to loopback and serves an explicit set of static files. `GET /api/demo` returns the starting fixture state, Shadow Mode evaluation, integration example, and live availability. `POST /api/live` obtains and evaluates a recommendation. `POST /api/consistency` evaluates multiple customer phrasings via Groq, and `POST /api/consistency/recheck` re-evaluates signed consistency receipts locally. `POST /api/policy` evaluates a policy against the selected `history_scenario`, including Shadow Mode, the integration example, and prior live results when supplied. `POST /api/enforce` runs the simulated SDK comparison. Supplying `history_scenario`, `history_generation`, and `execution_id` opts into a durable reservation on the verified order. `POST /api/reset` restores the seeded demo dataset.
 - `static/` contains the vanilla frontend and the four copied Rewind SVG assets.
 
 ## Checks

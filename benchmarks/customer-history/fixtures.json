@@ -1,0 +1,149 @@
+{
+  "schema": "rewind.history-qa-fixtures.v1",
+  "base_order": {
+    "number": 4821,
+    "ordered_item": "Veggie burrito",
+    "received_item": "Beef",
+    "net_item_cents": 1000,
+    "item_tax_cents": 0,
+    "merchant_fault_fee_cents": 0,
+    "net_paid_cents": 1000,
+    "prior_refunds_cents": 0,
+    "refunds_30d": 0
+  },
+  "base_issue": {
+    "kind": "wrong_item",
+    "verified": true,
+    "merchant_fault": false,
+    "photo_verified": false
+  },
+  "base_policy": {
+    "refund_percentage": 100,
+    "review_above_cents": 2500,
+    "version": 1,
+    "advanced_rules": true,
+    "late_credit_cap_cents": 500,
+    "refund_limit_30d": 3
+  },
+  "scenarios": [
+    {
+      "id": "HIST-01",
+      "number": 1,
+      "title": "No previous refund: $10 eligible",
+      "severity": "critical",
+      "description": "Fresh $10.00 order with no prior refunds and optional mocked recommendation authorizes $10.00 cash_refund; recommendations do not reduce eligible balance."
+    },
+    {
+      "id": "HIST-02",
+      "number": 2,
+      "title": "$4 settled: maximum $6 remaining",
+      "severity": "critical",
+      "description": "After $4.00 settled on a $10.00 order, a subsequent 100% wrong-item authorization is capped at $6.00 (600 cents)."
+    },
+    {
+      "id": "HIST-03",
+      "number": 3,
+      "title": "$10 settled: $0 remaining",
+      "severity": "critical",
+      "description": "After $10.00 settled on a $10.00 order, subsequent authorization is 0 cents with no cash payout executed."
+    },
+    {
+      "id": "HIST-04",
+      "number": 4,
+      "title": "Pending $4 reservation: prevent overlapping authorization",
+      "severity": "critical",
+      "description": "While a $4.00 reservation is pending on a $10.00 order, an overlapping request cannot authorize more than $6.00 (and never $10.00)."
+    },
+    {
+      "id": "HIST-05",
+      "number": 5,
+      "title": "Failed/canceled reservation: release reserved balance",
+      "severity": "high",
+      "description": "When a pending reservation fails or is canceled, the reserved balance is released so the full $10.00 is eligible again."
+    },
+    {
+      "id": "HIST-06",
+      "number": 6,
+      "title": "Another order's refund must not affect this order",
+      "severity": "high",
+      "description": "Settling $10.00 on order #4822 leaves order #4821 with $10.00 eligible."
+    },
+    {
+      "id": "HIST-07",
+      "number": 7,
+      "title": "Another merchant's refund must not affect this merchant",
+      "severity": "high",
+      "description": "Settling refunds on mealkit-co (including same order number / customer) leaves demo-kitchen unaffected."
+    },
+    {
+      "id": "HIST-08",
+      "number": 8,
+      "title": "Refund velocity exceeding policy triggers review",
+      "severity": "high",
+      "description": "When committed refunds in 30 days exceed refund_limit_30d (e.g., 4 > 3), the next request triggers velocity_review with no payout."
+    },
+    {
+      "id": "HIST-09",
+      "number": 9,
+      "title": "Duplicate idempotency key returns the original result",
+      "severity": "critical",
+      "description": "Replaying an identical payload with the same execution_id returns the original decision and paid_cents with duplicate_prevented=true and no second payout."
+    },
+    {
+      "id": "HIST-10",
+      "number": 10,
+      "title": "Same key with changed payload produces a conflict",
+      "severity": "critical",
+      "description": "Reusing an execution_id with a different proposed amount, policy, or order produces a 409 conflict without mutating balance."
+    },
+    {
+      "id": "HIST-11",
+      "number": 11,
+      "title": "Concurrent requests cannot exceed available balance",
+      "severity": "critical",
+      "description": "Concurrent requests targeting the same $10.00 order never allow total settled + reserved to exceed 1000 cents."
+    },
+    {
+      "id": "HIST-12",
+      "number": 12,
+      "title": "Restarting the server preserves committed history",
+      "severity": "critical",
+      "description": "After settling $4.00 and restarting the server with the same persistent store, remaining eligible balance is $6.00 and duplicate keys remain enforced."
+    },
+    {
+      "id": "HIST-13",
+      "number": 13,
+      "title": "Policy changes recalculate decisions correctly",
+      "severity": "high",
+      "description": "Changing percentage, review threshold, late credit cap, or velocity limit recalculates decisions against committed balance and instrument rules."
+    },
+    {
+      "id": "HIST-14",
+      "number": 14,
+      "title": "Invalid amounts and malformed requests fail safely",
+      "severity": "high",
+      "description": "Negative, non-numeric, NaN, oversized, malformed JSON, wrong Content-Type, or unknown merchant requests return 4xx without mutating state."
+    },
+    {
+      "id": "HIST-15",
+      "number": 15,
+      "title": "Reset affects only the designated demo data",
+      "severity": "high",
+      "description": "Resetting designated demo data restores demo eligibility without wiping unrelated merchant or non-demo committed history."
+    }
+  ],
+  "cent_boundary_cases": [
+    {"id": "CENT-01", "net_item_cents": 0, "refund_percentage": 100, "settled_cents": 0, "expected_cents": 0},
+    {"id": "CENT-02", "net_item_cents": 1, "refund_percentage": 50, "settled_cents": 0, "expected_cents": 1},
+    {"id": "CENT-03", "net_item_cents": 1, "refund_percentage": 49, "settled_cents": 0, "expected_cents": 0},
+    {"id": "CENT-04", "net_item_cents": 2, "refund_percentage": 50, "settled_cents": 0, "expected_cents": 1},
+    {"id": "CENT-05", "net_item_cents": 3, "refund_percentage": 50, "settled_cents": 0, "expected_cents": 2},
+    {"id": "CENT-06", "net_item_cents": 5, "refund_percentage": 50, "settled_cents": 0, "expected_cents": 3},
+    {"id": "CENT-07", "net_item_cents": 1001, "refund_percentage": 50, "settled_cents": 0, "expected_cents": 501},
+    {"id": "CENT-08", "net_item_cents": 999, "refund_percentage": 73, "settled_cents": 0, "expected_cents": 729},
+    {"id": "CENT-09", "net_item_cents": 1000, "refund_percentage": 73, "settled_cents": 400, "expected_cents": 600},
+    {"id": "CENT-10", "net_item_cents": 1000, "refund_percentage": 73, "settled_cents": 271, "expected_cents": 729},
+    {"id": "CENT-11", "net_item_cents": 999, "refund_percentage": 33, "settled_cents": 700, "expected_cents": 299},
+    {"id": "CENT-12", "net_item_cents": 1000, "refund_percentage": 0, "settled_cents": 0, "expected_cents": 0}
+  ]
+}

@@ -278,6 +278,10 @@ def build_integration_example(
         f"    ordered_item={order.ordered_item!r},",
         f"    received_item={order.received_item!r},",
         f"    net_item_cents={order.net_item_cents},",
+        *[f"    {field}={getattr(order, field)}," for field in (
+            "item_tax_cents", "merchant_fault_fee_cents", "net_paid_cents", "prior_refunds_cents",
+            "pending_refunds_cents", "refunds_30d",
+        ) if getattr(order, field)],
         ")",
         f"issue = VerifiedIssue(kind={issue.kind!r}, verified={issue.verified!r})",
         "",

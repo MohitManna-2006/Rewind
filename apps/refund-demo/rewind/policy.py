@@ -17,7 +17,7 @@ def format_usd(cents: int) -> str:
 def refundable_balance(order: TrustedOrder) -> int:
     paid = order.net_paid_cents if order.net_paid_cents is not None else (
         order.net_item_cents + order.item_tax_cents + order.merchant_fault_fee_cents)
-    return max(0, paid - order.prior_refunds_cents)
+    return max(0, paid - order.prior_refunds_cents - order.pending_refunds_cents)
 
 
 def evaluate_refund(
@@ -73,6 +73,15 @@ def evaluate_refund(
                         version, "above_review_threshold")
 
     # Adding half a cent before integer division gives round-half-up for nonnegative amounts.
-    amount = min((price * policy.refund_percentage + 50) // 100, refundable_balance(order))
-    return Decision("authorized", amount, f"{policy.refund_percentage}% of the {item_price} item price",
+    policy_amount = (price * policy.refund_percentage + 50) // 100
+    balance = refundable_balance(order)
+    amount = min(policy_amount, balance)
+    explanation = f"{policy.refund_percentage}% of the {item_price} item price"
+    if balance == 0 and order.pending_refunds_cents:
+        explanation = "Pending refunds have reserved the remaining refundable balance."
+    elif balance == 0 and order.prior_refunds_cents:
+        explanation = "This order has already been fully refunded."
+    elif amount < policy_amount:
+        explanation += f", capped at the {format_usd(balance)} remaining refundable balance"
+    return Decision("authorized", amount, explanation,
                     version, "policy_percentage", "cash_refund")

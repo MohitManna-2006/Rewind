@@ -117,6 +117,38 @@
         </div>
       </section>
 
+      <section class="panel customer-history" id="customer-history" aria-labelledby="history-heading">
+        <div class="history-header">
+          <div>
+            <h2 id="history-heading">Customer history</h2>
+            <p id="history-merchant"></p>
+          </div>
+          <div class="history-picker">
+            <label for="history-scenario">History scenario</label>
+            <select id="history-scenario">
+              <option value="none">No prior refund</option>
+              <option value="partial">Partial refund</option>
+              <option value="full">Fully refunded</option>
+              <option value="recent">Recent refunds</option>
+            </select>
+          </div>
+        </div>
+        <p id="history-error" class="alert" role="alert" hidden></p>
+        <p id="history-loading" role="status" hidden>Loading customer history…</p>
+        <div id="history-content" hidden>
+          <p class="history-identity" id="history-identity"></p>
+          <ul class="history-events" id="history-events" aria-label="Verified refund events"></ul>
+          <p class="history-empty" id="history-empty">No prior refund events.</p>
+          <div class="history-footer">
+            <p>Remaining refundable balance <strong class="number" id="history-balance"></strong></p>
+            <details>
+              <summary>Decision evidence</summary>
+              <p id="history-evidence"></p>
+            </details>
+          </div>
+        </div>
+      </section>
+
       <section class="panel wording" aria-labelledby="wording-heading">
         <div class="wording-heading">
           <div>

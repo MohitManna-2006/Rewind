@@ -18,14 +18,16 @@ class TrustedOrder:
     net_paid_cents: int | None = None
     prior_refunds_cents: int = 0
     refunds_30d: int = 0
+    pending_refunds_cents: int = 0
 
     def __post_init__(self) -> None:
         for amount in (self.net_item_cents, self.item_tax_cents, self.merchant_fault_fee_cents,
-                       self.prior_refunds_cents, self.refunds_30d):
+                       self.prior_refunds_cents, self.refunds_30d, self.pending_refunds_cents):
             validate_nonnegative_cents(amount)
         if self.net_paid_cents is not None:
             validate_nonnegative_cents(self.net_paid_cents)
-            if self.net_item_cents > self.net_paid_cents or self.prior_refunds_cents > self.net_paid_cents:
+            if (self.net_item_cents > self.net_paid_cents
+                    or self.prior_refunds_cents + self.pending_refunds_cents > self.net_paid_cents):
                 raise ValueError("Trusted item/refund exceeds net amount paid.")
 
 

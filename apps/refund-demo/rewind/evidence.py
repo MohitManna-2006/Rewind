@@ -31,7 +31,10 @@ def build_policy_evidence(
     """
     if len(decisions) != len(offers) or not decisions:
         raise ValueError("Evidence requires a decision for each example offer.")
-    facts = {"order": asdict(order), "issue": asdict(issue)}
+    order_facts = asdict(order)
+    if not order.pending_refunds_cents:
+        order_facts.pop("pending_refunds_cents")
+    facts = {"order": order_facts, "issue": asdict(issue)}
     rules = {"merchant_id": merchant_id, **asdict(policy)}
     facts_sha = canonical_sha256(facts)
     policy_sha = canonical_sha256(rules)

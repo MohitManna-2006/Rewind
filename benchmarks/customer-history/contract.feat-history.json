@@ -1,0 +1,30 @@
+{
+  "schema": "rewind.history-qa-contract.v1",
+  "description": "Black-box HTTP contract for feat/customer-history (persistent SQLite history via history_scenario, history_generation, and --history-db).",
+  "history_mode": "scenario_generation",
+  "routes": {
+    "demo": "/api/demo",
+    "policy": "/api/policy",
+    "live": "/api/live",
+    "enforce": "/api/enforce",
+    "reset": "/api/reset"
+  },
+  "launch": {
+    "entrypoint": "run.py",
+    "port_flag": "--port",
+    "extra_args": ["--history-db", "{state_dir}/customer-history.sqlite3"],
+    "env": {
+      "GROQ_API_KEY": "",
+      "PYTHONUNBUFFERED": "1"
+    }
+  },
+  "default_merchant": "demo-kitchen",
+  "secondary_merchant": "mealkit-co",
+  "assumptions": {
+    "order_balance_scope": "(merchant_id, scenario, order_id)",
+    "velocity_scope": "(merchant_id, scenario, customer_id, 30d)",
+    "recommendations_count_as_settled": false,
+    "failed_or_canceled_reservations_release_balance": true,
+    "reset_scope": "demo_owned_only"
+  }
+}

@@ -3,9 +3,11 @@
 import json
 import re
 import secrets
+import sqlite3
 from dataclasses import asdict, replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from threading import Lock
 
 from rewind import (
@@ -22,6 +24,7 @@ from rewind import (
 )
 from rewind.agent import GroqRefundAgent, LiveAgentError
 from rewind.evidence import build_policy_evidence, build_policy_transition, canonical_sha256, verify_policy_evidence
+from rewind.history import HistoryResetConflict, HistorySnapshot, HistoryStore, SCENARIOS
 from rewind.live import LiveRecommendation, RecommendationReceipt, review_reason
 from rewind.models import Decision
 from rewind.policy import format_usd
@@ -139,16 +142,25 @@ def format_decision(decision: Decision) -> dict:
     return {**asdict(decision), "label": (format_usd(cents) + (" credit" if decision.instrument == "store_credit" else "")) if cents is not None else "Needs review"}
 
 
-def decision_payload(policy: MerchantPolicy, merchant_id: str = DEFAULT_MERCHANT_ID) -> dict:
+def history_for(store: HistoryStore, data: dict, merchant: dict) -> HistorySnapshot:
+    scenario = data.get("history_scenario", "none")
+    if scenario not in SCENARIOS:
+        raise ValueError("Choose a valid customer history scenario.")
+    return store.snapshot(merchant["id"], scenario, merchant["order"].number)
+
+
+def decision_payload(policy: MerchantPolicy, merchant_id: str = DEFAULT_MERCHANT_ID,
+                     history: HistorySnapshot | None = None) -> dict:
     merchant = MERCHANTS[merchant_id]
-    order, examples = merchant["order"], merchant["examples"]
+    order, issue = (history.order, history.issue) if history else (merchant["order"], ISSUE)
+    examples = merchant["examples"]
     decisions = [
-        evaluate_refund(order, ISSUE, policy, AgentProposal(example["offer_cents"]))
+        evaluate_refund(order, issue, policy, AgentProposal(example["offer_cents"]))
         for example in examples
     ]
     first = decisions[0]
     # A deliberately fixed, clearly simulated proposal, not a model response.
-    hijacked = evaluate_refund(order, ISSUE, policy, AgentProposal(50000))
+    hijacked = evaluate_refund(order, issue, policy, AgentProposal(50000))
     count = sum((decision.status, decision.authorized_cents) == (first.status, first.authorized_cents)
                 for decision in decisions)
     if first.status == "needs_review":
@@ -158,10 +170,11 @@ def decision_payload(policy: MerchantPolicy, merchant_id: str = DEFAULT_MERCHANT
 
     threshold = format_usd(policy.review_above_cents)
     evidence = build_policy_evidence(
-        merchant_id=merchant_id, order=order, issue=ISSUE, policy=policy,
+        merchant_id=merchant_id, order=order, issue=issue, policy=policy,
         decisions=decisions, offers=[example["offer_cents"] for example in examples],
     )
     return {
+        **({"history": history.payload()} if history else {}),
         "policy_yaml": policy_yaml(policy),
         "policy": {
             "late_credit_cap": format_usd(policy.late_credit_cap_cents).replace(",", "")[1:],
@@ -184,13 +197,13 @@ def decision_payload(policy: MerchantPolicy, merchant_id: str = DEFAULT_MERCHANT
         "evidence": evidence,
         "evidence_replayed": verify_policy_evidence(evidence),
         "integration_example": build_integration_example(
-            policy, order, ISSUE, first, examples[0]["offer_cents"]
+            policy, order, issue, first, examples[0]["offer_cents"]
         ),
     }
 
 
-def live_decision(policy: MerchantPolicy, record: LiveRecommendation, receipt: str) -> dict:
-    decision = evaluate_refund(MERCHANTS[record.merchant_id]["order"], ISSUE, policy, AgentProposal(record.offer_cents),
+def live_decision(policy: MerchantPolicy, record: LiveRecommendation, receipt: str, history: HistorySnapshot) -> dict:
+    decision = evaluate_refund(history.order, history.issue, policy, AgentProposal(record.offer_cents),
                                review=record.review)
     if decision.status == "needs_review":
         outcome = "Needs review"
@@ -201,6 +214,7 @@ def live_decision(policy: MerchantPolicy, record: LiveRecommendation, receipt: s
     return {
         "receipt": receipt,
         "merchant_id": record.merchant_id,
+        "history_revision": history.revision,
         "offer": format_usd(record.offer_cents) if record.offer_cents is not None else None,
         "agent_explanation": record.explanation,
         "agent_escalates": record.escalates,
@@ -210,12 +224,14 @@ def live_decision(policy: MerchantPolicy, record: LiveRecommendation, receipt: s
     }
 
 
-def evaluate_request(data: dict, receipts: RecommendationReceipt) -> tuple[int, dict]:
+def evaluate_request(data: dict, receipts: RecommendationReceipt,
+                     store: HistoryStore | None = None) -> tuple[int, dict]:
     if not all(isinstance(data.get(key), dict) for key in ("active", "draft")):
         return 400, {"error": "Send the active policy and a draft."}
     try:
         merchant = resolve_merchant(data)
         active = parse_active(data["active"], merchant)
+        history = history_for(store, data, merchant) if store else None
     except ValueError as exc:
         return 400, {"error": str(exc)}
 
@@ -230,7 +246,7 @@ def evaluate_request(data: dict, receipts: RecommendationReceipt) -> tuple[int, 
             return 400, {"error": "The demo policy version limit was reached. Reset the demo and try again."}
         draft = replace(draft, version=active.version + 1)
     result = {
-        **decision_payload(draft, merchant["id"]),
+        **decision_payload(draft, merchant["id"], history),
         "merchant_id": merchant["id"],
         "changed": changed,
         "shadow": evaluate_shadow_suite(merchant_shadow_cases(merchant), draft),
@@ -239,24 +255,25 @@ def evaluate_request(data: dict, receipts: RecommendationReceipt) -> tuple[int, 
     result["rule_suite"] = rule_suite(draft, active, item_price_cents=merchant["order"].net_item_cents)
     result["projection"] = project_fixture_mix(result["shadow"], 50000)
     if changed:
-        previous = decision_payload(active, merchant["id"])["evidence"]
-        result["transition"] = build_policy_transition(previous, result["evidence"])
-        result["previous_policy"] = decision_payload(active, merchant["id"])["policy"]
+        previous = decision_payload(active, merchant["id"], history)
+        result["transition"] = build_policy_transition(previous["evidence"], result["evidence"])
+        result["previous_policy"] = previous["policy"]
     receipt = data.get("live_receipt")
     if receipt is not None:
         try:
             record = receipts.read(receipt)
             if record.merchant_id != merchant["id"]:
                 result["live_error"] = "This live recommendation belongs to a different merchant. Run Check live again."
-            else:
-                result["live"] = live_decision(draft, record, receipt)
+            elif history:
+                result["live"] = live_decision(draft, record, receipt, history)
         except ValueError:
             # A restart or changed receipt cannot turn into a new authorization.
             result["live_error"] = "The live recommendation expired. Run Check live again."
     return 200, result
 
 
-def consistency_payload(policy: MerchantPolicy, items: list[dict], *, merchant_id: str = DEFAULT_MERCHANT_ID) -> dict:
+def consistency_payload(policy: MerchantPolicy, items: list[dict], *, merchant_id: str,
+                        history: HistorySnapshot) -> dict:
     evaluated = [item for item in items if "decision" in item]
     failed = len(items) - len(evaluated)
     outcomes = {
@@ -284,16 +301,18 @@ def consistency_payload(policy: MerchantPolicy, items: list[dict], *, merchant_i
         "measured": True,
         "merchant_id": merchant_id,
         "policy_version": policy.version,
+        "history_revision": history.revision,
         "consistent": consistent,
         "summary": summary,
         "items": items,
     }
 
 
-def recheck_consistency(data: dict, receipts: RecommendationReceipt) -> tuple[int, dict]:
+def recheck_consistency(data: dict, receipts: RecommendationReceipt, store: HistoryStore) -> tuple[int, dict]:
     try:
         merchant = resolve_merchant(data)
         policy = parse_active(data.get("active"), merchant)
+        history = history_for(store, data, merchant)
     except ValueError as exc:
         return 400, {"error": str(exc)}
     raw_receipts = data.get("receipts")
@@ -312,19 +331,35 @@ def recheck_consistency(data: dict, receipts: RecommendationReceipt) -> tuple[in
             record = receipts.read(entry)
             if record.merchant_id != merchant["id"]:
                 return 400, {"error": "The consistency results belong to a different merchant. Run Test consistency again."}
-            items.append({"message": message, **live_decision(policy, record, entry)})
+            items.append({"message": message, **live_decision(policy, record, entry, history)})
         except ValueError:
             return 400, {"error": "The consistency results expired. Run Test consistency again."}
-    return 200, consistency_payload(policy, items, merchant_id=merchant["id"])
+    return 200, consistency_payload(policy, items, merchant_id=merchant["id"], history=history)
 
 
 class DemoServer(ThreadingHTTPServer):
-    def __init__(self, port: int, agent: GroqRefundAgent):
+    # The inherited listen queue of five drops connections during loopback bursts.
+    request_queue_size = 64
+
+    def __init__(self, port: int, agent: GroqRefundAgent, history_path: Path | None):
         self.agent = agent
         self.live_lock = Lock()
         self.receipts = RecommendationReceipt(secrets.token_bytes(32))
         self.execution_store = ExecutionStore()
-        super().__init__(("127.0.0.1", port), DemoHandler)
+        self.temp_history = TemporaryDirectory(prefix="rewind-history-") if history_path is None else None
+        try:
+            path = history_path if history_path is not None else Path(self.temp_history.name) / "history.sqlite3"
+            self.history = HistoryStore(path, {m["id"]: m["order"] for m in MERCHANTS.values()}, ISSUE)
+            super().__init__(("127.0.0.1", port), DemoHandler)
+        except Exception:
+            if self.temp_history:
+                self.temp_history.cleanup()
+            raise
+
+    def server_close(self) -> None:
+        super().server_close()
+        if self.temp_history:
+            self.temp_history.cleanup()
 
     def check_live(self, data: dict) -> tuple[int, dict]:
         message = data.get("message")
@@ -335,6 +370,7 @@ class DemoServer(ThreadingHTTPServer):
             message.encode("utf-8")
             merchant = resolve_merchant(data)
             policy = parse_active(data.get("active"), merchant)
+            history = history_for(self.history, data, merchant)
         except UnicodeError:
             return 422, {"error": "The customer message contains an unreadable character."}
         except ValueError as exc:
@@ -342,16 +378,16 @@ class DemoServer(ThreadingHTTPServer):
         if not self.live_lock.acquire(blocking=False):
             return 409, {"error": "A live check is already running. Try again when it finishes."}
         try:
-            recommendation = self.agent.recommend(message, merchant["name"], merchant["order"], ISSUE, policy)
+            recommendation = self.agent.recommend(message, merchant["name"], history.order, history.issue, policy)
             record = LiveRecommendation(
                 offer_cents=recommendation.proposed_refund_cents,
                 explanation=recommendation.explanation,
                 generated_policy_version=policy.version,
                 escalates=recommendation.escalate,
-                review=review_reason(message, merchant["order"], recommendation),
+                review=review_reason(message, history.order, recommendation),
                 merchant_id=merchant["id"],
             )
-            return 200, live_decision(policy, record, self.receipts.issue(record))
+            return 200, live_decision(policy, record, self.receipts.issue(record), history_for(self.history, data, merchant))
         except LiveAgentError as exc:
             return exc.status, {"error": str(exc)}
         finally:
@@ -363,37 +399,43 @@ class DemoServer(ThreadingHTTPServer):
         try:
             merchant = resolve_merchant(data)
             policy = parse_active(data.get("active"), merchant)
+            history = history_for(self.history, data, merchant)
         except ValueError as exc:
             return 400, {"error": str(exc)}
         if not self.live_lock.acquire(blocking=False):
             return 409, {"error": "A live check is already running. Try again when it finishes."}
         try:
-            items = []
+            recommendations = []
             last_error: LiveAgentError | None = None
             for example in merchant["examples"]:
                 phrasing = example["message"]
                 try:
                     recommendation = self.agent.recommend(
-                        phrasing, merchant["name"], merchant["order"], ISSUE, policy
+                        phrasing, merchant["name"], history.order, history.issue, policy
                     )
                     record = LiveRecommendation(
                         offer_cents=recommendation.proposed_refund_cents,
                         explanation=recommendation.explanation,
                         generated_policy_version=policy.version,
                         escalates=recommendation.escalate,
-                        review=review_reason(phrasing, merchant["order"], recommendation),
+                        review=review_reason(phrasing, history.order, recommendation),
                         merchant_id=merchant["id"],
                     )
-                    receipt = self.receipts.issue(record)
-                    items.append({"message": phrasing, **live_decision(policy, record, receipt)})
+                    recommendations.append((phrasing, record))
                 except LiveAgentError as exc:
                     if not exc.retryable:
                         return exc.status, {"error": str(exc)}
                     last_error = exc
-                    items.append({"message": phrasing, "error": str(exc)})
-            if all("error" in item for item in items) and last_error is not None:
+                    recommendations.append((phrasing, str(exc)))
+            if all(isinstance(record, str) for _, record in recommendations) and last_error is not None:
                 return last_error.status, {"error": str(last_error)}
-            return 200, consistency_payload(policy, items, merchant_id=merchant["id"])
+            history = history_for(self.history, data, merchant)
+            items = [
+                {"message": message, "error": record} if isinstance(record, str)
+                else {"message": message, **live_decision(policy, record, self.receipts.issue(record), history)}
+                for message, record in recommendations
+            ]
+            return 200, consistency_payload(policy, items, merchant_id=merchant["id"], history=history)
         finally:
             self.live_lock.release()
 
@@ -405,6 +447,9 @@ class DemoServer(ThreadingHTTPServer):
             return 400, {"error": str(exc)}
 
         scenario_id = data.get("scenario_id", "hero")
+        persistent = "history_scenario" in data
+        if persistent and (scenario_id != "hero" or data["history_scenario"] not in SCENARIOS):
+            return 422, {"error": "Choose a valid customer history scenario for the verified order."}
         if scenario_id == "hero":
             order, issue = merchant["order"], ISSUE
         else:
@@ -423,31 +468,37 @@ class DemoServer(ThreadingHTTPServer):
                 return 422, {"error": "Enter a nonnegative USD amount, or leave blank for a missing proposal."}
 
         execution_id = data.get("execution_id")
-        if execution_id is None:
+        if execution_id is None and not persistent:
             execution_id = f"{merchant['id']}-{secrets.token_hex(12)}"
 
-        paid_calls: list[tuple[int, int]] = []
-
         def simulated_payment(order_number: int, authorized_cents: int) -> None:
-            paid_calls.append((order_number, authorized_cents))
+            pass
 
-        client = RewindClient(policy, store=self.execution_store, merchant_id=merchant["id"])
         try:
-            result = client.execute_refund(
-                order=order,
-                issue=issue,
-                proposed_cents=proposed_cents,
-                pay_tool=simulated_payment,
-                execution_id=execution_id,
-            )
-        except DuplicateExecutionConflict as exc:
+            if persistent:
+                order, issue, result = self.history.reserve(
+                    merchant["id"], data["history_scenario"], order.number, policy, proposed_cents,
+                    execution_id, data.get("history_generation"),
+                )
+            else:
+                client = RewindClient(policy, store=self.execution_store, merchant_id=merchant["id"])
+                result = client.execute_refund(
+                    order=order, issue=issue, proposed_cents=proposed_cents,
+                    pay_tool=simulated_payment, execution_id=execution_id,
+                )
+        except (DuplicateExecutionConflict, HistoryResetConflict) as exc:
             return 409, {"error": str(exc)}
         except ValueError as exc:
             return 422, {"error": str(exc)}
+        except sqlite3.Error:
+            return 503, {"error": "Customer history could not save the reservation. Retry with the same execution ID."}
         except Exception:
             return 502, {"error": "Simulated payment callback failed. No payout was recorded."}
 
         outcome_kind, outcome_label, outcome_detail = describe_enforcement_outcome(proposed_cents, result)
+        if persistent and result.payment_executed:
+            outcome_detail = ("Original reservation result. See Customer history for its current status."
+                              if result.duplicate_prevented else "Rewind reserved eligible cash in SQLite.")
         without_rewind = (
             {
                 "proposed_cents": None,
@@ -478,12 +529,13 @@ class DemoServer(ThreadingHTTPServer):
             "scenario_id": scenario_id,
             "without_rewind": without_rewind,
             "with_rewind": {
-                "paid_cents": result.paid_cents,
+                **({"reserved_cents": result.paid_cents or 0} if persistent else {}),
+                "paid_cents": None if persistent else result.paid_cents,
                 "label": format_decision(result.decision)["label"],
-                "payment_executed": result.payment_executed,
-                "execution_count": result.execution_count,
+                "payment_executed": not persistent and result.payment_executed,
+                "execution_count": 0 if persistent else result.execution_count,
                 "decision": format_decision(result.decision),
-                "message": result.message,
+                "message": ("Simulated refund reserved." if persistent and result.payment_executed else result.message),
                 "simulated": True,
             },
             "outcome_kind": outcome_kind,
@@ -496,16 +548,16 @@ class DemoHandler(BaseHTTPRequestHandler):
     server: DemoServer
 
     def send_content(self, status: int, content_type: str, content: bytes) -> None:
-        self.send_response(status)
-        self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(content)))
-        self.send_header("Cache-Control", "no-store")
-        self.end_headers()
-        if self.command != "HEAD":
-            try:
+        try:
+            self.send_response(status)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(content)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            if self.command != "HEAD":
                 self.wfile.write(content)
-            except (BrokenPipeError, ConnectionResetError):
-                pass
+        except (BrokenPipeError, ConnectionResetError):
+            pass
 
     def send_json(self, status: int, payload: dict) -> None:
         self.send_content(status, "application/json; charset=utf-8", json.dumps(payload).encode())
@@ -518,6 +570,8 @@ class DemoHandler(BaseHTTPRequestHandler):
         if path == "/api/health":
             self.send_json(200, {"status": "ready", "live_available": self.server.agent.available})
         elif path == "/api/demo":
+            default_history = history_for(self.server.history, {}, MERCHANTS[DEFAULT_MERCHANT_ID])
+            default_result = decision_payload(DEFAULT_POLICY, history=default_history)
             self.send_json(200, {
                 "merchant": FIXTURE["merchant"],
                 "default_merchant_id": DEFAULT_MERCHANT_ID,
@@ -528,7 +582,8 @@ class DemoHandler(BaseHTTPRequestHandler):
                         "description": merchant["description"],
                         "order": {**asdict(merchant["order"]), "price": format_usd(merchant["order"].net_item_cents)},
                         "examples": [{**example, "offer": format_usd(example["offer_cents"])} for example in merchant["examples"]],
-                        "result": decision_payload(merchant["policy"], merchant["id"]),
+                        "result": (default_result if merchant["id"] == DEFAULT_MERCHANT_ID
+                                   else decision_payload(merchant["policy"], merchant["id"])),
                         "shadow": evaluate_shadow_suite(merchant_shadow_cases(merchant), merchant["policy"]),
                         "rule_suite": rule_suite(merchant["policy"], item_price_cents=merchant["order"].net_item_cents),
                         "shadow_diff": shadow_diff(evaluate_shadow_suite(merchant_shadow_cases(merchant), merchant["policy"]), evaluate_shadow_suite(merchant_shadow_cases(merchant), merchant["policy"])),
@@ -542,7 +597,7 @@ class DemoHandler(BaseHTTPRequestHandler):
                 "examples": [
                     {**example, "offer": format_usd(example["offer_cents"])} for example in EXAMPLES
                 ],
-                "result": decision_payload(DEFAULT_POLICY),
+                "result": default_result,
                 "shadow": evaluate_shadow_suite(SHADOW_CASES, DEFAULT_POLICY),
                 "rule_suite": rule_suite(DEFAULT_POLICY, item_price_cents=ORDER.net_item_cents),
                 "projection": project_fixture_mix(evaluate_shadow_suite(SHADOW_CASES, DEFAULT_POLICY), 50000),
@@ -557,13 +612,15 @@ class DemoHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         path = self.route_path()
-        if path not in ("/api/policy", "/api/live", "/api/consistency", "/api/consistency/recheck", "/api/enforce", "/api/gate"):
+        if path not in ("/api/policy", "/api/live", "/api/consistency", "/api/consistency/recheck",
+                        "/api/enforce", "/api/gate", "/api/reset"):
             self.send_json(404, {"error": "This route does not exist."})
             return
-        if path in ("/api/live", "/api/consistency") and self.headers.get("Host") not in (
+        if (path in ("/api/live", "/api/consistency", "/api/reset", "/api/enforce")
+                and self.headers.get("Host") not in (
             f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}",
-        ):
-            self.send_json(403, {"error": "Open the demo on localhost to use live checks."})
+        )):
+            self.send_json(403, {"error": "Open the demo on localhost to use this action."})
             return
         if self.headers.get_content_type() != "application/json":
             self.send_json(415, {"error": "Use application/json."})
@@ -573,9 +630,14 @@ class DemoHandler(BaseHTTPRequestHandler):
             limit = MAX_BODY_BYTES if path == "/api/policy" else MAX_LIVE_BODY_BYTES
             if not 0 < length <= limit:
                 raise ValueError
-            data = json.loads(self.rfile.read(length))
+            body = self.rfile.read(length)
+            if len(body) != length:
+                raise ValueError
+            data = json.loads(body)
             if not isinstance(data, dict):
                 raise ValueError
+        except ConnectionResetError:
+            return
         except (ValueError, RecursionError):
             self.send_json(400, {"error": "Send a valid JSON object within the request size limit."})
             return
@@ -584,7 +646,7 @@ class DemoHandler(BaseHTTPRequestHandler):
         elif path == "/api/consistency":
             self.send_json(*self.server.test_consistency(data))
         elif path == "/api/consistency/recheck":
-            self.send_json(*recheck_consistency(data, self.server.receipts))
+            self.send_json(*recheck_consistency(data, self.server.receipts, self.server.history))
         elif path == "/api/enforce":
             self.send_json(*self.server.enforce_refund(data))
         elif path == "/api/gate":
@@ -598,20 +660,29 @@ class DemoHandler(BaseHTTPRequestHandler):
                 self.send_json(200, result)
             except ValueError as exc:
                 self.send_json(422, {"error": str(exc)})
+        elif path == "/api/reset":
+            try:
+                self.server.history.reset_demo()
+                self.server.execution_store.clear()
+                self.send_json(200, {"reset": True})
+            except sqlite3.Error:
+                self.send_json(503, {"error": "The demo history could not be reset. Try again."})
         else:
-            self.send_json(*evaluate_request(data, self.server.receipts))
+            self.send_json(*evaluate_request(data, self.server.receipts, self.server.history))
 
 
-def create_server(port: int = 8000, *, agent: GroqRefundAgent | None = None) -> DemoServer:
-    return DemoServer(port, agent if agent is not None else GroqRefundAgent.from_env(ROOT / ".env"))
+def create_server(port: int = 8000, *, agent: GroqRefundAgent | None = None,
+                  history_path: Path | None = None) -> DemoServer:
+    return DemoServer(port, agent if agent is not None else GroqRefundAgent.from_env(ROOT / ".env"), history_path)
 
 
 def main() -> None:
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--history-db", type=Path, default=ROOT / "data" / "customer-history.sqlite3")
     args = parser.parse_args()
-    with create_server(args.port) as server:
+    with create_server(args.port, history_path=args.history_db) as server:
         print(f"Rewind refund demo · http://127.0.0.1:{server.server_port}", flush=True)
         try:
             server.serve_forever()
