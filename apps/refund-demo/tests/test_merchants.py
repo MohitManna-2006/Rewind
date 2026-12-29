@@ -46,8 +46,8 @@ class MerchantProfileTests(unittest.TestCase):
 
         expected = {
             "demo-kitchen": (1000, "100", "25.00"),
-            "mealkit-co": (600, "60", "20.00"),
-            "retail-co": (800, "80", "50.00"),
+            "mealkit-co": (1080, "60", "20.00"),
+            "retail-co": (2800, "80", "50.00"),
         }
         for mid, (expected_cents, pct, threshold) in expected.items():
             with self.subTest(merchant_id=mid):
@@ -153,8 +153,8 @@ class MerchantProfileTests(unittest.TestCase):
     def test_concurrent_namespaced_executions_across_merchants(self):
         configs = [
             ("demo-kitchen", {"refund_percentage": "100", "review_above": "25.00", "version": 1}, 1000),
-            ("mealkit-co", {"refund_percentage": "60", "review_above": "20.00", "version": 1}, 600),
-            ("retail-co", {"refund_percentage": "80", "review_above": "50.00", "version": 1}, 800),
+            ("mealkit-co", {"refund_percentage": "60", "review_above": "20.00", "version": 1}, 1080),
+            ("retail-co", {"refund_percentage": "80", "review_above": "50.00", "version": 1}, 2800),
         ]
 
         def run_one(idx):

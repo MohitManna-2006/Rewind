@@ -64,6 +64,7 @@ def run_policy_gate(policy, previous, cases, merchant_id):
     passed = sum(check["passed"] for check in checks)
     return {"passed": passed, "total": len(checks), "exit_code": int(passed != len(checks)),
             "checks": checks, "shadow_changed": diff["changed_count"],
+            "changed_cases": [row for row in diff["cases"] if row["changed"]],
             "policy_version": policy.version, "previous_version": previous.version,
             "policy_sha256": canonical_sha256({"merchant_id": merchant_id, **asdict(policy)}),
             "payment_calls": len(cash_calls)}

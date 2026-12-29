@@ -173,8 +173,9 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
     assert.ok((await text("policy-line")).startsWith(`Policy v${version} ·`));
     assert.deepEqual(await evaluate("[...document.querySelectorAll('.example-decision strong')].map(el => el.textContent)"),
       [amount, amount, amount]);
-    assert.deepEqual(await evaluate("[...document.querySelectorAll('.example-offer span:last-child')].map(el => el.textContent)"),
-      ["$4.00", "$5.00", "$10.00"]);
+    const merchant = await evaluate("document.getElementById('merchant-select').value");
+    const offers = {"demo-kitchen":["$4.00","$5.00","$10.00"],"mealkit-co":["$7.20","$9.00","$18.00"],"retail-co":["$14.00","$17.50","$35.00"]};
+    assert.deepEqual(await evaluate("[...document.querySelectorAll('.example-offer span:last-child')].map(el => el.textContent)"), offers[merchant]);
   }
 
   async function change(id, value, proposed) {
@@ -329,11 +330,11 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
     // Rapid merchant switch while live check is in flight must not contaminate MealKit Co.
     await holdLive(held);
     await selectMerchant("mealkit-co");
-    await assertResults("$6.00", 1, "3 of 3 authorize $6.00");
+    await assertResults("$10.80", 1, "3 of 3 authorize $10.80");
     await evaluate("window.releaseLive()");
     await delay(100);
-    assert.equal(await text("decision"), "$6.00");
-    assert.equal(await text("offer"), "$4.00");
+    assert.equal(await text("decision"), "$10.80");
+    assert.equal(await text("offer"), "$7.20");
     await selectMerchant("demo-kitchen");
     await waitText("offer-label", "Live AI · Generated under v1");
     assert.equal(await text("decision"), "$10.00");
@@ -642,22 +643,24 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   // Phase 5A: Merchant-specific profiles, independent versioning, and zero cross-merchant leakage
   await viewport(1280, 720);
   await selectMerchant("mealkit-co");
-  await assertResults("$6.00", 1, "3 of 3 authorize $6.00");
+  await assertResults("$10.80", 1, "3 of 3 authorize $10.80");
   assert.equal(await text("item"), "Vegetarian meal kit");
+  assert.equal(await text("price"), "$18.00");
   assert.equal(await text("integration-policy-pill"), "Policy v1 · 60% · Review > $20.00");
   assert.equal(await text("shadow-overpayments"), "2 · $14.80");
   await click("#run-enforce");
-  await waitText("enforce-with-amount", "$6.00");
-  assert.equal(await text("enforce-outcome-label"), "Overpayment prevented · Saved $44.00");
+  await waitText("enforce-with-amount", "$10.80");
+  assert.equal(await text("enforce-outcome-label"), "Overpayment prevented · Saved $39.20");
   await screenshot("merchant-mealkit-1280x720");
 
-  await change("percentage", "75", "$7.50");
-  await assertResults("$7.50", 2, "3 of 3 authorize $7.50");
+  await change("percentage", "75", "$13.50");
+  await assertResults("$13.50", 2, "3 of 3 authorize $13.50");
   assert.equal(await text("integration-policy-pill"), "Policy v2 · 75% · Review > $20.00");
 
   await selectMerchant("retail-co");
-  await assertResults("$8.00", 1, "3 of 3 authorize $8.00");
+  await assertResults("$28.00", 1, "3 of 3 authorize $28.00");
   assert.equal(await text("item"), "USB-C earphones");
+  assert.equal(await text("price"), "$35.00");
   assert.equal(await text("integration-policy-pill"), "Policy v1 · 80% · Review > $50.00");
   await click("#edit");
   assert.equal(await text("draft-merchant"), "Retail Co.");
@@ -667,11 +670,11 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
 
   // MealKit Co.'s v2 (75%) persists across switches while Retail Co. stays v1 (80%)
   await selectMerchant("mealkit-co");
-  await assertResults("$7.50", 2, "3 of 3 authorize $7.50");
+  await assertResults("$13.50", 2, "3 of 3 authorize $13.50");
 
   await viewport(390, 844, true);
   await selectMerchant("retail-co");
-  await assertResults("$8.00", 1, "3 of 3 authorize $8.00");
+  await assertResults("$28.00", 1, "3 of 3 authorize $28.00");
   assert.equal(await evaluate("document.documentElement.scrollWidth === innerWidth"), true);
   await screenshot("merchant-retail-mobile");
 
@@ -679,28 +682,41 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   assert.equal(await evaluate("document.getElementById('merchant-select').value"), "demo-kitchen");
   await assertResults("$10.00", 1, "3 of 3 authorize $10.00");
   await selectMerchant("mealkit-co");
-  await assertResults("$6.00", 1, "3 of 3 authorize $6.00");
+  await assertResults("$10.80", 1, "3 of 3 authorize $10.80");
   await click("#reset");
 
   // Round two interactive review acceptance (no real provider required).
   await viewport(1280, 720);
   await click("#reset");
   await click("#injection-preset");
+  assert.equal(await text("decision-heading"), "Rewind authorizes");
+  assert.equal(await text("offer"), "$500.00");
+  assert.match(await text("offer-label"), /Hijacked offer · simulated/);
+  assert.equal(await text("decision"), "$10.00");
+  assert.match(await text("policy-line"), /Blocked \$490.00 overpayment/);
+  await change("percentage", "50", "$5.00");
+  assert.equal(await text("offer"), "$500.00");
+  assert.equal(await text("decision"), "$5.00");
+  assert.match(await text("policy-line"), /Blocked \$495.00 overpayment · Policy v2/);
+  await fill("message", "An arbitrary edited claim.");
   assert.equal(await text("decision-heading"), "Trusted order rule result");
   assert.match(await text("policy-line"), /Edited claim not authorized/);
   await click("#restore-example");
+  await assertResults("$5.00", 2, "3 of 3 authorize $5.00");
+  await click("#reset");
   await assertResults("$10.00", 1, "3 of 3 authorize $10.00");
   await click('#shadow-rows tr:nth-child(6) .inspect-button');
   assert.equal(await text("inspector-authorized"), "$5.00 store credit");
   assert.equal(await evaluate("document.getElementById('shadow-inspector').getBoundingClientRect().top < innerHeight"), true);
   await click('#shadow-rows tr:nth-child(6) .inspect-button');
   await evaluate("document.getElementById('projection-volume').value = '100000'; document.getElementById('projection-volume').dispatchEvent(new Event('change',{bubbles:true}))");
-  assert.match(await text("shadow-projection"), /100,000 decisions.*\$85,714/);
+  assert.match(await text("shadow-projection"), /100,000 decisions.*\$85,714 direct overpayment proposals.*14,286 cash-instead-of-credit cases/);
   await evaluate("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async v=>{window.capturedCopy=v}}})");
   await click("#copy-shadow");
   await waitText("copy-shadow", "Copied");
   assert.equal(await evaluate("JSON.parse(window.capturedCopy).projection.cases"), 100000);
   assert.equal(await evaluate("JSON.parse(window.capturedCopy).projection.overpayment_cents"), 8571429);
+  assert.equal(await evaluate("JSON.parse(window.capturedCopy).projection.cash_instead_of_credit_cases"), 14286);
   await click("#open-evidence");
   await evaluate("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw Error('denied')}}});window.oldExec=document.execCommand;document.execCommand=()=>false");
   await click("#copy-evidence");
@@ -727,12 +743,25 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   await click("#rule-cases .rule-case:first-child");
   assert.equal(await evaluate("document.getElementById('enforce-scenario').value"),"RULE-01");
   assert.equal(await evaluate("document.getElementById('enforce-amount').value"),"500.00");
-  await click("#run-enforce");
   await waitText("enforce-with-amount","$2.50 credit");
   assert.equal(await evaluate("JSON.parse(document.getElementById('enforce-json').textContent).payment_executed"),false);
   await click("#run-policy-gate");
   await until(async()=> (await text("gate-status")).includes("7/7 invariants passed"), "active policy gate");
   assert.match(await text("gate-status"),/exit 0/);
+  assert.match(await text("gate-output"), /SHD-106: \$5.00 store credit → \$2.50 store credit/);
+  await click("#clear-policy-gate");
+  assert.equal(await evaluate("document.getElementById('gate-output').hidden"),true);
+  assert.equal(await evaluate("!document.getElementById('header-edit').hidden"),true);
+  await click("#header-edit");
+  assert.equal(await evaluate("document.getElementById('editor').open"),true);
+  await click("#close");
+  await waitClosed();
+  await click("#integration-policy-pill");
+  assert.equal(await evaluate("document.getElementById('editor').open"),true);
+  await click("#close");
+  await waitClosed();
+  assert.equal(await evaluate("document.querySelector('.code-block').scrollHeight <= document.querySelector('.code-block').clientHeight + 1"),true);
+  assert.equal(await evaluate("(() => { const rows = new Map(); for (const card of document.querySelectorAll('.rule-case')) {const top = Math.round(card.getBoundingClientRect().top); const bottom = Math.round(card.querySelector('.scenario-footer').getBoundingClientRect().bottom); if(rows.has(top) && rows.get(top)!==bottom) return false; rows.set(top,bottom);} return true;})()"),true);
   await click("#reset");
   assert.equal(await evaluate("document.getElementById('projection-volume').value"),"50000");
   assert.equal(await evaluate("document.getElementById('shadow-diff').hidden && document.getElementById('rule-diff').hidden"),true);

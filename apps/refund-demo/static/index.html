@@ -41,6 +41,7 @@
       </div>
       <div class="header-actions">
         <span class="pill sandbox" id="demo-status">Sandbox · example offers</span>
+        <button class="button header-edit" id="header-edit" type="button" aria-haspopup="dialog" hidden>Edit policy</button>
         <button class="reset" id="reset" type="button" disabled>
           <svg class="icon" aria-hidden="true"><use href="#icon-reset"></use></svg>Reset
         </button>
@@ -268,7 +269,7 @@
             <h2 id="integration-heading">03 · Developer integration</h2>
             <p id="integration-subtitle">Local Python adapter · Enforces policy before simulated payout</p>
           </div>
-          <span class="pill sandbox" id="integration-policy-pill"></span>
+          <button type="button" class="pill sandbox policy-shortcut" id="integration-policy-pill" aria-haspopup="dialog" aria-label="Edit active merchant policy"></button>
         </div>
 
         <ol class="integration-flow" aria-label="Rewind execution architecture">
@@ -317,8 +318,8 @@
               <p>If an order exceeds the review threshold or fails verification, <code>execute_refund</code> blocks <code>simulated_payment</code> (<code>payment_executed=False</code>).</p>
             </div>
             <p class="integration-disclaimer">The local adapter calls the same Python engine. Run the regression gate against the active policy before a change is deployed.</p>
-            <div class="gate-actions"><code>python3 apps/refund-demo/policy_gate.py</code><button class="button" id="run-policy-gate" type="button">Run policy gate</button></div>
-            <p id="gate-status" role="status" hidden></p><pre id="gate-output" class="result-json" hidden></pre>
+            <div class="gate-actions"><code>$ python3 apps/refund-demo/policy_gate.py</code><button class="button" id="run-policy-gate" type="button">Run policy gate</button></div>
+            <div class="gate-result-heading"><p id="gate-status" role="status" hidden></p><button class="inspect-button" id="clear-policy-gate" type="button" hidden>Clear</button></div><pre id="gate-output" class="result-json" hidden></pre>
           </div>
         </div>
       </section>
