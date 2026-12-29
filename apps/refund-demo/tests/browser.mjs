@@ -218,8 +218,8 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
     assert.equal(await text("decision-heading"), "Trusted order rule result");
     assert.match(await text("policy-line"), /Edited claim not authorized/);
     await click("#check-live");
-    await waitText("decision", "$10.00");
-    assert.equal(await text("offer"), "$10.00");
+    await waitText("offer", "$10.00");
+    assert.equal(await text("decision"), "$10.00");
     assert.equal(await text("offer-label"), "Live AI · Generated under v1");
     assert.match(await text("policy-line"), /Policy v1 · Policy match · 100%/);
     assert.match(await text("agent-explanation"), /verified wrong item/);
@@ -244,8 +244,8 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
     assert.equal(livePosts(), 2);
     await change("percentage", "60", "$6.00");
     await evaluate("window.releaseLive()");
-    await waitText("decision", "$6.00");
-    assert.equal(await text("offer-label"), "Live AI · Generated under v1");
+    await waitText("offer-label", "Live AI · Generated under v1");
+    assert.equal(await text("decision"), "$6.00");
     assert.equal(livePosts(), 2);
 
     await holdLive(held);
@@ -335,8 +335,8 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
     assert.equal(await text("decision"), "$6.00");
     assert.equal(await text("offer"), "$4.00");
     await selectMerchant("demo-kitchen");
-    await waitText("decision", "$10.00");
-    assert.match(await text("offer-label"), /Generated under v1/);
+    await waitText("offer-label", "Live AI · Generated under v1");
+    assert.equal(await text("decision"), "$10.00");
   }
 
   await send("Network.enable");
