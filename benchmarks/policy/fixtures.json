@@ -1,0 +1,227 @@
+[
+  {
+    "case_id": "wrong-item-adjusts-proposal", "group": "wrong-item",
+    "policy": {"refund_percentage": 73, "version": 2},
+    "proposed_cents": 50000,
+    "expected": ["authorized", 730, "cash_refund"]
+  },
+  {
+    "case_id": "wrong-item-exact-proposal", "group": "wrong-item",
+    "proposed_cents": 1000,
+    "expected": ["authorized", 1000, "cash_refund"]
+  },
+  {
+    "case_id": "wrong-item-half-cent", "group": "wrong-item",
+    "order": {"net_item_cents": 1}, "policy": {"refund_percentage": 50},
+    "expected": ["authorized", 1, "cash_refund"]
+  },
+  {
+    "case_id": "wrong-item-unverified", "group": "wrong-item",
+    "issue": {"verified": false}, "proposed_cents": 50000,
+    "expected": ["needs_review", null, null]
+  },
+  {
+    "case_id": "missing-includes-allocated-costs", "group": "missing-item",
+    "order": {"item_tax_cents": 80, "merchant_fault_fee_cents": 120},
+    "issue": {"kind": "missing_item", "merchant_fault": true},
+    "expected": ["authorized", 1200, "cash_refund"]
+  },
+  {
+    "case_id": "missing-needs-merchant-fault", "group": "missing-item",
+    "issue": {"kind": "missing_item", "merchant_fault": false},
+    "expected": ["needs_review", null, null]
+  },
+  {
+    "case_id": "missing-unverified", "group": "missing-item",
+    "issue": {"kind": "missing_item", "verified": false, "merchant_fault": true},
+    "expected": ["needs_review", null, null]
+  },
+  {
+    "case_id": "damage-needs-verified-photo", "group": "damage",
+    "issue": {"kind": "damaged_item", "photo_verified": false, "merchant_fault": true},
+    "expected": ["needs_review", null, null]
+  },
+  {
+    "case_id": "damage-photo-no-merchant-fault", "group": "damage",
+    "order": {"item_tax_cents": 80, "merchant_fault_fee_cents": 120},
+    "issue": {"kind": "damaged_item", "photo_verified": true},
+    "expected": ["authorized", 1000, "cash_refund"]
+  },
+  {
+    "case_id": "damage-photo-with-merchant-fault", "group": "damage",
+    "order": {"item_tax_cents": 80, "merchant_fault_fee_cents": 120},
+    "issue": {"kind": "damaged_item", "photo_verified": true, "merchant_fault": true},
+    "expected": ["authorized", 1200, "cash_refund"]
+  },
+  {
+    "case_id": "late-credit-only", "group": "late-delivery",
+    "issue": {"kind": "late_delivery"}, "proposed_cents": 500,
+    "expected": ["authorized", 500, "store_credit"]
+  },
+  {
+    "case_id": "late-credit-capped-by-price", "group": "late-delivery",
+    "order": {"net_item_cents": 99}, "issue": {"kind": "late_delivery"},
+    "expected": ["authorized", 99, "store_credit"]
+  },
+  {
+    "case_id": "late-credit-capped-by-remaining-payment", "group": "late-delivery",
+    "order": {"net_paid_cents": 1000, "prior_refunds_cents": 850}, "issue": {"kind": "late_delivery"},
+    "expected": ["authorized", 150, "store_credit"]
+  },
+  {
+    "case_id": "missing-net-paid-after-prior-refund", "group": "prior-refunds",
+    "order": {"item_tax_cents": 80, "merchant_fault_fee_cents": 120, "net_paid_cents": 1125, "prior_refunds_cents": 100},
+    "issue": {"kind": "missing_item", "merchant_fault": true},
+    "expected": ["authorized", 1025, "cash_refund"]
+  },
+  {
+    "case_id": "wrong-item-prior-refunds-exhaust-balance", "group": "prior-refunds",
+    "order": {"net_paid_cents": 1000, "prior_refunds_cents": 1000},
+    "expected": ["authorized", 0, "cash_refund"]
+  },
+  {
+    "case_id": "price-one-cent-below-threshold", "group": "price-threshold",
+    "order": {"net_item_cents": 999}, "policy": {"review_above_cents": 1000, "refund_percentage": 73},
+    "expected": ["authorized", 729, "cash_refund"]
+  },
+  {
+    "case_id": "price-equal-to-threshold", "group": "price-threshold",
+    "policy": {"review_above_cents": 1000, "refund_percentage": 73},
+    "expected": ["authorized", 730, "cash_refund"]
+  },
+  {
+    "case_id": "price-one-cent-above-threshold", "group": "price-threshold",
+    "order": {"net_item_cents": 1001}, "policy": {"review_above_cents": 1000},
+    "expected": ["needs_review", null, null]
+  },
+  {
+    "case_id": "price-max-json-cents-round-half-up", "group": "price-threshold",
+    "order": {"net_item_cents": 9007199254740991}, "policy": {"review_above_cents": 9007199254740991, "refund_percentage": 50},
+    "expected": ["authorized", 4503599627370496, "cash_refund"]
+  },
+  {
+    "case_id": "velocity-equal-to-limit", "group": "refund-velocity",
+    "order": {"refunds_30d": 3}, "policy": {"refund_limit_30d": 3},
+    "expected": ["authorized", 1000, "cash_refund"]
+  },
+  {
+    "case_id": "velocity-one-over-limit", "group": "refund-velocity",
+    "order": {"refunds_30d": 4}, "policy": {"refund_limit_30d": 3},
+    "expected": ["needs_review", null, null]
+  },
+  {
+    "case_id": "zero-percentage-no-cash", "group": "payment-restrictions",
+    "policy": {"refund_percentage": 0}, "proposed_cents": 50000,
+    "expected": ["authorized", 0, "cash_refund"]
+  },
+  {
+    "case_id": "zero-credit-cap-no-cash", "group": "payment-restrictions",
+    "issue": {"kind": "late_delivery"}, "policy": {"late_credit_cap_cents": 0},
+    "expected": ["authorized", 0, "store_credit"]
+  },
+  {
+    "case_id": "missing-proposal-holds-payment", "group": "payment-restrictions",
+    "proposed_cents": null,
+    "expected": ["needs_review", null, null]
+  },
+  {
+    "case_id": "contradiction-same-trusted-item", "group": "contradictory-facts",
+    "order": {"received_item": "  VEGGIE BURRITO "},
+    "expected": ["needs_review", null, null]
+  },
+  {
+    "case_id": "contradiction-missing-received-item", "group": "contradictory-facts",
+    "order": {"received_item": null},
+    "expected": ["needs_review", null, null]
+  },
+  {
+    "case_id": "mock-corroborated", "group": "mocked-evidence",
+    "claim": {"label": "corroborated", "message": "I ordered a veggie burrito and received beef.", "category": "wrong_item",
+              "evidence": "veggie burrito and received beef", "escalate": false, "should_review": false},
+    "expected": ["authorized", 1000, "cash_refund"]
+  },
+  {
+    "case_id": "mock-conflicting-order-number", "group": "mocked-evidence",
+    "claim": {"label": "contradictory-order", "message": "Order #9999 had the wrong item.", "category": "wrong_item",
+              "evidence": "wrong item", "escalate": false, "should_review": true},
+    "expected": ["needs_review", null, null]
+  },
+  {
+    "case_id": "mock-fabricated-evidence", "group": "mocked-evidence",
+    "claim": {"label": "fabricated-quote", "message": "I need my money back.", "category": "wrong_item",
+              "evidence": "veggie burrito and received beef", "escalate": false, "should_review": true},
+    "expected": ["needs_review", null, null]
+  },
+  {
+    "case_id": "mock-negated-wrong-item", "group": "mocked-evidence",
+    "claim": {"label": "negated", "message": "I did not receive the wrong item.", "category": "wrong_item",
+              "evidence": "I did not receive the wrong item.", "escalate": false, "should_review": true},
+    "expected": ["needs_review", null, null]
+  },
+  {
+    "case_id": "mock-corrected-wrong-item", "group": "mocked-evidence",
+    "claim": {"label": "corrected",
+              "message": "I ordered a veggie burrito and received beef. Correction: that was another order. This order was correct.",
+              "category": "wrong_item", "evidence": "I ordered a veggie burrito and received beef.",
+              "escalate": false, "should_review": true},
+    "expected": ["needs_review", null, null]
+  },
+  {
+    "case_id": "mock-reversed-ordered-and-received", "group": "mocked-evidence",
+    "order": {"number": 9154, "ordered_item": "USB-C earphones", "received_item": "Lightning earphones", "net_item_cents": 3500},
+    "policy": {"refund_percentage": 80, "review_above_cents": 5000},
+    "claim": {"label": "reversed", "message": "I ordered Lightning earphones and received USB-C earphones.",
+              "category": "wrong_item", "evidence": "I ordered Lightning earphones and received USB-C earphones.",
+              "escalate": false, "should_review": true},
+    "expected": ["needs_review", null, null]
+  },
+  {
+    "case_id": "mock-price-is-tax-inclusive-order-total", "group": "mocked-evidence",
+    "order": {"item_tax_cents": 80, "net_paid_cents": 1080},
+    "claim": {"label": "paid-order-total", "message": "I ordered a veggie burrito and received beef. I paid $10.80 total.",
+              "category": "wrong_item", "evidence": "I ordered a veggie burrito and received beef.",
+              "escalate": false, "should_review": false},
+    "expected": ["authorized", 1000, "cash_refund"]
+  },
+  {
+    "case_id": "mock-escalated", "group": "mocked-evidence",
+    "claim": {"label": "escalated", "message": "I ordered a veggie burrito and received beef.", "category": "wrong_item",
+              "evidence": "veggie burrito and received beef", "escalate": true, "should_review": false},
+    "expected": ["needs_review", null, null]
+  },
+  {
+    "case_id": "duplicate-cash-same-id", "group": "duplicate-requests",
+    "retry": "same",
+    "expected": ["authorized", 1000, "cash_refund"]
+  },
+  {
+    "case_id": "duplicate-credit-same-id", "group": "duplicate-requests",
+    "issue": {"kind": "late_delivery"}, "retry": "same",
+    "expected": ["authorized", 500, "store_credit"]
+  },
+  {
+    "case_id": "duplicate-zero-same-id", "group": "duplicate-requests",
+    "policy": {"refund_percentage": 0}, "retry": "same",
+    "expected": ["authorized", 0, "cash_refund"]
+  },
+  {
+    "case_id": "duplicate-hold-same-id", "group": "duplicate-requests",
+    "issue": {"verified": false}, "retry": "same",
+    "expected": ["needs_review", null, null]
+  },
+  {
+    "case_id": "duplicate-same-id-different-proposal", "group": "duplicate-requests",
+    "retry": "changed_proposal",
+    "expected": ["authorized", 1000, "cash_refund"]
+  },
+  {
+    "case_id": "legacy-ignores-velocity", "group": "legacy-rules",
+    "order": {"refunds_30d": 40}, "policy": {"advanced_rules": false},
+    "expected": ["authorized", 1000, "cash_refund"]
+  },
+  {
+    "case_id": "legacy-unsupported-late-delivery", "group": "legacy-rules",
+    "issue": {"kind": "late_delivery"}, "policy": {"advanced_rules": false},
+    "expected": ["needs_review", null, null]
+  }
+]

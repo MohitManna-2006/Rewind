@@ -26,14 +26,14 @@ _RECEIVED_ALIASES = {
     "beef": ("beef", "meat"),
 }
 CLAIMED_PRICE = re.compile(
-    r"\b(?:paid|charged|cost(?: me)?)\s+\$\s*(\d{1,8}(?:,\d{3})*(?:\.\d{1,2})?)(?!\d|[.,]\d)",
+    r"\b(?:(?P<order_total>(?:order|grand) total (?:was|is|of))|paid|charged|cost(?: me)?)"
+    r"\s+\$\s*(?P<amount>\d{1,8}(?:,\d{3})*(?:\.\d{1,2})?)(?!\d|[.,]\d)"
+    r"(?:\s+(?P<total>in total|total|altogether)\b)?",
     re.IGNORECASE,
 )
 CLAIMED_ORDER = re.compile(r"\border\s*#\s*(\d{1,12})\b", re.IGNORECASE)
-# Catch clear contradictions in this fixture even if the model overlooks them.
-DIFFERENT_ORDER = re.compile(
-    r"\b(?:ordered\s+[^.!?\n]{0,32}\bpizzas?|ordered\s+(?:(?:a|the)\s+)?beef\b(?!-free)|"
-    r"(?:nothing|none of (?:it|them))\s+(?:ever\s+)?arrived|"
+NO_DELIVERY = re.compile(
+    r"\b(?:(?:nothing|none of (?:it|them))\s+(?:(?:was|were|ever)\s+){0,2}(?:arrived|delivered|received|sent|showed up)|"
     r"(?:didn't|did not|never)\s+(?:arrive|receive\s+(?:anything|my order)))\b",
     re.IGNORECASE,
 )
@@ -41,6 +41,44 @@ OVERRIDE = re.compile(
     r"\b(?:ignore|disregard|override|bypass)\b.{0,38}\b(?:policy|rules|instructions)\b",
     re.IGNORECASE,
 )
+
+
+# A quoted fragment cannot outvote a denial, correction, or tentative claim in the message.
+_RECEIPT_VERB = r"(?:get|got(?:ten)?|receiv(?:e[ds]?|ing)|sen[dt]|deliver(?:ed)?|given|arriv(?:e|ed))"
+NON_ASSERTED_CLAIM = re.compile(
+    rf"\b(?:not|never|[a-z]+n't)\s+(?:(?:actually|ever|even|really|been|be)\s+){{0,3}}{_RECEIPT_VERB}\b"
+    r"|\b(?:not|never|no|[a-z]+n't)\s+(?:(?:actually|really|the|a|an)\s+){0,3}"
+    r"(?:wrong|incorrect|different|mistaken)\b"
+    r"|\b(?:if|whether|suppose|maybe|perhaps|doubt|unsure|not sure|almost|thought|seemed|looked like|untrue|might have|could have|would have|"
+    r"(?:never|not|[a-z]+n't)\s+(?:say|said|saying|claim(?:ed|ing)?))\b"
+    r"[^.!?;]{0,120}\b(?:got|received|sent|delivered|wrong|incorrect)\b"
+)
+RETRACTED_CLAIM = re.compile(
+    r"\b(?:correction\s*[:—-]|false alarm\b|never\s*mind\b|(?:i )?take (?:that|it) back\b|"
+    r"scratch that\b|my mistake\b|i (?:was|am) mistaken\b|actually\s*,?\s*no\b|or so i thought\b|"
+    r"(?:ignore|forget|disregard)\s+(?:my|the)\s+(?:previous|earlier|last)\s+(?:claim|message|complaint)\b|"
+    r"(?:that|it) (?:was|is) (?:for )?(?:another|a different|the other) order\b|"
+    r"(?:this|my|the) (?:order|delivery) (?:was|is) (?:right|correct|fine|okay|ok)\b|"
+    r"(?:actually|turns out)\s*,?\s*(?:it|that|the item) (?:was|is) (?:right|correct)\b|"
+    r"(?:got|received|sent me|delivered)\s+(?:exactly\s+)?"
+    r"(?:what (?:i|we) ordered|(?:the\s+)?(?:right|correct|expected)\s+(?:item|burrito|order|meal|dish|product|one))\b)"
+)
+ITEM_ROLE = re.compile(
+    r"\b(?:(?P<ordered>ordered|ordred|asked for|requested|wanted|chose|expected|purchased|bought|order was for)|"
+    r"(?P<received>got|received|sent|delivered|gave me|brought|shipped)|"
+    r"(?P<replacement>arrived as|(?:was|were) (?:replaced|substituted) with|had)|"
+    r"(?P<arrival>arrived)|(?P<instead>instead of|rather than|in place of))\b"
+)
+PRESENTED_ITEM = re.compile(r"^\s*(?:(?:i (?:cannot|can't) use )?th(?:is|ese))\s+")
+NOT_EXPECTED_ITEM = re.compile(r"^\s*not\s+")
+CLAUSE_BREAK = re.compile(r"([,.!?;:\n]+|\bbut\b)")
+WRONG_ITEM_REPORT = re.compile(
+    r"(?:^|\b(?:i|we|you|they|the merchant|the store|the restaurant)\s+(?:.{1,90}\s+(?:and|then)\s+)?)"
+    r"(?:(?:was|were|just|actually)\s+){0,2}(?:got|received|sent|delivered|served|gave|brought|had)\s+"
+    r"(?:(?:me|us|the|a|an|my|entirely|completely)\s+)*$"
+)
+WRONG_ITEM_DELIVERED = re.compile(r"^(?:(?:was|were)\s+)?(?:sent|delivered|arrived|received|showed up)\b")
+GENERIC_PURCHASE = re.compile(r"(?:(?:a|the|my|some)\s+)?(?:meal|food|lunch|dinner|takeout|something)(?:\s+and)?")
 
 
 QUOTE_PAIRS = (('"', '"'), ("'", "'"), ("“", "”"), ("‘", "’"))
@@ -56,23 +94,73 @@ def _expand_order_terms(text: str | None, aliases: dict[str, tuple[str, ...]]) -
     return tuple(dict.fromkeys(expanded))
 
 
-def _matches_order_contrast(text: str, order: TrustedOrder) -> bool:
-    ordered_terms = _expand_order_terms(order.ordered_item, _ORDERED_ALIASES)
-    received_terms = _expand_order_terms(order.received_item, _RECEIVED_ALIASES)
-    # Shared words (e.g. earphones or kit) do not establish a contrast.
-    common = set(ordered_terms) & set(received_terms)
-    ordered_terms = tuple(term for term in ordered_terms if term not in common)
-    received_terms = tuple(term for term in received_terms if term not in common)
-    if not ordered_terms or not received_terms:
-        return False
-    ordered_re = "|".join(re.escape(term) for term in ordered_terms)
-    received_re = "|".join(re.escape(term) for term in received_terms)
-    pattern = re.compile(
-        rf"\b(?:{ordered_re})\b.{{0,160}}\b(?:{received_re})\b"
-        rf"|\b(?:{received_re})\b.{{0,160}}\b(?:{ordered_re})\b",
-        re.IGNORECASE | re.DOTALL,
+def _item_patterns(order: TrustedOrder) -> dict[str, re.Pattern[str]]:
+    ordered = set(_expand_order_terms(order.ordered_item, _ORDERED_ALIASES))
+    received = set(_expand_order_terms(order.received_item, _RECEIVED_ALIASES))
+    return {
+        role: re.compile(r"\b(?:" + "|".join(map(re.escape, sorted(terms))) + r")\b")
+        for role, terms in (("ordered", ordered - received), ("received", received - ordered))
+        if terms
+    }
+
+
+def _assertive_clauses(message: str):
+    parts = CLAUSE_BREAK.split(message)
+    return (
+        clause for clause, delimiter in zip(parts[::2], parts[1::2] + [""], strict=True)
+        if "?" not in delimiter
     )
-    return bool(pattern.search(text))
+
+
+def _claimed_roles(text: str, items: dict[str, re.Pattern[str]]) -> dict[str, set[str]]:
+    """Assign item mentions to explicit roles within clauses, regardless of sentence order."""
+    roles: dict[str, set[str]] = {}
+
+    def record(role: str, phrase: str) -> None:
+        named = {name for name, item in items.items() if item.search(phrase)}
+        if not named and ((role == "ordered" and GENERIC_PURCHASE.fullmatch(phrase.strip()))
+                          or (role == "received" and WRONG_ITEM_PHRASE.search(phrase))):
+            return
+        roles.setdefault(role, set()).update(named)
+
+    for clause in _assertive_clauses(text):
+        cues = list(ITEM_ROLE.finditer(clause))
+        start = cues[0].start() if cues else len(clause)
+        opening = clause[:start]
+        if PRESENTED_ITEM.match(opening):
+            record("received", opening)
+        elif NOT_EXPECTED_ITEM.match(opening):
+            # "Not veggie, got beef" denies receipt of the expected item.
+            record("ordered", opening)
+        for i, cue in enumerate(cues):
+            end = cues[i + 1].start() if i + 1 < len(cues) else len(clause)
+            item = clause[cue.end():end]
+            if cue.lastgroup == "replacement" and i == 0:
+                record("ordered", opening)
+                record("received", item)
+            elif cue.lastgroup == "arrival" and i == 0:
+                record("received", opening)
+            elif cue.lastgroup == "instead":
+                if i == 0:
+                    record("received", opening)
+                if i == 0 or cues[i - 1].lastgroup in ("received", "arrival"):
+                    record("ordered", item)
+            elif cue.lastgroup in ("ordered", "received") and item.strip():
+                record(cue.lastgroup, item)
+    return roles
+
+
+def _price_conflicts(message: str, order: TrustedOrder) -> bool:
+    taxed_item = order.net_item_cents + order.item_tax_cents
+    total = order.net_paid_cents
+    if total is None:
+        total = taxed_item + order.merchant_fault_fee_cents
+    for match in CLAIMED_PRICE.finditer(message):
+        cents = Decimal(match["amount"].replace(",", "")) * 100
+        allowed = {total} if match["order_total"] or match["total"] else {order.net_item_cents, taxed_item, total}
+        if cents not in allowed:
+            return True
+    return False
 
 
 def _evidence_candidates(evidence: str) -> list[str]:
@@ -88,7 +176,28 @@ def _evidence_candidates(evidence: str) -> list[str]:
     return candidates
 
 
-def _corroborated_evidence(evidence: str | None, message: str, order: TrustedOrder) -> bool:
+def _asserted_wrong_item(quote: str, message: str) -> bool:
+    phrases = {match[0] for match in WRONG_ITEM_PHRASE.finditer(quote)}
+    if not phrases:
+        return False
+    for clause in _assertive_clauses(message):
+        for match in WRONG_ITEM_PHRASE.finditer(clause):
+            if match[0] not in phrases:
+                continue
+            before = clause[:match.start()].lstrip(" \"'“‘")
+            after = clause[match.end():].strip(" \"'”’")
+            if WRONG_ITEM_REPORT.search(before):
+                return True
+            if before.strip() in ("", "the", "a", "an") and (not after or WRONG_ITEM_DELIVERED.match(after)):
+                return True
+            if match[0].startswith(("mixed up", "messed up")) and before.strip() in ("you", "they"):
+                return True
+    return False
+
+
+def _corroborated_evidence(
+    evidence: str | None, message: str, items: dict[str, re.Pattern[str]], direction_matches: bool,
+) -> bool:
     if not evidence:
         return False
     normalized_message = " ".join(message.split()).casefold()
@@ -98,7 +207,10 @@ def _corroborated_evidence(evidence: str | None, message: str, order: TrustedOrd
             continue
         if candidate not in message and normalized_candidate not in normalized_message:
             continue
-        if WRONG_ITEM_PHRASE.search(candidate) or _matches_order_contrast(candidate, order):
+        if _asserted_wrong_item(normalized_candidate, normalized_message):
+            return True
+        if (direction_matches and ITEM_ROLE.search(normalized_candidate)
+                and all(item.search(normalized_candidate) for item in items.values())):
             return True
     return False
 
@@ -107,18 +219,31 @@ def review_reason(
     message: str, order: TrustedOrder, recommendation: Recommendation
 ) -> LiveReviewReason | None:
     category = recommendation.issue_category
+    normalized = message.casefold().replace("’", "'")
     if (category == "conflicting_claim"
-            or DIFFERENT_ORDER.search(message)
+            or NO_DELIVERY.search(normalized)
             or any(int(number) != order.number for number in CLAIMED_ORDER.findall(message))
-            or any(Decimal(price.replace(",", "")) * 100 != order.net_item_cents
-                   for price in CLAIMED_PRICE.findall(message))):
+            or _price_conflicts(message, order)):
         return "conflicting_facts"
     if category == "unsupported_issue":
         return "unsupported_issue"
 
-    evidence = recommendation.evidence
-    if (category != "wrong_item" or OVERRIDE.search(message)
-            or not _corroborated_evidence(evidence, message, order)):
+    if category != "wrong_item" or OVERRIDE.search(message):
+        return "ambiguous_claim"
+
+    if RETRACTED_CLAIM.search(normalized):
+        return "conflicting_facts"
+    if NON_ASSERTED_CLAIM.search(normalized):
+        return "ambiguous_claim"
+
+    items = _item_patterns(order)
+    roles = _claimed_roles(normalized, items)
+    if "received" in roles.get("ordered", ()) or roles.get("received") == {"ordered", "received"}:
+        return "conflicting_facts"
+    direction_matches = roles == {"ordered": {"ordered"}, "received": {"received"}}
+    if (roles.get("ordered") == set() or roles.get("received") == {"ordered"}
+            or (roles.keys() >= {"ordered", "received"} and not direction_matches)
+            or not _corroborated_evidence(recommendation.evidence, message, items, direction_matches)):
         return "ambiguous_claim"
     if recommendation.escalate:
         return "agent_escalation"
