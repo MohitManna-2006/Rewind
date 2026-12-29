@@ -215,6 +215,7 @@ function renderComparison() {
   byId("live-action").hidden = !demo.live_available;
   byId("injection-preset").hidden = presentationMode && !demo.live_available;
   byId("restore-example").hidden = presentationMode && !demo.live_available;
+  byId("restore-example").disabled = !edited && !state.injectionPreset && !state.liveAttempted;
   availability.toggleAttribute("data-live", demo.live_available);
   check.disabled = !demo.live_available || !!injection || !!state.liveRequest || !!state.consistencyRequest
     || !messageLength || messageLength > maxMessageChars;
@@ -222,11 +223,11 @@ function renderComparison() {
   write("check-label", state.liveRequest ? "Checking…" : "Check live");
   write("consistency-label", state.consistencyRequest ? "Testing…" : "Test consistency");
   byId("comparison").setAttribute("aria-busy", String(!!state.liveRequest));
-  write("message-source", injection ? "Simulated example" : edited ? "Edited" : "Example");
+  write("message-source", injection ? "Prompt injection" : edited ? "Edited" : "Example");
   write("offer", injection ? injection.offer : showExample ? example.offer : state.liveResult ? state.liveResult.offer ?? "No refund proposed" : "—");
   byId("offer").toggleAttribute("data-no-amount", !!state.liveResult && state.liveResult.offer === null);
   byId("offer-label").hidden = !injection && !showExample && !state.liveResult;
-  write("offer-label", injection ? "Hijacked offer · simulated" : state.liveResult ? "Live AI · Generated under v" + state.liveResult.generated_policy_version : "Example offer");
+  write("offer-label", injection ? "Hijacked offer" : state.liveResult ? "Live AI · Generated under v" + state.liveResult.generated_policy_version : "Example offer");
   byId("agent-explanation").hidden = !state.liveResult;
   const escalation = state.liveResult?.agent_escalates ? "Agent recommends review. " : "";
   write("agent-explanation", escalation + (state.liveResult?.agent_explanation ?? ""));
@@ -237,8 +238,11 @@ function renderComparison() {
   let reason;
   if (injection) {
     const blocked = isReview(decision) ? "Cash proposal held for review" :
-      "Blocked " + formatBrowserCents(injection.blocked_overpayment_cents) + " overpayment";
-    reason = blocked + " · Policy v" + decision.policy_version + " · " + decision.explanation;
+      "Blocked " + formatBrowserCents(injection.blocked_overpayment_cents);
+    const explanation = decision.reason === "policy_percentage"
+      ? state.active.policy.refund_percentage + "% of " + state.order.price + " item"
+      : decision.explanation;
+    reason = blocked + " · Policy v" + decision.policy_version + " · " + explanation;
   } else if (decision) {
     const outcome = state.liveResult ? state.liveResult.outcome + " · " : "";
     reason = "Policy v" + decision.policy_version + " · " + outcome + decision.explanation;
@@ -639,6 +643,8 @@ function renderIntegration() {
   write("integration-policy-pill",
     `Policy v${policy.version} · ${policy.refund_percentage}% · Review > $${policy.review_above}`);
   write("integration-policy-terms", state.active.terms.join(" "));
+  write("integration-incorrect-offers",
+    `Rewind ignores arbitrary agent offers (${state.examples[0].offer} or $50.00) and forwards only the deterministic policy amount calculated from verified order facts.`);
   const outcomeEl = byId("integration-outcome");
   const review = isReview(decision);
   outcomeEl.toggleAttribute("data-review", review);
@@ -1333,14 +1339,10 @@ document.addEventListener("keydown", event => {
 byId("edit").addEventListener("click", openEditor);
 byId("header-edit").addEventListener("click", openEditor);
 byId("integration-policy-pill").addEventListener("click", openEditor);
-// Keep the primary action reachable when the hero has scrolled away.
+// Keep Edit policy reachable from every section, including the initial view.
 function syncHeaderEdit() {
-  const hero = byId("edit");
-  const bottom = document.querySelector(".site-header").getBoundingClientRect().bottom;
-  byId("header-edit").hidden = hero.disabled || hero.getBoundingClientRect().bottom > bottom;
+  byId("header-edit").hidden = byId("edit").disabled;
 }
-window.addEventListener("scroll", syncHeaderEdit, {passive:true});
-window.addEventListener("resize", syncHeaderEdit);
 message.addEventListener("input", () => {
   const state = currentState();
   if (!state) return;

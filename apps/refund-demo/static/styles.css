@@ -401,7 +401,8 @@ td { padding-block: 13px; border-top: 1px solid var(--line); vertical-align: top
   font-size: .8rem;
   font-weight: 660;
 }
-.inspect-button:hover { background: #f8f6ff; border-color: #c0b5ef; }
+.inspect-button:hover:not(:disabled) { background: #f8f6ff; border-color: #c0b5ef; }
+.inspect-button:disabled { opacity: .55; cursor: default; }
 .inspect-button[aria-expanded="true"] { background: var(--lilac); border-color: #c0b5ef; color: var(--violet-text); }
 
 .shadow-inspector {
@@ -751,6 +752,8 @@ body:has(#editor[open]) { overflow: hidden; }
 
 @media (max-width: 960px) {
   .frame { width: calc(100% - 48px); }
+  .header-inner { flex-wrap: wrap; gap: 8px 12px; padding-block: 7px; }
+  .identity, .header-actions { gap: 10px; }
   .order-panel, .wording, .shadow, .integration, .enforcement { padding-inline: 18px; }
   .order { gap: 9px; }
   .order-dot { margin-inline: 5px; }

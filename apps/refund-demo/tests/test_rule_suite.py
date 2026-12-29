@@ -63,6 +63,54 @@ class RichPolicyTests(unittest.TestCase):
         self.assertFalse(outcome.payment_executed)
         self.assertFalse(calls)
 
+    def test_merchant_scenario_amounts_and_enforcement_match_selected_preset(self):
+        server = create_server(0, agent=GroqRefundAgent(""))
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        def request(path, body=None):
+            conn = HTTPConnection(*server.server_address, timeout=5)
+            try:
+                conn.request("GET" if body is None else "POST", path,
+                             None if body is None else json.dumps(body), {"Content-Type":"application/json"})
+                response = conn.getresponse()
+                return response.status, json.loads(response.read())
+            finally:
+                conn.close()
+        try:
+            _, demo = request("/api/demo")
+            for merchant in demo["merchants"]:
+                mid = merchant["id"]
+                price = merchant["order"]["net_item_cents"]
+                rows = {row["id"]: row for row in merchant["rule_suite"]["cases"]}
+                self.assertEqual(len(rows), 7)
+                for row in rows.values():
+                    with self.subTest(merchant=mid, scenario=row["id"]):
+                        self.assertEqual(row["order"]["net_item_cents"], price)
+                        status, result = request("/api/enforce", {
+                            "merchant_id": mid, "active": merchant["result"]["policy"],
+                            "scenario_id": row["id"], "proposed_amount": "50.00",
+                            "execution_id": f"round4-{mid}-{row['id']}"})
+                        self.assertEqual(status, 200)
+                        actual = result["with_rewind"]["decision"]
+                        self.assertEqual(
+                            (actual["authorized_cents"], actual["instrument"], actual["reason"]),
+                            (row["decision"]["authorized_cents"], row["decision"]["instrument"], row["decision"]["reason"]))
+                self.assertEqual(rows["RULE-06"]["order"]["prior_refunds_cents"], (price * 65 + 50) // 100)
+                self.assertEqual(rows["RULE-06"]["decision"]["authorized_cents"], price - (price * 65 + 50) // 100)
+                self.assertEqual(rows["RULE-07"]["decision"]["authorized_cents"],
+                                 merchant["result"]["decisions"][0]["authorized_cents"])
+                status, changed = request("/api/policy", {
+                    "merchant_id": mid, "active": merchant["result"]["policy"],
+                    "draft": {"refund_percentage": "73", "review_above": "50.00"}})
+                self.assertEqual(status, 200)
+                after = {row["id"]: row for row in changed["rule_suite"]["cases"]}
+                self.assertEqual(after["RULE-07"]["decision"]["authorized_cents"], (price * 73 + 50) // 100)
+                self.assertEqual(after["RULE-07"]["order"], rows["RULE-07"]["order"])
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join()
+
     def test_http_rule_scenario_health_and_versioned_shadow(self):
         server = create_server(0, agent=GroqRefundAgent(""))
         thread = threading.Thread(target=server.serve_forever, daemon=True)
