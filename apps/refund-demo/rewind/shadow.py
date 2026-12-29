@@ -172,5 +172,6 @@ def evaluate_shadow_suite(cases: list[ShadowCase], policy: MerchantPolicy) -> di
         "underpayment_cents": underpayment_cents,
         "underpayment_total": format_usd(underpayment_cents),
         "review_mismatch_count": len(review_mismatches),
+        "instrument_mismatch_count": sum(row["discrepancy_kind"] == "instrument_mismatch" for row in evaluated),
         "cases": evaluated,
     }

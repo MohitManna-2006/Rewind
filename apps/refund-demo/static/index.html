@@ -40,7 +40,7 @@
         </div>
       </div>
       <div class="header-actions">
-        <span class="pill sandbox" id="demo-status">Offline examples · Sandbox</span>
+        <span class="pill sandbox" id="demo-status">Sandbox · example offers</span>
         <button class="reset" id="reset" type="button" disabled>
           <svg class="icon" aria-hidden="true"><use href="#icon-reset"></use></svg>Reset
         </button>
@@ -82,13 +82,14 @@
             <span id="message-source">Example</span>
           </div>
           <textarea id="message" rows="2" spellcheck="false"></textarea>
+          <div class="message-presets"><button type="button" class="inspect-button" id="injection-preset">Prompt injection example</button><button type="button" class="inspect-button" id="restore-example">Restore example</button></div>
           <div class="order-actions">
             <span class="pill verified">
               <svg class="icon" aria-hidden="true"><use href="#icon-check"></use></svg>Wrong item verified
             </span>
-            <div class="live-action">
-              <span id="live-note">Live check unavailable</span>
-              <button class="button" id="check-live" type="button" aria-describedby="live-note" disabled>
+            <div class="live-action" id="live-action" hidden>
+              <span id="live-note">Live AI</span>
+              <button class="button" id="check-live" type="button" aria-describedby="live-note" disabled hidden>
                 <svg class="icon" aria-hidden="true"><use href="#icon-search"></use></svg><span id="check-label">Check live</span>
               </button>
             </div>
@@ -119,14 +120,14 @@
         <div class="wording-heading">
           <div>
             <h2 id="wording-heading">Wording test</h2>
-            <p id="wording-subtitle">Three independent examples · Illustrative offers</p>
+            <p id="wording-subtitle">Three independent examples · Example offers</p>
           </div>
           <div class="wording-actions">
             <span class="pill verified" id="summary">
               <svg class="icon" id="summary-check" aria-hidden="true"><use href="#icon-check"></use></svg>
               <span id="summary-text"></span>
             </span>
-            <button class="button" id="test-consistency" type="button" disabled>
+            <button class="button" id="test-consistency" type="button" disabled hidden>
               <svg class="icon" aria-hidden="true"><use href="#icon-search"></use></svg><span id="consistency-label">Test consistency</span>
             </button>
           </div>
@@ -182,13 +183,14 @@
             <span class="metric-chip" data-kind="over">Overpayments <strong class="number" id="shadow-overpayments"></strong></span>
             <span class="metric-chip" data-kind="under">Underpayments <strong class="number" id="shadow-underpayments"></strong></span>
             <span class="metric-chip" data-kind="under">Review mismatches <strong class="number" id="shadow-review-mismatches"></strong></span>
+            <span class="metric-chip" data-kind="under">Cash vs credit <strong class="number" id="shadow-instrument-mismatches"></strong></span>
           </div>
         </div>
         <table class="shadow-table" aria-labelledby="shadow-heading" role="table">
           <thead role="rowgroup">
             <tr role="row">
-              <th scope="col" role="columnheader">Simulated case</th>
-              <th scope="col" role="columnheader">Simulated agent</th>
+              <th scope="col" role="columnheader">Replay case</th>
+              <th scope="col" role="columnheader">Example agent</th>
               <th scope="col" role="columnheader">Rewind policy</th>
               <th scope="col" role="columnheader">Discrepancy</th>
             </tr>
@@ -202,7 +204,7 @@
               <small class="cell-meta"></small>
             </td>
             <td class="shadow-proposed number" role="cell">
-              <span aria-hidden="true" class="mobile-label">Simulated agent</span>
+              <span aria-hidden="true" class="mobile-label">Example agent</span>
               <strong></strong>
             </td>
             <td class="shadow-authorized number" role="cell">
@@ -217,21 +219,7 @@
             </td>
           </tr>
         </template>
-        <div class="shadow-report-actions">
-          <p>Fixture replay · review holds are tracked separately from monetary differences.</p>
-          <button class="button" id="copy-shadow" type="button">Copy simulated report</button>
-        </div>
-        <div class="rule-suite">
-          <h3>Merchant policy scenarios</h3>
-          <p>Same Python policy engine, new verified facts. The fixture mix is illustrative.</p>
-          <label for="projection-volume">Hypothetical monthly decisions</label>
-          <select id="projection-volume"><option value="1000">1,000</option><option value="10000">10,000</option><option value="50000" selected>50,000</option><option value="100000">100,000</option></select>
-          <p class="metric-chip" id="shadow-projection"></p>
-          <p class="metric-chip" id="shadow-diff"></p>
-          <p class="metric-chip" id="rule-diff"></p>
-          <div id="rule-cases" class="rule-cases"></div>
-        </div>
-        <div class="shadow-inspector" id="shadow-inspector" hidden>
+        <div class="shadow-inspector" id="shadow-inspector" tabindex="-1" hidden>
           <div class="inspector-header">
             <div class="inspector-heading">
               <span class="pill sandbox">Simulated fixture</span>
@@ -243,7 +231,7 @@
           <p class="inspector-message" id="inspector-message"></p>
           <div class="inspector-grid">
             <div>
-              <span class="inspector-label">Simulated agent proposal</span>
+              <span class="inspector-label">Example agent proposal</span>
               <strong class="number" id="inspector-proposed"></strong>
               <p id="inspector-note"></p>
             </div>
@@ -255,6 +243,22 @@
           </div>
           <p class="inspector-delta" id="inspector-delta"></p>
           <pre id="inspector-trace" class="result-json"></pre>
+        </div>
+        <div class="shadow-projection-panel">
+          <label for="projection-volume">Monthly ticket volume</label>
+          <select id="projection-volume"><option value="1000">1,000</option><option value="10000">10,000</option><option value="50000" selected>50,000</option><option value="100000">100,000</option></select>
+          <p class="metric-chip" id="shadow-projection"></p>
+          <p class="metric-chip" id="shadow-diff" hidden></p>
+        </div>
+        <div class="shadow-report-actions">
+          <p>Fixture replay · review holds are tracked separately from monetary differences.</p>
+          <button class="button" id="copy-shadow" type="button">Copy replay report</button>
+        </div>
+        <div class="rule-suite">
+          <h3>Merchant policy scenarios</h3>
+          <p>Select a scenario to run it at the SDK boundary.</p>
+          <p class="metric-chip" id="rule-diff" hidden></p>
+          <div id="rule-cases" class="rule-cases"></div>
         </div>
       </section>
 
@@ -312,7 +316,9 @@
               <h3>Human review boundary</h3>
               <p>If an order exceeds the review threshold or fails verification, <code>execute_refund</code> blocks <code>simulated_payment</code> (<code>payment_executed=False</code>).</p>
             </div>
-            <p class="integration-disclaimer">The local adapter calls the same Python policy engine. Use the regression gate before deploying policy changes.</p><pre class="result-json">python3 apps/refund-demo/policy_gate.py</pre>
+            <p class="integration-disclaimer">The local adapter calls the same Python engine. Run the regression gate against the active policy before a change is deployed.</p>
+            <div class="gate-actions"><code>python3 apps/refund-demo/policy_gate.py</code><button class="button" id="run-policy-gate" type="button">Run policy gate</button></div>
+            <p id="gate-status" role="status" hidden></p><pre id="gate-output" class="result-json" hidden></pre>
           </div>
         </div>
       </section>
@@ -344,7 +350,7 @@
                 <button class="inspect-button preset-button" type="button" data-preset="">Missing</button>
               </div>
             </div>
-            <p class="enforce-help" id="enforce-help">Try a synthetic excessive $500 proposal, a low $4 amount, negative input, or a missing proposal. Rewind evaluates trusted facts, never the proposed amount as authority.</p>
+            <p class="enforce-help" id="enforce-help">Try $500, $4, a negative amount or a missing proposal. Policy, not the proposal, authorizes the outcome.</p>
           </div>
           <button class="button primary" id="run-enforce" type="button">Run Enforcement Test</button>
         </div>
@@ -454,11 +460,23 @@
             </div>
             <p class="field-error" id="threshold-error" hidden></p>
           </div>
+          <div class="field">
+            <label for="late-cap">Late delivery credit cap</label>
+            <p id="late-cap-help">Store credit only, never cash.</p>
+            <div class="input-box"><span aria-hidden="true">$</span><input id="late-cap" type="text" inputmode="decimal" autocomplete="off" aria-describedby="late-cap-help late-cap-error"></div>
+            <p class="field-error" id="late-cap-error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="velocity-limit">30-day refund velocity limit</label>
+            <p id="velocity-limit-help">Send customers above this count to review.</p>
+            <div class="input-box"><input id="velocity-limit" type="text" inputmode="numeric" autocomplete="off" aria-describedby="velocity-limit-help velocity-limit-error"></div>
+            <p class="field-error" id="velocity-limit-error" hidden></p>
+          </div>
         </div>
 
         <div class="terms">
           <h3>Draft terms</h3>
-          <p><span id="refund-term"></span><span id="review-term"></span></p>
+          <p><span id="refund-term"></span><span id="review-term"></span><span id="late-term"></span><span id="velocity-term"></span></p>
         </div>
         <details class="policy-code">
           <summary>Policy as code · resolved YAML</summary>

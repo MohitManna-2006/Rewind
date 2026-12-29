@@ -944,8 +944,9 @@ body:has(#editor[open]) { overflow: hidden; }
   #evidence-dialog[data-transition] .evidence-footer { padding: 9px 22px; }
 }
 
-.manual-copy { position: fixed; inset: auto 1rem 1rem; max-width: 720px; margin: auto; z-index: 20; background: white; border: 1px solid #d8d0e9; border-radius: 12px; padding: 16px; box-shadow: 0 12px 36px #34245a33; }
-.manual-copy textarea { width: 100%; font-family: monospace; white-space: pre; }
+.manual-copy { position: fixed; inset: 0; width: min(720px, calc(100vw - 32px)); max-height: 85vh; margin: auto; z-index: 1000; background: white; border: 1px solid #d8d0e9; border-radius: 14px; padding: 20px; box-shadow: 0 12px 36px #34245a33; }
+.manual-copy::backdrop { background: #23143b80; }
+.manual-copy textarea { display:block; width:100%; min-height:140px; max-height:55vh; margin:10px 0; font-family:monospace; white-space:pre; overflow:auto; user-select:text; -webkit-user-select:text; }
 
 .rule-suite { margin: 24px 0 4px; padding: 20px; border: 1px solid #e6dff2; border-radius: 14px; background: #fcfaff; }
 .rule-suite h3 { margin: 0 0 8px; }
@@ -962,3 +963,15 @@ body:has(#editor[open]) { overflow: hidden; }
 
 .result-json { background:#f8f6fc; border:1px solid #e8e0f1; padding:12px; border-radius:8px; overflow:auto; max-height:280px; font-size:12px; white-space:pre-wrap; overflow-wrap:anywhere; }
 #projection-volume { padding:6px; border-radius:6px; border:1px solid #ddd3ee; margin:8px; }
+
+.shadow-projection-panel { margin:16px 0; padding:12px 16px; border:1px solid #e6dff2; border-radius:12px; }
+.shadow-projection-panel .metric-chip { display:block; white-space:normal; margin:8px 0; }
+.rule-case { text-align:left; color:inherit; font:inherit; cursor:pointer; }
+.rule-case:hover,.rule-case:focus-visible { border-color:#8665cf; box-shadow:0 0 0 2px #ba9fe950; }
+.scenario-action { display:block; color:#6341ad; font-size:12px; font-weight:650; margin-top:8px; }
+.gate-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.message-presets { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+#shadow-inspector { scroll-margin:90px; }
+
+.rule-title { display:block; font-size:1rem; font-weight:720; margin-bottom:6px; }
+.rule-amounts,.rule-facts { display:block; font-size:13px; margin:5px 0; }

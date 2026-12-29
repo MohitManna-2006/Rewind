@@ -101,4 +101,26 @@ Launch on another free port if needed: `python3 apps/refund-demo/run.py --port 8
 Check `http://127.0.0.1:8000/api/health` before the presentation. Keep the terminal/server
 running; reload the page if the server was restarted. A provider key only enables the optional
 live controls; test a genuine request before the meeting. With no key or internet access,
-use the fully working offline examples and synthetic proposals, not a substitute labeled live.
+use the fully working examples and SDK scenarios; live-only buttons are hidden rather than disabled.
+
+
+### Interactive policy review
+
+The Shadow table and merchant scenarios evaluate the same active policy; a
+verified late delivery authorizes capped store credit, not cash. Inspect opens
+immediately following the table. Select any scenario card to load that trusted
+case and an illustrative $500 agent proposal into the SDK boundary. Monthly
+volume projections round for display, retain exact cents in the exported report,
+and explicitly use the replay mix, not observed production exposure. Reset
+restores the original volume and policy. The prompt-injection example is a
+synthetic complaint; edited text is never considered verified authorization.
+
+**Run policy gate** evaluates seven bounded, independent expectations against the
+active policy, including the exact review threshold, verification, credit-only
+execution, the refund velocity limit, remaining net-paid balance and receipt
+replay. It reports actual outcomes and an exit code, without a shell command,
+network call or payment. The same active-policy gate runs from the CLI with
+`python3 apps/refund-demo/policy_gate.py --active-policy policy.json`, where the
+JSON contains `merchant_id`, `active` (the policy fields from /api/demo or the
+policy response) and optionally `previous` (its immediately preceding policy).
+Without arguments, the CLI runs the full regression suite as before.
