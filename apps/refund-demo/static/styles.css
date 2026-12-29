@@ -943,3 +943,22 @@ body:has(#editor[open]) { overflow: hidden; }
   #evidence-dialog[data-transition] .evidence-disclaimer { margin-top: 5px; }
   #evidence-dialog[data-transition] .evidence-footer { padding: 9px 22px; }
 }
+
+.manual-copy { position: fixed; inset: auto 1rem 1rem; max-width: 720px; margin: auto; z-index: 20; background: white; border: 1px solid #d8d0e9; border-radius: 12px; padding: 16px; box-shadow: 0 12px 36px #34245a33; }
+.manual-copy textarea { width: 100%; font-family: monospace; white-space: pre; }
+
+.rule-suite { margin: 24px 0 4px; padding: 20px; border: 1px solid #e6dff2; border-radius: 14px; background: #fcfaff; }
+.rule-suite h3 { margin: 0 0 8px; }
+.rule-suite .metric-chip { display: block; white-space: normal; margin: 8px 0; }
+.rule-cases { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(240px,100%),1fr)); gap: 12px; }
+.rule-case { padding: 12px; border: 1px solid #e6dff2; border-radius: 10px; background: white; overflow-wrap: anywhere; }
+.rule-case h4 { margin: 0 0 6px; }
+.rule-case p { margin: 5px 0; font-size: 13px; }
+.rule-case code { font-size: 11px; color: #65557b; }
+.policy-code { margin: 12px 0; }
+.policy-code pre { background: #f8f6fc; font-size: 12px; padding: 12px; overflow: auto; max-height: 240px; }
+
+#enforce-scenario { display:block; max-width:100%; width:100%; margin: 8px 0 14px; border:1px solid #ddd3ee; border-radius:8px; padding:8px; background:white; color:#32234f; }
+
+.result-json { background:#f8f6fc; border:1px solid #e8e0f1; padding:12px; border-radius:8px; overflow:auto; max-height:280px; font-size:12px; white-space:pre-wrap; overflow-wrap:anywhere; }
+#projection-volume { padding:6px; border-radius:6px; border:1px solid #ddd3ee; margin:8px; }

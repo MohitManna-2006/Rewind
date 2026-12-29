@@ -166,6 +166,12 @@ class RewindClient:
                     execution_id=execution_id,
                     message=f"Blocked payment tool: {decision.explanation}",
                 )
+            if decision.instrument == "store_credit":
+                return ExecutionResult(decision, None, False, 0, False, execution_id,
+                                       "Store credit authorized; cash payout callback not invoked.")
+            if decision.authorized_cents == 0:
+                return ExecutionResult(decision, None, False, 0, False, execution_id,
+                                       "Zero refund authorized; no cash payout needed.")
             pay_tool(order.number, decision.authorized_cents)
             return ExecutionResult(
                 decision=decision,
@@ -207,6 +213,10 @@ def describe_enforcement_outcome(
         return ("human_review", "Human review required · Payment blocked", detail)
 
     authorized = decision.authorized_cents
+    if decision.instrument == "store_credit":
+        return ("store_credit", f"Store credit · {format_usd(authorized)}", "Cash payment blocked; policy authorizes store credit only.")
+    if authorized == 0:
+        return ("zero_authorized", "No refund authorized", "The active policy authorizes zero; cash payment not invoked.")
     if proposed_cents is None:
         return (
             "policy_match",
@@ -245,7 +255,7 @@ def build_integration_example(
     if decision.status == "authorized" and decision.authorized_cents is not None:
         outcome = (
             f"# Policy v{decision.policy_version} authorizes {format_usd(decision.authorized_cents)} "
-            f"({decision.authorized_cents} cents); simulated_payment executes once."
+            f"({decision.authorized_cents} cents); " + ("simulated_payment executes once." if decision.authorized_cents > 0 and decision.instrument == "cash_refund" else "no cash payment executes.")
         )
     else:
         outcome = (
@@ -259,6 +269,9 @@ def build_integration_example(
         f"    refund_percentage={policy.refund_percentage},",
         f"    review_above_cents={policy.review_above_cents},",
         f"    version={policy.version},",
+        f"    advanced_rules={policy.advanced_rules},",
+        f"    late_credit_cap_cents={policy.late_credit_cap_cents},",
+        f"    refund_limit_30d={policy.refund_limit_30d},",
         ")",
         "order = TrustedOrder(",
         f"    number={order.number},",

@@ -54,7 +54,12 @@ function createMerchantState(meta) {
     description: meta.description,
     active: meta.result,
     shadow: meta.shadow,
-    message: demo.examples[0].message,
+    ruleSuite: meta.rule_suite,
+    projection: meta.projection,
+    shadowDiff: meta.shadow_diff,
+    order: meta.order,
+    examples: meta.examples,
+    message: meta.examples[0].message,
     liveResult: null,
     liveRequest: null,
     liveAttempted: false,
@@ -64,6 +69,7 @@ function createMerchantState(meta) {
     consistencyError: "",
     selectedShadowId: null,
     enforceAmount: "50.00",
+    enforceScenario: "hero",
     enforceResult: null,
     enforceRequest: null,
     enforceError: "",
@@ -79,6 +85,7 @@ async function loadDemo() {
     const response = await fetch("/api/demo");
     if (!response.ok) throw new Error();
     demo = await response.json();
+    write("demo-status", demo.live_available ? "Live configured · Sandbox" : "Offline examples · Sandbox");
     renderOrder();
     resetDemo();
     byId("dashboard").hidden = false;
@@ -95,7 +102,9 @@ async function loadDemo() {
 }
 
 function renderOrder() {
-  const { order } = demo;
+  const state = currentState();
+  const order = state?.order ?? demo.order;
+  const examples = state?.examples ?? demo.examples;
   const options = demo.merchants.map(merchant => {
     const option = document.createElement("option");
     option.value = merchant.id;
@@ -103,6 +112,7 @@ function renderOrder() {
     return option;
   });
   merchantSelect.replaceChildren(...options);
+  if (state) merchantSelect.value = state.id;
   renderMerchantMenu();
 
   write("item", order.ordered_item);
@@ -111,7 +121,7 @@ function renderOrder() {
   write("price", order.price);
   write("preview-heading", "Preview for order #" + order.number);
 
-  const rows = demo.examples.map(example => {
+  const rows = examples.map(example => {
     const row = byId("example-row").content.firstElementChild.cloneNode(true);
     row.querySelector(".example-text").textContent = example.message;
     row.querySelector(".example-offer span:last-child").textContent = example.offer;
@@ -142,6 +152,7 @@ function resetDemo(announce = false) {
   merchantSelect.value = activeMerchantId;
   syncMerchantPicker();
   const state = currentState();
+  renderOrder();
   message.value = state.message;
   enforceAmount.value = state.enforceAmount;
   renderResults();
@@ -156,6 +167,7 @@ function selectMerchant(nextId) {
   activeMerchantId = nextId;
   const state = currentState();
   merchantSelect.value = nextId;
+  renderOrder();
   syncMerchantPicker();
   message.value = state.message;
   enforceAmount.value = state.enforceAmount;
@@ -175,7 +187,7 @@ function showDecision(element, decision) {
 function renderComparison() {
   const state = currentState();
   if (!state) return;
-  const example = demo.examples[0];
+  const example = state.examples[0];
   const edited = state.message !== example.message;
   const showExample = !edited && !state.liveAttempted;
   const decision = showExample ? state.active.decisions[0]
@@ -199,7 +211,9 @@ function renderComparison() {
   byId("agent-explanation").hidden = !state.liveResult;
   const escalation = state.liveResult?.agent_escalates ? "Agent recommends review. " : "";
   write("agent-explanation", escalation + (state.liveResult?.agent_explanation ?? ""));
-  showDecision(byId("decision"), decision);
+  const reference = !decision ? state.active.decisions[0] : null;
+  showDecision(byId("decision"), decision ?? reference);
+  write("decision-heading", reference ? "Trusted order rule result" : "Rewind authorizes");
 
   let reason;
   if (decision) {
@@ -213,9 +227,10 @@ function renderComparison() {
   else if (messageLength > maxMessageChars) reason = "Use no more than 1,200 characters.";
   else reason = "Check live to evaluate this customer message.";
 
+  if (reference) reason = "Reference only · " + reference.explanation + ". Edited claim not authorized. " + reason;
   const line = byId("policy-line");
   line.textContent = reason;
-  line.toggleAttribute("data-review", isReview(decision));
+  line.toggleAttribute("data-review", isReview(decision ?? reference));
   line.toggleAttribute("data-error", !!state.liveError && !decision);
 }
 
@@ -433,7 +448,7 @@ function renderWording() {
     : "Three independent examples · Simulated offers");
   write("wording-offer-header", "Example offer");
   write("wording-decision-header", "Rewind decision");
-  demo.examples.forEach((example, index) => {
+  state.examples.forEach((example, index) => {
     const row = rows[index];
     const decision = state.active.decisions[index];
     row.querySelector(".example-text").textContent = example.message;
@@ -481,19 +496,56 @@ function renderShadowInspector(state) {
   authEl.toggleAttribute("data-review", isReview(item.decision));
   write("inspector-explanation", item.decision.explanation);
   write("inspector-delta", item.discrepancy_summary);
+  write("inspector-trace", JSON.stringify(item.trace, null, 2));
   inspector.hidden = false;
 }
+
+function renderProjection(state = currentState()) {
+  if (!state?.shadow) return;
+  const volume = Number(byId("projection-volume").value);
+  const n = BigInt(state.shadow.total_cases);
+  const project = amount => Number((BigInt(amount) * BigInt(volume) * 2n + n) / (2n * n));
+  write("shadow-projection", volume.toLocaleString("en-US") +
+    " hypothetical decisions/month · " + formatBrowserCents(project(state.shadow.overpayment_cents)) +
+    " excess cash proposals · " + project(state.shadow.underpayment_count).toLocaleString("en-US") +
+    " underpayment cases. Assumes this synthetic mix repeats uniformly; not measured loss.");
+}
+byId("projection-volume").addEventListener("change", () => renderProjection());
 
 function renderShadow() {
   const state = currentState();
   if (!state?.shadow) return;
   const shadow = state.shadow;
-  write("shadow-subtitle", `Read-only replay · ${state.name} · Simulated fixture data`);
+  write("shadow-subtitle", `Read-only fixture replay · ${state.name}`);
   write("shadow-mismatches", `${shadow.mismatch_count} of ${shadow.total_cases}`);
   write("shadow-overpayments", `${shadow.overpayment_count} · ${shadow.overpayment_total}`);
   write("shadow-underpayments", `${shadow.underpayment_count} · ${shadow.underpayment_total}`);
   write("shadow-review-mismatches", String(shadow.review_mismatch_count));
   write("copy-shadow", "Copy simulated report");
+  const suite = state.ruleSuite;
+  if (suite) {
+    renderProjection(state);
+    const diff = state.shadowDiff;
+    write("shadow-diff", diff ? "v" + diff.before_version + " → v" + diff.after_version +
+      " · " + diff.changed_count + "/" + diff.cases.length + " outcomes changed · cash exposure " +
+      formatBrowserCents(diff.before_cash_cents) + " → " + formatBrowserCents(diff.after_cash_cents) +
+      " · review " + diff.before_review + " → " + diff.after_review : "");
+    write("rule-diff", "Policy v" + suite.previous_version + " → v" + suite.policy_version +
+      " · " + suite.changed_count + "/" + suite.cases.length + " outcomes changed · cash exposure " +
+      formatBrowserCents(suite.before_cash_cents) + " → " + formatBrowserCents(suite.after_cash_cents) +
+      " · review " + suite.before_review + " → " + suite.after_review);
+    byId("rule-cases").replaceChildren(...suite.cases.map(row => {
+      const block = document.createElement("article"); block.className = "rule-case";
+      const title = document.createElement("h4"); title.textContent = row.title;
+      const amounts = document.createElement("p"); amounts.textContent =
+        row.before.label + " → " + row.decision.label + " · " + row.decision.reason;
+      const facts = document.createElement("p"); facts.textContent =
+        "Net item " + row.order.price + " · prior refunds " + formatBrowserCents(row.order.prior_refunds_cents) +
+        " · 30-day refunds " + row.order.refunds_30d + " · " + row.decision.explanation;
+      const receipt = document.createElement("code"); receipt.textContent = shortDigest(row.decision_sha256);
+      block.append(title, amounts, facts, receipt); return block;
+    }));
+  }
 
   const rows = shadow.cases.map(item => {
     const row = byId("shadow-row").content.firstElementChild.cloneNode(true);
@@ -534,8 +586,8 @@ function renderIntegration() {
   const review = isReview(decision);
   outcomeEl.toggleAttribute("data-review", review);
   outcomeEl.textContent = review
-    ? `Order #${demo.order.number}: agent proposes ${demo.examples[0].offer} → Needs review (simulated_payment blocked)`
-    : `Order #${demo.order.number}: agent proposes ${demo.examples[0].offer} → Authorizes ${decision.label} (simulated_payment runs)`;
+    ? `Order #${state.order.number}: agent proposes ${state.examples[0].offer} → Needs review (simulated_payment blocked)`
+    : `Order #${state.order.number}: agent proposes ${state.examples[0].offer} → Authorizes ${decision.label} (simulated_payment runs)`;
   write("integration-code", state.active.integration_example ?? "");
 }
 
@@ -565,7 +617,7 @@ async function copyIntegrationCode() {
     helper.style.opacity = "0";
     document.body.appendChild(helper);
     helper.select();
-    copied = document.execCommand("copy");
+    try { copied = document.execCommand("copy"); } catch { /* manual copy below */ }
     helper.remove();
   }
   if (copied) {
@@ -575,7 +627,8 @@ async function copyIntegrationCode() {
     write("announcement", "Python integration example copied to clipboard.");
     copyTimer = setTimeout(resetCopyButton, 2000);
   } else {
-    write("announcement", "Could not copy the code snippet automatically.");
+    showManualCopy(code);
+    write("announcement", "Select the code in the copy dialog.");
   }
 }
 
@@ -592,9 +645,14 @@ function renderEnforcement() {
   const state = currentState();
   if (!state || !demo) return;
   write("enforcement-subtitle",
-    `Simulated execution boundary · ${state.name} · Active policy v${state.active.policy.version} · No real payments`);
-  write("enforce-context-pill",
-    `Order #${demo.order.number} · ${demo.order.price} wrong item · Simulated`);
+    `SDK boundary · ${state.name} · Active policy v${state.active.policy.version}`);
+  const scenario = state.ruleSuite?.cases.find(row => row.id === state.enforceScenario);
+  const selection = byId("enforce-scenario");
+  selection.replaceChildren(new Option("Verified wrong item", "hero"), ...(state.ruleSuite?.cases ?? []).map(row => new Option(row.title, row.id)));
+  selection.value = state.enforceScenario;
+  write("enforce-context-pill", scenario ?
+    `Order #${scenario.order.number} · ${scenario.order.price} · ${scenario.issue.kind.replaceAll("_", " ")}` :
+    `Order #${state.order.number} · ${state.order.price} wrong item · Simulated`);
   const currentInput = state.enforceAmount.trim();
   for (const button of document.querySelectorAll(".preset-button")) {
     button.setAttribute("aria-pressed", String(button.dataset.preset === currentInput));
@@ -606,6 +664,7 @@ function renderEnforcement() {
   const errEl = byId("enforce-error");
   errEl.textContent = state.enforceError;
   errEl.hidden = !state.enforceError;
+  enforceAmount.toggleAttribute("aria-invalid", !!state.enforceError);
 
   const outcomeEl = byId("enforce-outcome");
   if (!state.enforceResult) {
@@ -633,8 +692,19 @@ function renderEnforcement() {
 
   outcomeEl.setAttribute("data-kind", state.enforceResult.outcome_kind);
   write("enforce-outcome-label", state.enforceResult.outcome_label);
-  write("enforce-outcome-detail", state.enforceResult.outcome_detail + " All payouts are simulated.");
+  write("enforce-outcome-detail", state.enforceResult.outcome_detail + " Sandbox. " +
+    "Reason: " + withRewind.decision.reason + " · execution " + state.enforceResult.execution_id +
+    " · " + shortDigest(state.enforceResult.decision_sha256));
   byId("enforce-duplicate-note").hidden = !state.enforceResult.duplicate_prevented;
+  write("enforce-json", JSON.stringify({
+    status: isReview(withRewind.decision) ? "BLOCKED_FOR_REVIEW" : "AUTHORIZED",
+    instrument: withRewind.decision.instrument,
+    authorized_cents: withRewind.decision.authorized_cents,
+    payment_executed: withRewind.payment_executed,
+    reason_code: withRewind.decision.reason,
+    idempotency_key: state.enforceResult.execution_id,
+    decision_hash: state.enforceResult.decision_sha256,
+  }, null, 2));
   outcomeEl.hidden = false;
 }
 
@@ -642,6 +712,12 @@ async function runEnforcement() {
   const targetState = currentState();
   if (!targetState || targetState.enforceRequest) return;
   if (!targetState.enforceExecutionId) targetState.enforceExecutionId = nextExecutionId(targetState.id);
+  if (targetState.enforceAmount.trim() && !/^(?:[0-9]+(?:\.[0-9]{1,2})?|\.[0-9]{1,2})$/.test(targetState.enforceAmount.trim())) {
+    targetState.enforceResult = null;
+    targetState.enforceError = "Enter a nonnegative USD amount with at most two decimals; no payment was executed.";
+    renderEnforcement();
+    return;
+  }
   const request = new AbortController();
   targetState.enforceRequest = request;
   targetState.enforceError = "";
@@ -651,6 +727,7 @@ async function runEnforcement() {
       merchant_id: targetState.id,
       active: targetState.active.policy,
       proposed_amount: targetState.enforceAmount.trim(),
+      scenario_id: targetState.enforceScenario,
       execution_id: targetState.enforceExecutionId,
     }, request.signal);
     const result = await response.json();
@@ -706,7 +783,7 @@ function renderEvidence() {
   const rule = state.active.policy;
   const order = evidence.facts.order;
   write("evidence-merchant", `${state.name} · Policy v${rule.version} · Fixed examples`);
-  write("evidence-facts", `Order #${order.number} · ${demo.order.price} paid · Wrong item verified`);
+  write("evidence-facts", `Order #${order.number} · ${state.order.price} paid · Wrong item verified`);
   write("evidence-facts-id", shortDigest(evidence.facts_sha256));
   write("evidence-rule", `${rule.refund_percentage}% refund · Review items above $${rule.review_above}`);
   write("evidence-policy-id", shortDigest(evidence.policy_sha256));
@@ -718,6 +795,7 @@ function renderEvidence() {
   note.toggleAttribute("data-review", evidence.distinct_decisions !== 1 || isReview(first));
   note.textContent = `${evidence.cases.length} independently evaluated examples · ${evidence.distinct_decisions} decision ${evidence.distinct_decisions === 1 ? "identity" : "identities"} · ${evidence.model_calls} model calls · ${evidence.payment_calls} payment calls`;
   byId("copy-evidence").textContent = "Copy JSON receipt";
+  note.textContent += state.active.evidence_replayed ? " · Receipt replay verified" : " · Receipt replay not verified";
   const transition = state.active.transition;
   evidenceDialog.toggleAttribute("data-transition", !!transition);
   byId("evidence-transition").hidden = !transition;
@@ -767,7 +845,26 @@ async function copyShadowReport() {
     read_only: true,
     payment_calls: 0,
     ...state.shadow,
+    merchant_rule_scenarios: state.ruleSuite,
+    projection: state.projection,
   }, "copy-shadow", "Simulated Shadow Mode report");
+}
+
+function showManualCopy(content) {
+  const host = document.querySelector("dialog[open]") ?? document.body;
+  host.querySelector(".manual-copy")?.remove();
+  const panel = document.createElement("div");
+  panel.className = "manual-copy";
+  const label = document.createElement("p");
+  label.textContent = "Automatic clipboard access unavailable. Select and copy this text.";
+  const field = document.createElement("textarea");
+  field.readOnly = true;
+  field.rows = 8;
+  field.value = content;
+  const close = document.createElement("button");
+  close.type = "button"; close.className = "button"; close.textContent = "Close";
+  close.addEventListener("click", () => panel.remove());
+  panel.append(label, field, close); host.appendChild(panel); field.focus(); field.select();
 }
 
 async function copyJson(payload, button, description) {
@@ -785,10 +882,11 @@ async function copyJson(payload, button, description) {
     const openDialog = document.querySelector("dialog[open]");
     (openDialog || document.body).appendChild(helper);
     helper.select();
-    copied = document.execCommand("copy");
+    try { copied = document.execCommand("copy"); } catch { /* manual copy below */ }
     helper.remove();
   }
-  write(button, copied ? "Copied" : "Copy unavailable");
+  if (!copied) showManualCopy(json);
+  write(button, copied ? "Copied" : "Select to copy");
   write("announcement", copied ? description + " copied." : "Could not copy data automatically.");
 }
 
@@ -907,6 +1005,7 @@ function showFields(errors = {}) {
 }
 
 function showDraft(result) {
+  write("policy-yaml", result?.policy_yaml ?? "Awaiting valid draft.");
   write("refund-term", result?.terms[0] ?? "Enter valid policy values to preview the draft.");
   write("review-term", result?.terms[1] ?? "");
   showDecision(byId("draft-amount"), result?.decisions[0]);
@@ -949,8 +1048,14 @@ function schedulePreview() {
   stopRequest();
   preview = null;
   apply.disabled = true;
-  showFields();
+  const values = formValues(), errors = {};
+  if (!/^[0-9]{1,3}$/.test(values.refund_percentage) || Number(values.refund_percentage) > 100)
+    errors.refund_percentage = "Enter a whole number from 0 to 100.";
+  if (!/^(?:[0-9]+(?:\.[0-9]{1,2})?|\.[0-9]{1,2})$/.test(values.review_above))
+    errors.review_above = "Enter a nonnegative amount with up to two decimal places.";
+  showFields(errors);
   byId("draft-error").hidden = true;
+  if (Object.keys(errors).length) { showDraft(null); return; }
   previewTimer = setTimeout(() => evaluateDraft(false), 120);
 }
 
@@ -990,6 +1095,9 @@ async function evaluateDraft(commit) {
       }
       targetState.active = result;
       targetState.shadow = result.shadow ?? targetState.shadow;
+      targetState.ruleSuite = result.rule_suite ?? targetState.ruleSuite;
+      targetState.projection = result.projection ?? targetState.projection;
+      targetState.shadowDiff = result.shadow_diff ?? targetState.shadowDiff;
       clearEnforcement(targetState);
       if (currentState() === targetState) {
         renderResults();
@@ -1007,7 +1115,11 @@ async function evaluateDraft(commit) {
       ? "Could not reach the local server. Try again when it is running."
       : "Could not check the policy. Try again or reset the demo.");
     byId("draft-error").hidden = false;
-    if (!commit) showDraft(null);
+    if (!commit) {
+      showDraft(null);
+      write("refund-term", "Input valid · awaiting server preview.");
+      write("draft-reason", "No draft authorization or policy change committed.");
+    }
   } finally {
     if (pending === controller) {
       pending = null;
@@ -1018,6 +1130,12 @@ async function evaluateDraft(commit) {
   }
 }
 
+byId("enforce-scenario").addEventListener("change", event => {
+  const state = currentState();
+  state.enforceScenario = event.target.value;
+  clearEnforcement(state);
+  renderEnforcement();
+});
 byId("open-evidence").addEventListener("click", () => {
   renderEvidence();
   evidenceDialog.showModal();

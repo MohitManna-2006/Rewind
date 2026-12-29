@@ -210,4 +210,4 @@ class MerchantProfileTests(unittest.TestCase):
             else:
                 self.assertTrue(0 <= res1.decision.authorized_cents <= price)
                 self.assertLessEqual(price, policy.review_above_cents)
-                self.assertEqual(paid, [res1.decision.authorized_cents])
+                self.assertEqual(paid, [res1.decision.authorized_cents] if res1.decision.instrument == "cash_refund" and res1.decision.authorized_cents else [])

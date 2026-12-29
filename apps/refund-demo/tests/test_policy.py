@@ -75,7 +75,7 @@ class RefundPolicyTests(unittest.TestCase):
         self.assert_review(result, "unsupported_issue")
 
     def test_invalid_percentage(self):
-        for value in [0, -1, 101, "60", 60.0, 60.5, True]:
+        for value in [-1, 101, "60", 60.0, 60.5, True]:
             with self.subTest(value=value), self.assertRaises(ValueError):
                 MerchantPolicy(value, 2500, 1)
 

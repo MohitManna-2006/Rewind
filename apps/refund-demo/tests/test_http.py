@@ -266,7 +266,7 @@ class EnforcementHTTPTests(unittest.TestCase):
                 self.assertEqual(status, 422)
 
         status, _ = self.post("/api/policy", {
-            "active": v1, "draft": {"refund_percentage": "0", "review_above": "25.00"},
+            "active": v1, "draft": {"refund_percentage": "-1", "review_above": "25.00"},
         })
         self.assertEqual(status, 422)
 

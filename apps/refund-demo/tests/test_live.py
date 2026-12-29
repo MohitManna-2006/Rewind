@@ -493,10 +493,10 @@ class LiveHTTPTests(unittest.TestCase):
 
     def test_live_and_consistency_send_selected_merchant_name_and_enforce_policy(self):
         cases = [
-            ("mealkit-co", "MealKit Co.", {"refund_percentage": "60", "review_above": "20.00", "version": 1}, 600),
-            ("retail-co", "Retail Co.", {"refund_percentage": "80", "review_above": "50.00", "version": 1}, 800),
+            ("mealkit-co", "MealKit Co.", {"refund_percentage": "60", "review_above": "20.00", "version": 1}, 600, "Ordered vegetarian meal kit, received chicken."),
+            ("retail-co", "Retail Co.", {"refund_percentage": "80", "review_above": "50.00", "version": 1}, 800, "Ordered USB-C earphones, received Lightning."),
         ]
-        for mid, mname, policy, expected_cents in cases:
+        for mid, mname, policy, expected_cents, complaint in cases:
             with self.subTest(merchant=mid), patch.object(
                 self.agent,
                 "request",
@@ -504,7 +504,7 @@ class LiveHTTPTests(unittest.TestCase):
                     json.loads(json.loads(body)["input"])["customer_message"], amount=1000
                 ),
             ) as provider:
-                status, live = self.live(POLITE, active=policy, merchant_id=mid)
+                status, live = self.live(complaint, active=policy, merchant_id=mid)
                 self.assertEqual(status, 200)
                 self.assertEqual(live["merchant_id"], mid)
                 self.assertEqual(live["decision"]["authorized_cents"], expected_cents)

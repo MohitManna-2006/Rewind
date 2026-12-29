@@ -215,7 +215,8 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
     assert.equal(await text("offer"), "$4.00");
     assert.equal(await text("offer-label"), "Example offer");
     await fill("message", polite);
-    assert.equal(await text("decision"), "—");
+    assert.equal(await text("decision-heading"), "Trusted order rule result");
+    assert.match(await text("policy-line"), /Edited claim not authorized/);
     await click("#check-live");
     await waitText("decision", "$10.00");
     assert.equal(await text("offer"), "$10.00");
@@ -269,9 +270,10 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
     assert.equal(await evaluate("document.getElementById('check-live').disabled"), true);
     await fill("message", "Mock timeout. " + polite);
     await click("#check-live");
-    await waitText("policy-line", "The live check timed out. Try again.");
+    await until(async () => (await text("policy-line")).includes("The live check timed out. Try again."), "timeout error");
     assert.equal(await text("offer"), "—");
-    assert.equal(await text("decision"), "—");
+    assert.equal(await text("decision-heading"), "Trusted order rule result");
+    assert.match(await text("policy-line"), /Edited claim not authorized/);
     assert.equal(await text("summary-text"), "3 of 3 authorize $10.00");
 
     await viewport(390, 844, true);
@@ -471,6 +473,8 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   await keypress("Tab", 9);
   assert.equal(await evaluate("document.activeElement.id"), "threshold");
   await keypress("Tab", 9);
+  assert.equal(await evaluate("document.activeElement.tagName"), "SUMMARY");
+  await keypress("Tab", 9);
   assert.equal(await evaluate("document.activeElement.id"), "cancel");
   assert.equal(await evaluate("document.getElementById('apply').disabled"), true);
   await fill("percentage", "60");
@@ -488,7 +492,7 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
 
   await click("#edit");
   await fill("percentage", "1000");
-  await waitText("percentage-error", "Enter a whole number from 1 to 100.");
+  await waitText("percentage-error", "Enter a whole number from 0 to 100.");
   assert.equal(await evaluate("document.getElementById('percentage').value"), "1000");
   await fill("threshold", "-8");
   await waitText("threshold-error", "Enter a nonnegative amount with up to two decimal places.");
@@ -567,7 +571,8 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
 
   await fill("message", "An edited customer complaint.");
   assert.equal(await text("offer"), "—");
-  assert.equal(await text("decision"), "—");
+  assert.equal(await text("decision-heading"), "Trusted order rule result");
+    assert.match(await text("policy-line"), /Edited claim not authorized/);
   assert.equal(await text("summary-text"), "3 of 3 authorize $7.30");
   await click("#reset");
   await assertResults("$10.00", 1, "3 of 3 authorize $10.00");
@@ -631,6 +636,7 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   await viewport(1280, 720);
   await selectMerchant("mealkit-co");
   await assertResults("$6.00", 1, "3 of 3 authorize $6.00");
+  assert.equal(await text("item"), "Vegetarian meal kit");
   assert.equal(await text("integration-policy-pill"), "Policy v1 · 60% · Review > $20.00");
   assert.equal(await text("shadow-overpayments"), "2 · $14.80");
   await click("#run-enforce");
@@ -644,6 +650,7 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
 
   await selectMerchant("retail-co");
   await assertResults("$8.00", 1, "3 of 3 authorize $8.00");
+  assert.equal(await text("item"), "USB-C earphones");
   assert.equal(await text("integration-policy-pill"), "Policy v1 · 80% · Review > $50.00");
   await click("#edit");
   assert.equal(await text("draft-merchant"), "Retail Co.");
