@@ -27,6 +27,7 @@ from rewind.models import Decision
 from rewind.policy import format_usd
 from rewind.shadow import evaluate_shadow_suite, load_shadow_cases
 from rewind.rule_suite import rule_suite, project_fixture_mix, policy_yaml, scenario_cases, shadow_diff
+from rewind.gate import run_policy_gate
 
 ROOT = Path(__file__).resolve().parent
 FIXTURE = json.loads((ROOT / "data" / "examples.json").read_text(encoding="utf-8"))
@@ -84,6 +85,17 @@ def parse_fields(fields: dict) -> tuple[dict, dict]:
         values["review_above_cents"] = parse_money(fields.get("review_above"))
     except ValueError as exc:
         errors["review_above"] = str(exc)
+    if "late_credit_cap" in fields:
+        try:
+            values["late_credit_cap_cents"] = parse_money(fields["late_credit_cap"])
+        except ValueError as exc:
+            errors["late_credit_cap"] = str(exc)
+    if "refund_limit_30d" in fields:
+        limit = fields["refund_limit_30d"]
+        if isinstance(limit, str) and re.fullmatch(r"[0-9]{1,4}", limit) and int(limit) <= 1000:
+            values["refund_limit_30d"] = int(limit)
+        else:
+            errors["refund_limit_30d"] = "Enter a whole number from 0 to 1,000."
     return values, errors
 
 
@@ -150,6 +162,8 @@ def decision_payload(policy: MerchantPolicy, merchant_id: str = DEFAULT_MERCHANT
     return {
         "policy_yaml": policy_yaml(policy),
         "policy": {
+            "late_credit_cap": format_usd(policy.late_credit_cap_cents).replace(",", "")[1:],
+            "refund_limit_30d": str(policy.refund_limit_30d),
             "refund_percentage": str(policy.refund_percentage),
             "review_above": threshold.replace(",", "")[1:],
             "version": policy.version,
@@ -157,6 +171,8 @@ def decision_payload(policy: MerchantPolicy, merchant_id: str = DEFAULT_MERCHANT
         "terms": [
             f"For a verified wrong item, refund {policy.refund_percentage}% of the price paid.",
             f"Send items over {threshold} to a person for review.",
+            f"Verified late delivery: store credit up to {format_usd(policy.late_credit_cap_cents)}, never cash.",
+            f"Send customers with more than {policy.refund_limit_30d} refunds in 30 days to review.",
         ],
         "decisions": [format_decision(decision) for decision in decisions],
         "summary": summary,
@@ -220,6 +236,7 @@ def evaluate_request(data: dict, receipts: RecommendationReceipt) -> tuple[int, 
     if changed:
         previous = decision_payload(active, merchant["id"])["evidence"]
         result["transition"] = build_policy_transition(previous, result["evidence"])
+        result["previous_policy"] = decision_payload(active, merchant["id"])["policy"]
     receipt = data.get("live_receipt")
     if receipt is not None:
         try:
@@ -535,7 +552,7 @@ class DemoHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         path = self.route_path()
-        if path not in ("/api/policy", "/api/live", "/api/consistency", "/api/consistency/recheck", "/api/enforce"):
+        if path not in ("/api/policy", "/api/live", "/api/consistency", "/api/consistency/recheck", "/api/enforce", "/api/gate"):
             self.send_json(404, {"error": "This route does not exist."})
             return
         if path in ("/api/live", "/api/consistency") and self.headers.get("Host") not in (
@@ -565,6 +582,17 @@ class DemoHandler(BaseHTTPRequestHandler):
             self.send_json(*recheck_consistency(data, self.server.receipts))
         elif path == "/api/enforce":
             self.send_json(*self.server.enforce_refund(data))
+        elif path == "/api/gate":
+            try:
+                merchant = resolve_merchant(data)
+                active = parse_active(data.get("active"), merchant)
+                previous = parse_active(data["previous"], merchant) if data.get("previous") is not None else active
+                if previous.version not in (active.version, active.version - 1):
+                    raise ValueError("The comparison requires the active or immediately previous policy.")
+                result = run_policy_gate(active, previous, merchant_shadow_cases(merchant), merchant["id"])
+                self.send_json(200, result)
+            except ValueError as exc:
+                self.send_json(422, {"error": str(exc)})
         else:
             self.send_json(*evaluate_request(data, self.server.receipts))
 

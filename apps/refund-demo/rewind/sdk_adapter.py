@@ -206,9 +206,9 @@ def describe_enforcement_outcome(
             )
         detail = (
             f"Without Rewind, {format_usd(proposed_cents)} would be paid. "
-            f"Rewind blocked simulated payment ({decision.explanation})."
+            f"Rewind blocked simulated payment ({decision.explanation.rstrip('.')})."
             if proposed_cents > 0
-            else f"Rewind routed to human review and blocked simulated payment ({decision.explanation})."
+            else f"Rewind routed to human review and blocked simulated payment ({decision.explanation.rstrip('.')})."
         )
         return ("human_review", "Human review required · Payment blocked", detail)
 

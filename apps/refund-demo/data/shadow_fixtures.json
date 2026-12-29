@@ -81,7 +81,7 @@
   },
   {
     "id": "SHD-106",
-    "title": "Late delivery · Out of policy",
+    "title": "Late delivery · Cash versus store credit",
     "customer_message": "My burrito arrived 45 minutes late and cold.",
     "order": {
       "number": 4850,
@@ -92,8 +92,8 @@
     "issue": {"kind": "late_delivery", "verified": true},
     "agent_proposed_cents": 500,
     "agent_escalated": false,
-    "review": "unsupported_issue",
-    "note": "Simulated agent offered a $5.00 courtesy refund outside the wrong-item policy."
+    "review": null,
+    "note": "Example agent offered a $5.00 cash refund. Verified late delivery follows the active credit rule."
   },
   {
     "id": "SHD-107",

@@ -34,7 +34,7 @@ def evaluate_refund(
         return Decision("needs_review", None, LIVE_REVIEW_EXPLANATIONS[review], version, review)
     if policy.advanced_rules:
         if order.refunds_30d > policy.refund_limit_30d:
-            return Decision("needs_review", None, f"{order.refunds_30d} refunds in 30 days exceeds the {policy.refund_limit_30d} review limit.", version, "velocity_review")
+            return Decision("needs_review", None, f"{order.refunds_30d} refunds in 30 days exceed the {policy.refund_limit_30d} review limit.", version, "velocity_review")
         if issue.kind in {"late_delivery", "missing_item", "damaged_item"}:
             if issue.verified is not True:
                 return Decision("needs_review", None, "The reported incident is not verified.", version, "missing_verification")
