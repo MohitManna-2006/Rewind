@@ -1,0 +1,39 @@
+{
+  "schema": "rewind.history-qa-contract.v1",
+  "description": "Default configurable black-box HTTP API contract based on main apps/refund-demo/run.py and documented customer-history assumptions.",
+  "routes": {
+    "demo": "/api/demo",
+    "policy": "/api/policy",
+    "live": "/api/live",
+    "enforce": "/api/enforce",
+    "history": "/api/history",
+    "reset": "/api/reset"
+  },
+  "launch": {
+    "entrypoint": "run.py",
+    "port_flag": "--port",
+    "state_dir_env": "REWIND_HISTORY_DIR",
+    "db_path_env": "REWIND_HISTORY_DB",
+    "env": {
+      "GROQ_API_KEY": "",
+      "PYTHONUNBUFFERED": "1"
+    }
+  },
+  "default_merchant": "demo-kitchen",
+  "secondary_merchant": "mealkit-co",
+  "default_policy": {
+    "refund_percentage": "100",
+    "review_above": "25.00",
+    "late_credit_cap": "5.00",
+    "refund_limit_30d": "3",
+    "version": 1
+  },
+  "assumptions": {
+    "order_balance_scope": "(merchant_id, order_number)",
+    "wrong_item_entitlement": "current rounded percentage of net item price, less settled and pending refunds for the verified issue",
+    "velocity_scope": "(merchant_id, customer_id, 30d)",
+    "recommendations_count_as_settled": false,
+    "failed_or_canceled_reservations_release_balance": true,
+    "reset_scope": "designated_demo_data_only"
+  }
+}

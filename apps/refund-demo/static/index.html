@@ -117,6 +117,38 @@
         </div>
       </section>
 
+      <section class="panel customer-history" id="customer-history" aria-labelledby="history-heading">
+        <div class="history-header">
+          <div>
+            <h2 id="history-heading">Customer history</h2>
+            <p id="history-merchant"></p>
+          </div>
+          <div class="history-picker">
+            <label for="history-scenario">History scenario</label>
+            <select id="history-scenario">
+              <option value="none">No prior refund</option>
+              <option value="partial">Partial refund</option>
+              <option value="full">Fully refunded</option>
+              <option value="recent">Recent refunds</option>
+            </select>
+          </div>
+        </div>
+        <p id="history-error" class="alert" role="alert" hidden></p>
+        <p id="history-loading" role="status" hidden>Loading customer history…</p>
+        <div id="history-content" hidden>
+          <p class="history-identity" id="history-identity"></p>
+          <ul class="history-events" id="history-events" aria-label="Verified refund events"></ul>
+          <p class="history-empty" id="history-empty">No prior refund events.</p>
+          <div class="history-footer">
+            <p><span id="history-balance-label">Remaining refund entitlement</span> <strong class="number" id="history-balance"></strong></p>
+            <details>
+              <summary>Decision evidence</summary>
+              <p id="history-evidence"></p>
+            </details>
+          </div>
+        </div>
+      </section>
+
       <section class="panel wording" aria-labelledby="wording-heading">
         <div class="wording-heading">
           <div>
@@ -445,7 +477,7 @@
         <div class="fields">
           <div class="field">
             <label for="percentage">Refund percentage</label>
-            <p id="percentage-help">Share of the item price · 0–100%</p>
+            <p id="percentage-help">Maximum total share of the net item price · 0–100%</p>
             <div class="input-box">
               <input id="percentage" type="text" inputmode="numeric" autocomplete="off" aria-describedby="percentage-help percentage-error" autofocus>
               <span aria-hidden="true">%</span>

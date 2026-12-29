@@ -75,6 +75,12 @@
     "expected": ["authorized", 1025, "cash_refund"]
   },
   {
+    "case_id": "wrong-item-partial-settlement-uses-entitlement", "group": "prior-refunds",
+    "order": {"net_paid_cents": 1000, "prior_refunds_cents": 400},
+    "policy": {"refund_percentage": 60},
+    "expected": ["authorized", 200, "cash_refund"]
+  },
+  {
     "case_id": "wrong-item-prior-refunds-exhaust-balance", "group": "prior-refunds",
     "order": {"net_paid_cents": 1000, "prior_refunds_cents": 1000},
     "expected": ["authorized", 0, "cash_refund"]

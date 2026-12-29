@@ -4,7 +4,7 @@ from dataclasses import replace
 from decimal import Decimal, ROUND_HALF_UP
 
 from rewind import AgentProposal, MerchantPolicy, TrustedOrder, VerifiedIssue, evaluate_refund
-from rewind.evidence import (build_policy_evidence, build_policy_transition, canonical_sha256,
+from rewind.evidence import (LEGACY_SCHEMA, build_policy_evidence, build_policy_transition, canonical_sha256,
                              replay_policy_evidence, verify_policy_evidence, verify_policy_transition)
 
 
@@ -62,6 +62,18 @@ class DecisionEvidenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_policy_evidence(merchant_id="demo-kitchen", order=self.order, issue=self.issue,
                                   policy=self.policy, decisions=[first], offers=[])
+
+    def test_legacy_receipt_replays_without_changing_current_entitlement(self):
+        order = replace(self.order, prior_refunds_cents=400)
+        policy = MerchantPolicy(60, 2500, 1)
+        proposal = AgentProposal(1000)
+        current = evaluate_refund(order, self.issue, policy, proposal)
+        self.assertEqual(current.authorized_cents, 200)
+        old = replace(current, authorized_cents=600, explanation="60% of the $10.00 item price")
+        args = dict(merchant_id="demo-kitchen", order=order, issue=self.issue, policy=policy, offers=[1000])
+        self.assertTrue(verify_policy_evidence(build_policy_evidence(**args, decisions=[old], schema=LEGACY_SCHEMA)))
+        self.assertFalse(verify_policy_evidence(build_policy_evidence(**args, decisions=[old])))
+        self.assertTrue(verify_policy_evidence(build_policy_evidence(**args, decisions=[current])))
 
     def test_transition_is_exact_replay_of_both_policy_versions(self):
         old = self.receipt()

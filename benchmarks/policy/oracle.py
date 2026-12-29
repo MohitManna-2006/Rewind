@@ -39,13 +39,15 @@ def expected_action(case):
 
     allocated = order["item_tax_cents"] + order["merchant_fault_fee_cents"]
     paid = order["net_paid_cents"]
-    available = max(0, (paid if paid is not None else price + allocated) - order["prior_refunds_cents"])
+    committed = order["prior_refunds_cents"] + order.get("pending_refunds_cents", 0)
+    available = max(0, (paid if paid is not None else price + allocated) - committed)
     if kind == "late_delivery":
         credit = min(price, available, policy["late_credit_cap_cents"])
         return Action("authorized", credit, "store_credit")
     if kind == WRONG_ITEM:
         percentage = Decimal(policy["refund_percentage"]).scaleb(-2)
         gross = int((Decimal(price) * percentage).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+        return Action("authorized", min(available, max(0, gross - committed)), "cash_refund")
     else:
         gross = price + allocated * int(issue["merchant_fault"] is True)
     return Action("authorized", min(gross, available), "cash_refund")

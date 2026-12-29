@@ -9,9 +9,10 @@ import json
 from dataclasses import asdict
 
 from .models import AgentProposal, Decision, MerchantPolicy, TrustedOrder, VerifiedIssue
-from .policy import evaluate_refund
+from .policy import _wrong_item_decision, evaluate_refund
 
-SCHEMA = "rewind.policy-evidence.v1"
+SCHEMA = "rewind.policy-evidence.v2"
+LEGACY_SCHEMA = "rewind.policy-evidence.v1"
 
 
 def canonical_sha256(value: object) -> str:
@@ -22,7 +23,7 @@ def canonical_sha256(value: object) -> str:
 
 def build_policy_evidence(
     *, merchant_id: str, order: TrustedOrder, issue: VerifiedIssue,
-    policy: MerchantPolicy, decisions: list[Decision], offers: list[int | None],
+    policy: MerchantPolicy, decisions: list[Decision], offers: list[int | None], schema: str = SCHEMA,
 ) -> dict:
     """Bind each actual decision to the same trusted inputs, excluding offers.
 
@@ -31,7 +32,10 @@ def build_policy_evidence(
     """
     if len(decisions) != len(offers) or not decisions:
         raise ValueError("Evidence requires a decision for each example offer.")
-    facts = {"order": asdict(order), "issue": asdict(issue)}
+    order_facts = asdict(order)
+    if not order.pending_refunds_cents:
+        order_facts.pop("pending_refunds_cents")
+    facts = {"order": order_facts, "issue": asdict(issue)}
     rules = {"merchant_id": merchant_id, **asdict(policy)}
     facts_sha = canonical_sha256(facts)
     policy_sha = canonical_sha256(rules)
@@ -39,13 +43,13 @@ def build_policy_evidence(
     for index, (offer, decision) in enumerate(zip(offers, decisions), start=1):
         outcome = asdict(decision)
         decision_sha = canonical_sha256({
-            "schema": SCHEMA, "facts_sha256": facts_sha,
+            "schema": schema, "facts_sha256": facts_sha,
             "policy_sha256": policy_sha, "decision": outcome,
         })
         cases.append({"example": index, "example_offer_cents": offer,
                       "decision": outcome, "decision_sha256": decision_sha})
     return {
-        "schema": SCHEMA,
+        "schema": schema,
         "simulated": True,
         "facts": facts,
         "facts_sha256": facts_sha,
@@ -65,11 +69,12 @@ def build_policy_transition(before: dict, after: dict) -> dict:
 
     A change in policy version is not automatically a change in money or review status.
     """
-    if (before["policy"]["merchant_id"] != after["policy"]["merchant_id"]
+    if (before["schema"] != after["schema"]
+            or before["policy"]["merchant_id"] != after["policy"]["merchant_id"]
             or after["policy"]["version"] != before["policy"]["version"] + 1
             or before["facts_sha256"] != after["facts_sha256"]
             or len(before["cases"]) != len(after["cases"])):
-        raise ValueError("A policy transition requires the same merchant, facts and adjacent versions.")
+        raise ValueError("A policy transition requires the same merchant, facts, receipt schema, and adjacent policy versions.")
     cases = []
     for old, new in zip(before["cases"], after["cases"]):
         if (old["example"] != new["example"]
@@ -107,7 +112,8 @@ def replay_policy_evidence(receipt: dict) -> dict:
     This establishes reproducibility, not the truth or approval of external facts.
     Never use a local receipt to authenticate a merchant or authorize real money.
     """
-    if receipt["schema"] != SCHEMA or receipt["simulated"] is not True:
+    schema = receipt["schema"]
+    if schema not in (SCHEMA, LEGACY_SCHEMA) or receipt["simulated"] is not True:
         raise ValueError("Only local policy-evidence receipts are supported.")
     order = TrustedOrder(**receipt["facts"]["order"])
     issue = VerifiedIssue(**receipt["facts"]["issue"])
@@ -128,8 +134,11 @@ def replay_policy_evidence(receipt: dict) -> dict:
     if any(offer is not None and (type(offer) is not int or offer < 0) for offer in offers):
         raise ValueError("Invalid stated example offer.")
     decisions = [evaluate_refund(order, issue, policy, AgentProposal(offer)) for offer in offers]
+    if schema == LEGACY_SCHEMA:
+        decisions = [_wrong_item_decision(order, policy, cumulative=False)
+                     if decision.reason == "policy_percentage" else decision for decision in decisions]
     return build_policy_evidence(merchant_id=merchant_id, order=order, issue=issue,
-                                 policy=policy, decisions=decisions, offers=offers)
+                                 policy=policy, decisions=decisions, offers=offers, schema=schema)
 
 
 def verify_policy_evidence(receipt: dict) -> bool:

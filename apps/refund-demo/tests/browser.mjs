@@ -87,6 +87,9 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
     })()`);
     await send("Input.dispatchMouseEvent", { type: "mousePressed", button: "left", clickCount: 1, x, y });
     await send("Input.dispatchMouseEvent", { type: "mouseReleased", button: "left", clickCount: 1, x, y });
+    if (selector === "#reset") {
+      await until(() => evaluate("!document.getElementById('reset').disabled"), "demo reset");
+    }
   };
   const fill = async (id, text) => {
     await evaluate(`document.getElementById("${id}").focus(); document.getElementById("${id}").select()`);
@@ -96,6 +99,17 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   const waitText = (id, expected) => until(async () => await text(id) === expected, `${id} to say ${expected}`);
   const waitApply = () => until(() => evaluate("!document.getElementById('apply').disabled"), "Apply to enable");
   const waitClosed = () => until(() => evaluate("!document.getElementById('editor').open"), "editor to close");
+  const chooseHistory = scenario => evaluate(`(() => {
+    const select = document.getElementById("history-scenario");
+    select.value = ${JSON.stringify(scenario)};
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  })()`);
+  const waitHistory = async (scenario, amount, balance) => {
+    await until(() => evaluate(`document.getElementById("history-scenario")?.value === ${JSON.stringify(scenario)}
+      && document.getElementById("customer-history")?.getAttribute("aria-busy") === "false"`), "history to load");
+    await waitText("decision", amount);
+    await waitText("history-balance", balance);
+  };
   const keypress = async (key, code) => {
     const options = { key, code: key, windowsVirtualKeyCode: code };
     await send("Input.dispatchKeyEvent", { type: "keyDown", ...options });
@@ -107,6 +121,8 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
     await click("#merchant-option-" + id);
     assert.equal(await evaluate("document.getElementById('merchant-select').value"), id);
     assert.equal(await evaluate("document.getElementById('merchant-trigger').getAttribute('aria-expanded')"), "false");
+    await until(() => evaluate("document.getElementById('customer-history').getAttribute('aria-busy') === 'false'"),
+      "merchant history to load");
   };
   const viewport = (width, height, mobile = false) =>
     send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile });
@@ -226,6 +242,14 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
     assert.match(await text("agent-explanation"), /verified wrong item/);
     assert.equal(livePosts(), 1);
     await screenshot("live-match-mocked-1280x720");
+
+    await chooseHistory("partial");
+    await waitHistory("partial", "$6.00", "$6.00");
+    await until(async () => (await text("policy-line")).includes("Policy adjusted"), "live history recheck");
+    await chooseHistory("none");
+    await waitHistory("none", "$10.00", "$10.00");
+    await until(async () => (await text("policy-line")).includes("Policy match"), "live recheck with no prior refund");
+    assert.equal(livePosts(), 1);
 
     await viewport(1440, 900);
     await change("percentage", "60", "$6.00");
@@ -358,7 +382,7 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   assert.equal(await text("offer"), "$4.00");
   assert.equal(await evaluate("document.querySelector('[aria-describedby=live-note]').disabled"), true);
   assert.equal(await evaluate("document.getElementById('test-consistency').disabled"), true);
-  assert.equal(await evaluate("document.querySelector('.wording').getBoundingClientRect().bottom <= innerHeight"), true);
+  assert.equal(await evaluate("document.getElementById('customer-history').getBoundingClientRect().bottom <= innerHeight"), true);
   assert.equal(await text("shadow-mismatches"), "5 of 7");
   assert.equal(await text("shadow-overpayments"), "1 · $6.00");
   assert.equal(await text("shadow-underpayments"), "2 · $12.00");
@@ -490,7 +514,7 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   assert.match(await text("draft-reason"), /60% of the \$10\.00 item price/);
   await waitApply();
   assert.equal(await text("current-amount"), "$10.00");
-  assert.equal(await text("refund-term"), "For a verified wrong item, refund 60% of the price paid.");
+  assert.equal(await text("refund-term"), "For a verified wrong item, refund up to 60% of the item's net price in total.");
   assert.equal(await text("review-term"), "Send items over $25.00 to a person for review.");
   await screenshot("policy-editor-1280x720");
   await click("#cancel");
@@ -594,7 +618,7 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   await viewport(1920, 1080);
   await assertShadowLayout("desktop-1920x1080");
   await viewport(1440, 900);
-  assert.equal(await evaluate("document.querySelector('.wording').getBoundingClientRect().bottom <= innerHeight"), true);
+  assert.equal(await evaluate("document.getElementById('wording-heading').getBoundingClientRect().bottom <= innerHeight"), true);
   assert.equal(await evaluate("!document.getElementById('editor').open"), true);
   await assertShadowLayout("desktop-1440x900");
   await screenshot("dashboard-1440x900");
@@ -820,6 +844,93 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   assert.equal(await evaluate("document.documentElement.scrollWidth === innerWidth"), true);
   await screenshot("evidence-mobile");
   await click("#done-evidence");
+
+  await change("threshold", "8.00", "Needs review");
+  await waitText("decision", "Needs review");
+  await click("#reset");
+  await assertResults("$10.00", 1, "3 of 3 authorize $10.00");
+
+  const holdHistory = async () => {
+    await evaluate(`(() => {
+      const realFetch = window.fetch;
+      window.releaseHistory = null;
+      window.fetch = async (path, options) => {
+        if (path !== "/api/policy" || JSON.parse(options.body).history_scenario !== "partial") return realFetch(path, options);
+        window.fetch = realFetch;
+        const result = await realFetch(path, { ...options, signal: undefined });
+        return new Promise(resolve => { window.releaseHistory = () => resolve(result); });
+      };
+    })()`);
+    await chooseHistory("partial");
+    await until(() => evaluate("typeof window.releaseHistory === 'function'"), "partial response to be held");
+  };
+
+  await viewport(1440, 900);
+  await chooseHistory("partial");
+  await waitHistory("partial", "$6.00", "$6.00");
+  assert.equal(await text("offer"), "$10.00");
+  assert.equal(await text("history-identity"), "Customer C-1042 · Order #4821");
+  assert.match(await text("history-events"), /Email support\$4\.00Settled/);
+  await evaluate("window.scrollTo(0, 0)");
+  await screenshot("customer-history-partial-desktop");
+  await click("#customer-history summary");
+  assert.match(await text("history-evidence"), /\$10\.00 paid · \$4\.00 settled · \$0\.00 reserved/);
+  await click("#customer-history summary");
+  await change("percentage", "50", "$1.00");
+  await waitHistory("partial", "$1.00", "$1.00");
+  await click("#reset");
+  await chooseHistory("full");
+  await waitHistory("full", "$0.00", "$0.00");
+  assert.match(await text("policy-line"), /fully refunded/);
+
+  // A delayed result from an older scenario cannot replace the newer decision or rows.
+  await holdHistory();
+  await chooseHistory("full");
+  await waitHistory("full", "$0.00", "$0.00");
+  await evaluate("window.releaseHistory()");
+  await delay(150);
+  await waitHistory("full", "$0.00", "$0.00");
+  await viewport(390, 844, true);
+  await evaluate("window.scrollTo({ top: 275, behavior: 'instant' })");
+  assert.equal(await evaluate("document.documentElement.scrollWidth === innerWidth"), true);
+  await screenshot("customer-history-full-mobile");
+
+  // The previous merchant's delayed read cannot populate the active merchant's card.
+  await holdHistory();
+  await selectMerchant("mealkit-co");
+  await waitHistory("none", "$10.80", "$10.80");
+  await evaluate("window.releaseHistory()");
+  await delay(150);
+  assert.equal(await text("history-merchant"), "Demo data · MealKit Co.");
+  assert.equal(await text("history-identity"), "Customer C-1043 · Order #7312");
+  assert.equal(await text("history-events"), "");
+  await click("#reset");
+  await chooseHistory("recent");
+  await waitHistory("recent", "Needs review", "$10.00");
+  assert.match(await text("policy-line"), /4 refunds in 30 days exceed the 3 review limit/);
+  assert.equal(await evaluate("document.querySelectorAll('#history-events li').length"), 4);
+
+  await chooseHistory("partial");
+  await waitHistory("partial", "$6.00", "$6.00");
+  await click("#show-details");
+  await evaluate(`(() => {
+    const select = document.getElementById("enforce-scenario");
+    select.value = "customer-history";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  })()`);
+  await click("#run-enforce");
+  await waitText("enforce-with-exec", "Simulated reservation · Pending");
+  await waitHistory("partial", "$0.00", "$0.00");
+  assert.match(await text("history-events"), /Chat support\$6\.00Pending/);
+  await send("Page.reload");
+  await waitHistory("partial", "$0.00", "$0.00");
+  assert.match(await text("history-events"), /Chat support\$6\.00Pending/);
+  await viewport(1440, 900);
+  await evaluate("window.scrollTo({ top: 0, behavior: 'instant' })");
+  await screenshot("customer-history-pending-desktop");
+  await click("#reset");
+  await waitHistory("none", "$10.00", "$10.00");
+  assert.equal(await text("history-events"), "");
 
   assertBrowserEvents();
   console.log("Chrome offline checks passed at 1280×720, 1440×900, and 390×844.");
