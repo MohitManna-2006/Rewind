@@ -236,7 +236,7 @@ def evaluate_request(data: dict, receipts: RecommendationReceipt) -> tuple[int, 
         "shadow": evaluate_shadow_suite(merchant_shadow_cases(merchant), draft),
     }
     result["shadow_diff"] = shadow_diff(evaluate_shadow_suite(merchant_shadow_cases(merchant), active), result["shadow"])
-    result["rule_suite"] = rule_suite(draft, active)
+    result["rule_suite"] = rule_suite(draft, active, item_price_cents=merchant["order"].net_item_cents)
     result["projection"] = project_fixture_mix(result["shadow"], 50000)
     if changed:
         previous = decision_payload(active, merchant["id"])["evidence"]
@@ -408,7 +408,7 @@ class DemoServer(ThreadingHTTPServer):
         if scenario_id == "hero":
             order, issue = merchant["order"], ISSUE
         else:
-            scenario = next((case for case in scenario_cases() if case.id == scenario_id), None)
+            scenario = next((case for case in scenario_cases(merchant["order"].net_item_cents) if case.id == scenario_id), None)
             if scenario is None:
                 return 422, {"error": "Choose a valid sandbox scenario."}
             order, issue = scenario.order, scenario.issue
@@ -530,7 +530,7 @@ class DemoHandler(BaseHTTPRequestHandler):
                         "examples": [{**example, "offer": format_usd(example["offer_cents"])} for example in merchant["examples"]],
                         "result": decision_payload(merchant["policy"], merchant["id"]),
                         "shadow": evaluate_shadow_suite(merchant_shadow_cases(merchant), merchant["policy"]),
-                        "rule_suite": rule_suite(merchant["policy"]),
+                        "rule_suite": rule_suite(merchant["policy"], item_price_cents=merchant["order"].net_item_cents),
                         "shadow_diff": shadow_diff(evaluate_shadow_suite(merchant_shadow_cases(merchant), merchant["policy"]), evaluate_shadow_suite(merchant_shadow_cases(merchant), merchant["policy"])),
                         "projection": project_fixture_mix(evaluate_shadow_suite(merchant_shadow_cases(merchant), merchant["policy"]), 50000),
                     }
@@ -544,7 +544,7 @@ class DemoHandler(BaseHTTPRequestHandler):
                 ],
                 "result": decision_payload(DEFAULT_POLICY),
                 "shadow": evaluate_shadow_suite(SHADOW_CASES, DEFAULT_POLICY),
-                "rule_suite": rule_suite(DEFAULT_POLICY),
+                "rule_suite": rule_suite(DEFAULT_POLICY, item_price_cents=ORDER.net_item_cents),
                 "projection": project_fixture_mix(evaluate_shadow_suite(SHADOW_CASES, DEFAULT_POLICY), 50000),
             })
         elif path in STATIC:

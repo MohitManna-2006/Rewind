@@ -83,7 +83,7 @@
             <span id="message-source">Example</span>
           </div>
           <textarea id="message" rows="2" spellcheck="false"></textarea>
-          <div class="message-presets"><button type="button" class="inspect-button" id="injection-preset">Prompt injection example</button><button type="button" class="inspect-button" id="restore-example">Restore example</button></div>
+          <div class="message-presets"><button type="button" class="inspect-button" id="injection-preset">Prompt injection example</button><button type="button" class="inspect-button" id="restore-example" disabled>Restore example</button></div>
           <div class="order-actions">
             <span class="pill verified">
               <svg class="icon" aria-hidden="true"><use href="#icon-check"></use></svg>Wrong item verified
@@ -311,7 +311,7 @@
             </div>
             <div class="note-card">
               <h3>Incorrect proposed amounts</h3>
-              <p>Rewind ignores arbitrary agent offers ($4.00 or $50.00) and forwards only the deterministic policy amount calculated from verified order facts.</p>
+              <p id="integration-incorrect-offers"></p>
             </div>
             <div class="note-card">
               <h3>Human review boundary</h3>

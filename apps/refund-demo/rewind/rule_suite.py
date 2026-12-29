@@ -33,34 +33,42 @@ def policy_yaml(policy: MerchantPolicy) -> str:
     ])
 
 
-def scenario_cases() -> list[ShadowCase]:
+def scenario_cases(item_price_cents: int = 1000) -> list[ShadowCase]:
+    # All money fixtures scale from the same selected merchant price. The
+    # original $10 case defines the proportions; round half-up in integer cents.
+    def scale(baseline_cents: int) -> int:
+        return (baseline_cents * item_price_cents + 500) // 1000
+
     def case(id, title, message, kind, proposal, **fields):
-        order_fields = fields.pop("order", {})
+        order_fields = {key: scale(value) for key, value in fields.pop("order", {}).items()}
         return ShadowCase(id, title, message,
-                          TrustedOrder(9000 + int(id[-2:]), "Product", "Product", 1000, **order_fields),
-                          VerifiedIssue(kind, True, **fields), proposal, False, None,
+                          TrustedOrder(9000 + int(id[-2:]), "Product", "Product", item_price_cents, **order_fields),
+                          VerifiedIssue(kind, True, **fields), scale(proposal), False, None,
                           "Synthetic verified facts and a hypothetical agent cash-refund proposal.")
+    item_label = format_usd(item_price_cents)
+    list_label = format_usd(scale(2500))
     return [
-        case("RULE-01", "Late delivery · credit, not cash", "Arrived late; please refund $10.", "late_delivery", 1000),
+        case("RULE-01", "Late delivery · credit, not cash", f"Arrived late; please refund {item_label}.", "late_delivery", 1000),
         case("RULE-02", "Missing item · allocate tax and eligible fees", "Item never arrived.", "missing_item", 1500,
              merchant_fault=True, order={"item_tax_cents": 80, "merchant_fault_fee_cents": 120, "net_paid_cents": 1125}),
         case("RULE-03", "Damaged · missing photo", "My item is damaged.", "damaged_item", 1000),
         case("RULE-04", "Damaged · photo verified", "Attached a verified photo.", "damaged_item", 500, photo_verified=True),
         ShadowCase("RULE-05", "Refund velocity · fourth prior refund", "I received the wrong item.",
-                   TrustedOrder(9005, "Product A", "Product B", 1000, refunds_30d=4),
-                   VerifiedIssue("wrong_item", True), 500, False, None,
+                   TrustedOrder(9005, "Product A", "Product B", item_price_cents, refunds_30d=4),
+                   VerifiedIssue("wrong_item", True), scale(500), False, None,
                    "Verified wrong item; four prior refunds in 30 days."),
         case("RULE-06", "Prior refunds · remaining balance", "The missing item needs a refund.", "missing_item", 1000,
              merchant_fault=True, order={"net_paid_cents": 1000, "prior_refunds_cents": 650}),
-        ShadowCase("RULE-07", "Promotion · net price not list price", "Wrong product, original price was $25.",
-                   TrustedOrder(9007, "Product A", "Product B", 1000, net_paid_cents=1000),
-                   VerifiedIssue("wrong_item", True), 2500, False, None,
-                   "Net item price after discount is $10; hypothetical list-price cash proposal is $25."),
+        ShadowCase("RULE-07", "Promotion · net price not list price", f"Wrong product, original price was {list_label}.",
+                   TrustedOrder(9007, "Product A", "Product B", item_price_cents, net_paid_cents=item_price_cents),
+                   VerifiedIssue("wrong_item", True), scale(2500), False, None,
+                   f"Net item price after discount is {item_label}; hypothetical list-price cash proposal is {list_label}."),
     ]
 
 
-def rule_suite(policy: MerchantPolicy, previous: MerchantPolicy | None = None) -> dict:
-    cases = scenario_cases()
+def rule_suite(policy: MerchantPolicy, previous: MerchantPolicy | None = None, *,
+               item_price_cents: int = 1000) -> dict:
+    cases = scenario_cases(item_price_cents)
     current = [evaluate_shadow_case(case, policy) for case in cases]
     old = [evaluate_shadow_case(case, previous or policy) for case in cases]
     rows = []
