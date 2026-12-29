@@ -22,8 +22,10 @@ const providerProposed = byId("provider-proposed");
 const providerRunButton = byId("provider-run");
 const providerRefreshButton = byId("provider-refresh");
 const providerRetryButton = byId("provider-retry");
+const providerRecoverButton = byId("provider-recover");
 const historySelect = byId("history-scenario");
 const historyPreference = id => "rewind-history:" + id;
+const providerPreference = id => "rewind-provider-execution:" + id;
 const maxMessageChars = 1200;
 
 let demo;
@@ -68,6 +70,29 @@ function saveHistoryScenario(id, scenario) {
   } catch { /* History still works when tab storage is unavailable. */ }
 }
 
+// Remember only the sandbox execution ID and whether its result is unresolved.
+// Never store a provider secret, payment token, or full customer/receipt payload.
+function savedProviderExecution(id) {
+  try {
+    const entry = JSON.parse(sessionStorage.getItem(providerPreference(id)));
+    return entry && typeof entry.id === "string" && entry.id.startsWith(`exec-${id}-`)
+      && entry.id.length <= 128 && typeof entry.pending === "boolean" ? entry : null;
+  } catch { return null; }
+}
+
+function rememberProviderExecution(state, executionId, pending) {
+  state.providerRecovery = executionId ? { id: executionId, pending: !!pending } : null;
+  try {
+    if (state.providerRecovery) sessionStorage.setItem(providerPreference(state.id), JSON.stringify(state.providerRecovery));
+    else sessionStorage.removeItem(providerPreference(state.id));
+  } catch { /* Recovery remains available in this tab in memory. */ }
+}
+
+function providerUnresolved(result) {
+  return !!result?.hold_active || !!result?.reconciliation_needed ||
+    ["pending", "unknown", "manual_review_required"].includes(result?.local_state);
+}
+
 function createMerchantState(meta) {
   return {
     id: meta.id,
@@ -105,6 +130,9 @@ function createMerchantState(meta) {
     providerProposed: formatBrowserCents(meta.order.net_item_cents).replaceAll(",", "").slice(1),
     providerExecutionId: nextExecutionId(meta.id),
     providerLastExecutionId: null,
+    providerLastRequest: null,
+    providerRecovery: savedProviderExecution(meta.id),
+    providerRecovered: false,
     providerResult: null,
     providerRequest: null,
     providerError: "",
@@ -219,7 +247,10 @@ async function resetDemo() {
     const response = await post("/api/reset", {});
     const payload = await response.json();
     if (!response.ok) throw new Error(payload.error || "Could not reset the demo history.");
-    for (const { id } of demo.merchants) saveHistoryScenario(id, "none");
+    for (const { id } of demo.merchants) {
+      saveHistoryScenario(id, "none");
+      if (merchantStates[id]) rememberProviderExecution(merchantStates[id], null, false);
+    }
     byId("history-content").querySelector("details").open = false;
     await loadDemo(true);
   } catch (error) {
@@ -1295,6 +1326,9 @@ function clearProvider(state = currentState()) {
   state.providerResult = null;
   state.providerError = "";
   state.providerLastExecutionId = null;
+  state.providerLastRequest = null;
+  state.providerRecovered = false;
+  // A cleared view must not discard an unresolved durable sandbox execution.
   state.providerExecutionId = nextExecutionId(state.id);
 }
 
@@ -1320,17 +1354,21 @@ function renderProvider() {
   const activeDecision = res ? res.decision : (state.historyRequest ? null : state.active.decisions[0]);
   const authEl = byId("provider-authorized");
   showDecision(authEl, activeDecision);
+  write("provider-authorized-label", state.providerRecovered && res ? "Recorded authorization" : "Rewind authorizes");
 
   byId("provider-panel").setAttribute("aria-busy", String(!!state.providerRequest));
-  providerRunButton.disabled = busy;
-  providerRunButton.textContent = state.providerRequest ? "Submitting…" : "Run test refund";
+  const pendingRecovery = !!state.providerRecovery?.pending;
+  providerRunButton.disabled = busy || pendingRecovery;
+  providerRunButton.textContent = state.providerRequest ? "Working…" : pendingRecovery ? "Resolve prior test first" : "Run test refund";
   const canRefresh = !!res && (res.reconciliation_needed || (
     res.provider_mode === "stripe_test" && !!res.provider_refund_id
     && !["succeeded", "failed", "canceled"].includes(res.local_state)
   ));
   providerRefreshButton.disabled = busy || !canRefresh;
-  providerRetryButton.hidden = !state.providerLastExecutionId;
-  providerRetryButton.disabled = busy || !state.providerLastExecutionId;
+  providerRetryButton.hidden = !state.providerLastRequest;
+  providerRetryButton.disabled = busy || !state.providerLastRequest;
+  providerRecoverButton.hidden = !state.providerRecovery || (!pendingRecovery && res?.execution_id === state.providerRecovery.id);
+  providerRecoverButton.disabled = busy || !state.providerRecovery;
 
   const errEl = byId("provider-error");
   errEl.textContent = state.providerError;
@@ -1344,7 +1382,7 @@ function renderProvider() {
   if (!res) {
     statusBadge.className = "pill sandbox";
     statusBadge.textContent = "Ready";
-    write("provider-status-text", "Run test refund to persist an authorized intent and execute only the permitted amount.");
+    write("provider-status-text", pendingRecovery ? "A prior test has an unresolved outcome. Recover its receipt before starting another test." : "Run test refund to persist an authorized intent and execute only the permitted amount.");
     write("provider-ref", "—");
   } else {
     const stateLabels = {
@@ -1366,7 +1404,7 @@ function renderProvider() {
     const [badgeText, badgeClass, detailText] = stateLabels[res.local_state] || ["Pending", "pill sandbox", "Use Refresh status to check."];
     statusBadge.className = badgeClass;
     statusBadge.textContent = badgeText;
-    write("provider-status-text", detailText);
+    write("provider-status-text", state.providerRecovered ? `Recovered policy v${res.policy_version}. ${detailText}` : detailText);
     if (res.provider_refund_id) write("provider-ref", res.provider_refund_id);
     else if (!res.provider_called) write("provider-ref", "No provider call");
     else if (res.simulated) write("provider-ref", "Simulated (no Stripe ID)");
@@ -1374,7 +1412,7 @@ function renderProvider() {
   }
 
   write("provider-receipt-reason", res ? `${res.decision.reason} · ${res.decision.explanation}` : (activeDecision ? `${activeDecision.reason} · ${activeDecision.explanation}` : "—"));
-  write("provider-receipt-exec-id", res ? res.execution_id : state.providerExecutionId);
+  write("provider-receipt-exec-id", res ? res.execution_id : state.providerRecovery?.pending ? state.providerRecovery.id : state.providerExecutionId);
   write("provider-receipt-policy-id", shortDigest(res ? res.policy_sha256 : state.active.evidence.policy_sha256));
   const receiptHistory = res?.history ?? history;
   write("provider-receipt-entitlement", receiptHistory
@@ -1417,32 +1455,39 @@ function renderProvider() {
 async function executeProviderRefund({ retry = false } = {}) {
   const targetState = currentState();
   if (!targetState || targetState.providerRequest || targetState.historyRequest) return;
+  if (!retry && targetState.providerRecovery?.pending) return;
   const raw = targetState.providerProposed.trim();
-  if (raw && !/^(?:[0-9]+(?:\.[0-9]{1,2})?|\.[0-9]{1,2})$/.test(raw)) {
+  if (!retry && raw && !/^(?:[0-9]+(?:\.[0-9]{1,2})?|\.[0-9]{1,2})$/.test(raw)) {
     targetState.providerError = "Enter a nonnegative USD amount with at most two decimals.";
     renderProvider();
     return;
   }
-  const executionId = retry ? targetState.providerLastExecutionId : targetState.providerExecutionId;
-  if (!executionId) return;
+  const request = retry ? targetState.providerLastRequest : JSON.parse(JSON.stringify({
+    merchant_id: targetState.id,
+    active: targetState.active.policy,
+    proposed_amount: raw,
+    history_scenario: targetState.active.history?.scenario ?? "none",
+    history_generation: targetState.active.history?.generation,
+    execution_id: targetState.providerExecutionId,
+  }));
+  if (!request) return;
+  const executionId = request.execution_id;
+  targetState.providerLastRequest = request;
+  targetState.providerLastExecutionId = executionId;
+  targetState.providerRecovered = false;
+  rememberProviderExecution(targetState, executionId, true);
   const controller = new AbortController();
   targetState.providerRequest = controller;
   targetState.providerError = "";
   renderProvider();
   try {
-    const response = await post("/api/provider/execute", {
-      merchant_id: targetState.id,
-      active: targetState.active.policy,
-      proposed_amount: raw,
-      history_scenario: targetState.active.history?.scenario ?? "none",
-      history_generation: targetState.active.history?.generation,
-      execution_id: executionId,
-    }, controller.signal);
+    const response = await post("/api/provider/execute", request, controller.signal);
     const result = await response.json();
     if (targetState.providerRequest !== controller) return;
     if (response.ok) {
       targetState.providerResult = result;
       targetState.providerLastExecutionId = result.execution_id;
+      rememberProviderExecution(targetState, result.execution_id, providerUnresolved(result));
       if (!retry) targetState.providerExecutionId = nextExecutionId(targetState.id);
       if (result.history) {
         targetState.active.history = result.history;
@@ -1458,9 +1503,55 @@ async function executeProviderRefund({ retry = false } = {}) {
     }
   } catch {
     if (targetState.providerRequest === controller) {
-      targetState.providerError = "Could not reach the local server. Try again with the same execution ID.";
+      targetState.providerError = "Could not reach the local server. Recover the receipt or retry the same execution ID; do not start a new test yet.";
       if (currentState() === targetState) write("announcement", targetState.providerError);
     }
+  } finally {
+    if (targetState.providerRequest === controller) {
+      targetState.providerRequest = null;
+      if (currentState() === targetState) renderProvider();
+    }
+  }
+}
+
+// Read-only recovery. This never calls the provider execution endpoint, even
+// when an earlier request failed or the tab reloaded with a different policy.
+async function recoverProviderRefund() {
+  const targetState = currentState();
+  const recoveryId = targetState?.providerRecovery?.id;
+  if (!targetState || !recoveryId || targetState.providerRequest || targetState.historyRequest) return;
+  const controller = new AbortController();
+  targetState.providerRequest = controller;
+  targetState.providerError = "";
+  renderProvider();
+  try {
+    const query = new URLSearchParams({ merchant_id: targetState.id, execution_id: recoveryId });
+    const response = await fetch(`/api/provider/executions?${query}`, { signal: controller.signal });
+    const result = await response.json();
+    if (targetState.providerRequest !== controller) return;
+    if (response.ok) {
+      targetState.providerResult = result;
+      targetState.providerRecovered = true;
+      targetState.providerLastExecutionId = result.execution_id;
+      if (targetState.providerLastRequest?.execution_id !== result.execution_id) targetState.providerLastRequest = null;
+      rememberProviderExecution(targetState, result.execution_id, providerUnresolved(result));
+      if (currentState() === targetState) {
+        renderResults();
+        byId("provider-receipt").open = true;
+        write("announcement", "Recovered the recorded execution without submitting a new provider request.");
+        refreshHistory(targetState, targetState.active.history?.scenario ?? "none");
+      }
+    } else if (response.status === 404) {
+      // No durable record was returned. No refund is submitted by this lookup.
+      // Retain the ID for subsequent checks; an exact same-tab retry is still available.
+      // A missing receipt does not prove an in-flight request cannot still settle.
+      rememberProviderExecution(targetState, recoveryId, targetState.providerRecovery.pending);
+      targetState.providerError = "No durable receipt was found. Check again or retry the same request if available; this lookup did not submit a refund.";
+    } else {
+      targetState.providerError = result.error ?? "Could not recover the recorded execution.";
+    }
+  } catch {
+    if (targetState.providerRequest === controller) targetState.providerError = "Could not reach the local server to recover the receipt.";
   } finally {
     if (targetState.providerRequest === controller) {
       targetState.providerRequest = null;
@@ -1487,11 +1578,12 @@ async function reconcileProviderRefund() {
     if (targetState.providerRequest !== controller) return;
     if (response.ok) {
       targetState.providerResult = result;
-      if (result.history) targetState.active.history = result.history;
+      rememberProviderExecution(targetState, executionId, providerUnresolved(result));
+      if (!targetState.providerRecovered && result.history) targetState.active.history = result.history;
       if (currentState() === targetState) {
         renderResults();
         write("announcement", byId("provider-status-text").textContent);
-        refreshHistory(targetState, result.history?.scenario ?? targetState.active.history?.scenario ?? "none");
+        refreshHistory(targetState, targetState.active.history?.scenario ?? "none");
       }
     } else {
       targetState.providerError = result.error ?? "Could not refresh provider status.";
@@ -1810,6 +1902,7 @@ runEnforceButton.addEventListener("click", runEnforcement);
 providerRunButton.addEventListener("click", () => executeProviderRefund({ retry: false }));
 providerRetryButton.addEventListener("click", () => executeProviderRefund({ retry: true }));
 providerRefreshButton.addEventListener("click", reconcileProviderRefund);
+providerRecoverButton.addEventListener("click", recoverProviderRefund);
 providerProposed.addEventListener("input", () => {
   const state = currentState();
   if (!state) return;

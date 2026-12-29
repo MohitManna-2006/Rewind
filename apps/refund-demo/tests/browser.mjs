@@ -998,6 +998,50 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   await click("#reset");
   await assertResults("$10.00", 1, "3 of 3 authorize $10.00");
 
+  // Recover a settled receipt across a reload, without resubmitting a refund.
+  await viewport(1280, 720);
+  await change("percentage", "60", "$6.00");
+  await click("#provider-run");
+  await waitText("provider-status-badge", "Succeeded · Simulated");
+  const recordedId = await text("provider-receipt-exec-id");
+  await send("Page.navigate", { url: baseUrl });
+  await until(() => evaluate("!document.getElementById('provider-recover').hidden && !document.getElementById('provider-recover').disabled"), "recoverable receipt after reload");
+  assert.equal(await text("provider-policy"), "v1 · 100% · Review > $25.00");
+  assert.equal(await evaluate("document.getElementById('provider-retry').hidden"), true);
+  const beforeRecovery = events.length;
+  await click("#provider-recover");
+  await waitText("provider-authorized-label", "Recorded authorization");
+  assert.equal(await text("provider-authorized"), "$6.00");
+  assert.equal(await text("provider-receipt-exec-id"), recordedId);
+  assert.equal(await evaluate("document.getElementById('provider-receipt').open"), true);
+  assert.equal(events.slice(beforeRecovery).filter(e => e.method === "Network.requestWillBeSent" && e.params.request.url.endsWith("/api/provider/execute")).length, 0);
+  await click("#reset");
+  await assertResults("$10.00", 1, "3 of 3 authorize $10.00");
+  assert.equal(await evaluate("document.getElementById('provider-recover').hidden"), true);
+
+  // Network drops the response after a durable simulated refund. Recovery
+  // performs only a read and does not enable a fresh execution until resolved.
+  await evaluate(`(() => {
+    const realFetch = window.fetch;
+    window.fetch = async (path, options) => {
+      if (path !== "/api/provider/execute") return realFetch(path, options);
+      window.fetch = realFetch;
+      await realFetch(path, { ...options, signal: undefined });
+      throw new Error("controlled lost response");
+    };
+  })()`);
+  await click("#provider-run");
+  await until(() => evaluate("document.getElementById('provider-error').textContent.includes('Recover the receipt')"), "lost response recovery");
+  assert.equal(await evaluate("document.getElementById('provider-run').disabled"), true);
+  const lostId = await text("provider-receipt-exec-id");
+  const beforeLookup = events.length;
+  await click("#provider-recover");
+  await waitText("provider-status-badge", "Succeeded · Simulated");
+  assert.equal(await text("provider-receipt-exec-id"), lostId);
+  assert.equal(events.slice(beforeLookup).filter(e => e.method === "Network.requestWillBeSent" && e.params.request.url.endsWith("/api/provider/execute")).length, 0);
+  await click("#reset");
+  await assertResults("$10.00", 1, "3 of 3 authorize $10.00");
+
   assertBrowserEvents();
   console.log("Chrome offline checks passed at 1280×720, 1440×900, and 390×844.");
 
