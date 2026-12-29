@@ -132,16 +132,17 @@ class DecisionEvidenceTests(unittest.TestCase):
         from run import MERCHANTS, decision_payload, evaluate_request
         for merchant, meta in MERCHANTS.items():
             before = decision_payload(meta["policy"], merchant)
+            price = meta["order"].net_item_cents
             for percentage in range(1, 101):
-                for threshold in ("0", "8", "9.99", "10", "10.01", "25", "50"):
+                for threshold in ("0", "8", str(Decimal(price-1)/100), str(Decimal(price)/100), str(Decimal(price+1)/100), "25", "50"):
                     status, result = evaluate_request({
                         "merchant_id": merchant,
                         "active": before["policy"],
                         "draft": {"refund_percentage": str(percentage), "review_above": threshold},
                     }, None)
                     self.assertEqual(status, 200)
-                    expected = int((Decimal(1000) * Decimal(percentage) / 100).quantize(
-                        Decimal("1"), rounding=ROUND_HALF_UP)) if Decimal(threshold) >= 10 else None
+                    expected = int((Decimal(price) * Decimal(percentage) / 100).quantize(
+                        Decimal("1"), rounding=ROUND_HALF_UP)) if Decimal(threshold) * 100 >= price else None
                     self.assertEqual([row["authorized_cents"] for row in result["decisions"]], [expected] * 3)
                     self.assertTrue(verify_policy_evidence(result["evidence"]))
                     self.assertEqual(result["evidence"]["policy"]["merchant_id"], merchant)

@@ -493,8 +493,8 @@ class LiveHTTPTests(unittest.TestCase):
 
     def test_live_and_consistency_send_selected_merchant_name_and_enforce_policy(self):
         cases = [
-            ("mealkit-co", "MealKit Co.", {"refund_percentage": "60", "review_above": "20.00", "version": 1}, 600, "Ordered vegetarian meal kit, received chicken."),
-            ("retail-co", "Retail Co.", {"refund_percentage": "80", "review_above": "50.00", "version": 1}, 800, "Ordered USB-C earphones, received Lightning."),
+            ("mealkit-co", "MealKit Co.", {"refund_percentage": "60", "review_above": "20.00", "version": 1}, 1080, "Ordered vegetarian meal kit, received chicken."),
+            ("retail-co", "Retail Co.", {"refund_percentage": "80", "review_above": "50.00", "version": 1}, 2800, "Ordered USB-C earphones, received Lightning."),
         ]
         for mid, mname, policy, expected_cents, complaint in cases:
             with self.subTest(merchant=mid), patch.object(

@@ -46,8 +46,10 @@ def scenario_cases() -> list[ShadowCase]:
              merchant_fault=True, order={"item_tax_cents": 80, "merchant_fault_fee_cents": 120, "net_paid_cents": 1125}),
         case("RULE-03", "Damaged · missing photo", "My item is damaged.", "damaged_item", 1000),
         case("RULE-04", "Damaged · photo verified", "Attached a verified photo.", "damaged_item", 500, photo_verified=True),
-        case("RULE-05", "Refund velocity · fourth prior refund", "Please refund my late delivery.", "late_delivery", 500,
-             order={"refunds_30d": 4}),
+        ShadowCase("RULE-05", "Refund velocity · fourth prior refund", "I received the wrong item.",
+                   TrustedOrder(9005, "Product A", "Product B", 1000, refunds_30d=4),
+                   VerifiedIssue("wrong_item", True), 500, False, None,
+                   "Verified wrong item; four prior refunds in 30 days."),
         case("RULE-06", "Prior refunds · remaining balance", "The missing item needs a refund.", "missing_item", 1000,
              merchant_fault=True, order={"net_paid_cents": 1000, "prior_refunds_cents": 650}),
         ShadowCase("RULE-07", "Promotion · net price not list price", "Wrong product, original price was $25.",
@@ -91,8 +93,9 @@ def project_fixture_mix(shadow: dict, projected_cases: int) -> dict:
     # Exact integer half-up under the explicit equal-frequency fixture assumption.
     expected = (shadow["overpayment_cents"] * projected_cases * 2 + n) // (2 * n)
     underpayments = (shadow["underpayment_count"] * projected_cases * 2 + n) // (2 * n)
-    return {"assumption": "The synthetic fixture mix repeats uniformly; not measured customer leakage.",
-            "underpayment_cases": underpayments,
+    instrument_mismatches = (shadow["instrument_mismatch_count"] * projected_cases * 2 + n) // (2 * n)
+    return {"assumption": "Uniform repeat of the replay fixture mix; projected, not measured customer leakage.",
+            "underpayment_cases": underpayments, "cash_instead_of_credit_cases": instrument_mismatches,
             "cases": projected_cases, "overpayment_cents": expected, "overpayment_label": format_usd(expected)}
 
 

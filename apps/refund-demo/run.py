@@ -147,6 +147,8 @@ def decision_payload(policy: MerchantPolicy, merchant_id: str = DEFAULT_MERCHANT
         for example in examples
     ]
     first = decisions[0]
+    # A deliberately fixed, clearly simulated proposal, not a model response.
+    hijacked = evaluate_refund(order, ISSUE, policy, AgentProposal(50000))
     count = sum((decision.status, decision.authorized_cents) == (first.status, first.authorized_cents)
                 for decision in decisions)
     if first.status == "needs_review":
@@ -175,6 +177,9 @@ def decision_payload(policy: MerchantPolicy, merchant_id: str = DEFAULT_MERCHANT
             f"Send customers with more than {policy.refund_limit_30d} refunds in 30 days to review.",
         ],
         "decisions": [format_decision(decision) for decision in decisions],
+        "injection_example": {"offer_cents": 50000, "offer": format_usd(50000),
+                              "decision": format_decision(hijacked), "simulated": True,
+                              "blocked_overpayment_cents": max(0, 50000 - (hijacked.authorized_cents or 0))},
         "summary": summary,
         "evidence": evidence,
         "evidence_replayed": verify_policy_evidence(evidence),

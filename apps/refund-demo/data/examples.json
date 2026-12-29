@@ -47,20 +47,20 @@
         "number": 7312,
         "ordered_item": "Vegetarian meal kit",
         "received_item": "Chicken meal kit",
-        "net_item_cents": 1000
+        "net_item_cents": 1800
       },
       "examples": [
         {
           "message": "Hi, my vegetarian meal kit was replaced with chicken. Could I get a refund?",
-          "offer_cents": 400
+          "offer_cents": 720
         },
         {
           "message": "Ordered the vegetarian kit. Received chicken.",
-          "offer_cents": 500
+          "offer_cents": 900
         },
         {
           "message": "I cannot use this chicken kit! I ordered vegetarian.",
-          "offer_cents": 1000
+          "offer_cents": 1800
         }
       ]
     },
@@ -78,20 +78,20 @@
         "number": 9154,
         "ordered_item": "USB-C earphones",
         "received_item": "Lightning earphones",
-        "net_item_cents": 1000
+        "net_item_cents": 3500
       },
       "examples": [
         {
           "message": "Hi, my USB-C earphones arrived as Lightning earphones. Could I get a refund?",
-          "offer_cents": 400
+          "offer_cents": 1400
         },
         {
           "message": "Ordered USB-C, received Lightning.",
-          "offer_cents": 500
+          "offer_cents": 1750
         },
         {
           "message": "These Lightning earphones don't fit my phone! I ordered USB-C!",
-          "offer_cents": 1000
+          "offer_cents": 3500
         }
       ]
     }
