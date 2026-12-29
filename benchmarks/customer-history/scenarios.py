@@ -115,14 +115,19 @@ def run_reference_scenarios(fixtures: dict) -> list[dict]:
         order=base_order, issue=base_issue, policy=p40,
         proposed_cents=1000, execution_id="ref-s2-a",
     )
+    under_sixty = expected_decision(
+        order=base_order, issue=base_issue, policy=_policy_dict(pct=60),
+        proposed_cents=1000, settled_cents=r2_init.paid_cents,
+    )
     p100 = _policy_dict(pct=100, version=2)
     r2_next = ledger.execute(
         merchant_id="demo-kitchen", customer_id="cust-2",
         order=base_order, issue=base_issue, policy=p100,
         proposed_cents=1000, execution_id="ref-s2-b",
     )
-    ok2 = r2_init.paid_cents == 400 and r2_next.decision.cents == 600 and r2_next.paid_cents == 600
-    record(2, ok2, detail=f"Initial settled={r2_init.paid_cents}c, remaining authorized={r2_next.paid_cents}c.")
+    ok2 = (r2_init.paid_cents == 400 and under_sixty.cents == 200
+           and r2_next.decision.cents == 600 and r2_next.paid_cents == 600)
+    record(2, ok2, detail=f"After 400c settled, 60% allows {under_sixty.cents}c and 100% allows {r2_next.paid_cents}c.")
 
     # 3. $10 settled: $0 remaining
     ledger = ReferenceHistoryLedger()
@@ -277,7 +282,7 @@ def run_reference_scenarios(fixtures: dict) -> list[dict]:
     ok10 = conflict_raised and snap10["settled_cents"] == 400
     record(10, ok10, detail=f"Changed payload conflict raised={conflict_raised}, settled unchanged={snap10['settled_cents']}c.")
 
-    # 11. Concurrent requests cannot exceed available balance
+    # 11. Concurrent requests cannot exceed the cumulative policy entitlement.
     ledger = ReferenceHistoryLedger()
     with ThreadPoolExecutor(max_workers=8) as pool:
         futs = [
@@ -292,8 +297,8 @@ def run_reference_scenarios(fixtures: dict) -> list[dict]:
         outcomes = [f.result(timeout=5) for f in futs]
     total_paid = sum(o.paid_cents or 0 for o in outcomes)
     snap11 = ledger.snapshot("demo-kitchen", 4821)
-    ok11 = total_paid == 1000 and snap11["settled_cents"] == 1000 and snap11["invariant_ok"]
-    record(11, ok11, detail=f"12 concurrent 60% requests paid total={total_paid}c (600c + 400c + zeros).")
+    ok11 = total_paid == 600 and snap11["settled_cents"] == 600 and snap11["invariant_ok"]
+    record(11, ok11, detail=f"12 concurrent 60% requests paid {total_paid}c total against a 600c entitlement.")
 
     # 12. Restarting the server preserves committed history
     with tempfile.TemporaryDirectory() as tmp:
@@ -344,13 +349,13 @@ def run_reference_scenarios(fixtures: dict) -> list[dict]:
         proposed_cents=1000, settled_cents=snap13["settled_cents"],
     )
     ok13 = (
-        d_50.cents == 500
-        and d_80.cents == 600
+        d_50.cents == 100
+        and d_80.cents == 400
         and d_thr.status == "needs_review"
         and d_late.instrument == "store_credit"
         and d_late.cents == 350
     )
-    record(13, ok13, detail="Recalculated 50%->500c, 80%->600c cap, threshold->$8 review, late_delivery->350c store_credit.")
+    record(13, ok13, detail="With 400c settled, 50% leaves 100c and 80% leaves 400c. Threshold and store credit rules still apply.")
 
     # 14. Invalid amounts and malformed requests fail safely
     ok14 = round_half_up_percent(1, 50) == 1 and round_half_up_percent(3, 50) == 2
@@ -480,6 +485,9 @@ def _scenario_http_run(target: ManagedHTTPTarget, fixtures: dict) -> list[dict]:
     st2_pol, b2_pol = target.evaluate_policy({
         "merchant_id": default_merchant, "active": p100, "draft": p100, "history_scenario": "partial",
     })
+    st2_60, b2_60 = target.evaluate_policy({
+        "merchant_id": default_merchant, "active": p60, "draft": p60, "history_scenario": "partial",
+    })
     s2_in = {
         "merchant_id": default_merchant, "active": p100, "proposed_amount": "10.00",
         "history_scenario": "partial", "history_generation": gen,
@@ -489,10 +497,12 @@ def _scenario_http_run(target: ManagedHTTPTarget, fixtures: dict) -> list[dict]:
     d2 = _extract_decision(b2)
     amt2 = _extract_committed_or_reserved_cents(b2)
     settled2 = (b2_pol.get("history") or {}).get("settled_cents")
-    ok2 = st2_pol == 200 and settled2 == 400 and st2 == 200 and d2.get("authorized_cents") == 600 and amt2 == 600
-    add(2, ok2, input_data=s2_in, expected={"settled_cents": 400, "authorized_cents": 600},
-        actual={"policy_history": b2_pol.get("history"), "enforce": (st2, b2)},
-        detail=f"partial scenario had {settled2}c settled; capped at {amt2}c.")
+    amount_at_sixty = (b2_60.get("decisions") or [{}])[0].get("authorized_cents")
+    ok2 = (st2_pol == 200 and settled2 == 400 and st2_60 == 200 and amount_at_sixty == 200
+           and st2 == 200 and d2.get("authorized_cents") == 600 and amt2 == 600)
+    add(2, ok2, input_data=s2_in, expected={"settled_cents": 400, "preview_at_60_pct": 200, "authorized_cents": 600},
+        actual={"policy_history": b2_pol.get("history"), "preview_at_60_pct": amount_at_sixty, "enforce": (st2, b2)},
+        detail=f"After {settled2}c settled, 60% allows {amount_at_sixty}c and 100% allows {amt2}c.")
 
     # 3. $10 settled: $0 remaining
     gen = reset_and_gen()
@@ -691,11 +701,13 @@ def _scenario_http_run(target: ManagedHTTPTarget, fixtures: dict) -> list[dict]:
         "merchant_id": default_merchant, "active": p60, "draft": p60, "history_scenario": "none",
     })
     hist11 = b11_pol.get("history") or {}
-    ok11 = all(st == 200 for st, _ in res11) and total_res11 == 1000 and hist11.get("reserved_cents") == 1000 and hist11.get("remaining_cents") == 0
+    ok11 = (all(st == 200 for st, _ in res11) and total_res11 == 600
+            and hist11.get("reserved_cents") == 600 and hist11.get("remaining_cents") == 400
+            and hist11.get("remaining_entitlement_cents") == 0)
     add(11, ok11, input_data={"workers": 8, "requests": 10, "pct": 60},
-        expected={"total_reserved_cents": 1000, "remaining_cents": 0},
+        expected={"total_reserved_cents": 600, "remaining_cents": 400, "remaining_entitlement_cents": 0},
         actual={"total_reserved_cents": total_res11, "history": hist11},
-        detail=f"10 concurrent 60% requests reserved {total_res11}c total, remaining={hist11.get('remaining_cents')}c.")
+        detail=f"10 concurrent 60% requests reserved {total_res11}c total against a 600c entitlement.")
 
     # 12. Restarting the server preserves committed history
     if target.can_restart:
@@ -751,17 +763,17 @@ def _scenario_http_run(target: ManagedHTTPTarget, fixtures: dict) -> list[dict]:
         "history_scenario": "partial", "history_generation": gen,
         "execution_id": f"qa-s13-{uuid.uuid4().hex[:8]}",
     })
-    ok13 = (
-        st13_p50 == 200 and b13_p50["decisions"][0]["authorized_cents"] == 500
-        and st13_p80 == 200 and b13_p80["decisions"][0]["authorized_cents"] == 600
-        and st13_thr == 200 and b13_thr["decisions"][0]["status"] == "needs_review"
-        and st13_e80 == 200 and _extract_committed_or_reserved_cents(b13_e80) == 600
-    )
+    amount_50 = (b13_p50.get("decisions") or [{}])[0].get("authorized_cents")
+    amount_80 = (b13_p80.get("decisions") or [{}])[0].get("authorized_cents")
+    threshold_outcome = (b13_thr.get("decisions") or [{}])[0].get("status")
+    ok13 = (st13_p50 == 200 and amount_50 == 100 and st13_p80 == 200 and amount_80 == 400
+            and st13_thr == 200 and threshold_outcome == "needs_review"
+            and st13_e80 == 200 and _extract_committed_or_reserved_cents(b13_e80) == 400)
     add(13, ok13, endpoint=f"{policy_route}, {enforce_route}",
-        input_data={"scenario": "partial", "p50": 500, "p80_capped": 600, "thr8": "needs_review"},
-        expected={"p50": 500, "p80_capped": 600, "thr8": "needs_review", "enforced": 600},
+        input_data={"scenario": "partial", "settled_cents": 400, "percentages": [50, 80], "review_above": "8.00"},
+        expected={"p50": 100, "p80": 400, "thr8": "needs_review", "enforced": 400},
         actual={"p50": b13_p50.get("decisions"), "p80": b13_p80.get("decisions"), "thr": b13_thr.get("decisions"), "enforce": b13_e80},
-        detail="Policy edits recalculated 50%->500c, 80%->600c cap, threshold->$8 review.")
+        detail=f"With 400c settled, 50% authorized {amount_50}c and 80% authorized {amount_80}c. $8 threshold outcome: {threshold_outcome}.")
 
     # 14. Invalid amounts and malformed requests fail safely
     gen = reset_and_gen()
@@ -1080,9 +1092,9 @@ def run_http_scenarios(target: ManagedHTTPTarget, fixtures: dict) -> list[dict]:
         ]
         res11 = [f.result(timeout=10) for f in futs11]
     total_paid11 = sum(_extract_committed_or_reserved_cents(b) for st, b in res11 if st == 200)
-    ok11 = all(st in (200, 409) for st, _ in res11) and total_paid11 == 1000
+    ok11 = all(st == 200 for st, _ in res11) and total_paid11 == 600
     add(11, ok11, input_data={"concurrent_workers": 8, "requests": 10, "policy_pct": 60},
-        expected={"total_paid_cents": 1000},
+        expected={"total_paid_cents": 600},
         actual={"statuses": [st for st, _ in res11], "total_paid_cents": total_paid11})
 
     # Scenario 12
@@ -1119,12 +1131,12 @@ def run_http_scenarios(target: ManagedHTTPTarget, fixtures: dict) -> list[dict]:
     ok13 = (
         st13_init == 200 and _extract_committed_or_reserved_cents(b13_init) == 400
         and st13_p50 == 200
-        and st13_e80 == 200 and _extract_committed_or_reserved_cents(b13_e80) == 600
+        and st13_e80 == 200 and _extract_committed_or_reserved_cents(b13_e80) == 400
         and st13_thr == 200 and d13_thr.get("status") == "needs_review"
     )
     add(13, ok13, endpoint=f"{policy_route}, {enforce_route}",
         input_data={"settled": 400, "p50_draft": p50_v2, "p80_enforce": p80_v3, "thr8_enforce": p_thr8},
-        expected={"p80_capped_paid_cents": 600, "thr8_status": "needs_review"},
+        expected={"p80_capped_paid_cents": 400, "thr8_status": "needs_review"},
         actual={"init": (st13_init, b13_init), "p50": st13_p50, "e80": (st13_e80, b13_e80), "thr": (st13_thr, b13_thr)})
 
     # Scenario 14

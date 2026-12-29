@@ -18,9 +18,15 @@ MOCK_REVIEWS = (None, None, None, None, "ambiguous_claim", "conflicting_facts", 
 def check_cent_boundaries(fixtures: dict) -> dict:
     failures = []
     for row in fixtures.get("cent_boundary_cases", []):
-        gross = round_half_up_percent(row["net_item_cents"], row["refund_percentage"])
-        remaining = max(0, row["net_item_cents"] - row["settled_cents"])
-        actual = min(gross, remaining)
+        price = row["net_item_cents"]
+        actual = expected_decision(
+            order={"ordered_item": "Item A", "received_item": "Item B", "net_item_cents": price},
+            issue={"kind": "wrong_item", "verified": True},
+            policy={"refund_percentage": row["refund_percentage"], "review_above_cents": price, "version": 1},
+            proposed_cents=price,
+            settled_cents=row["settled_cents"],
+            reserved_cents=row.get("reserved_cents", 0),
+        ).cents
         if actual != row["expected_cents"]:
             failures.append({
                 "id": row["id"],
@@ -288,8 +294,8 @@ def run_local_stress(
             ]
             results = [f.result(timeout=10) for f in futs]
         paid_sum = sum(r.paid_cents or 0 for r in results)
-        cap = base_paid_cents(order)
-        if paid_sum > cap:
+        cap = min(base_paid_cents(order), round_half_up_percent(order["net_item_cents"], policy["refund_percentage"]))
+        if paid_sum != cap:
             conc_violations.append({"group": group_idx, "paid_sum": paid_sum, "cap": cap})
 
     for g in range(conc_groups):
@@ -348,6 +354,7 @@ def run_http_concurrency_burst(target, *, waves: int = 5, workers: int = 8) -> d
         "refund_limit_30d": "20",
         "version": 1,
     }
+    entitlement = round_half_up_percent(1000, int(policy_60["refund_percentage"]))
     failures = []
     for wave in range(waves):
         target.reset({"merchant_id": default_merchant})
@@ -385,19 +392,19 @@ def run_http_concurrency_burst(target, *, waves: int = 5, workers: int = 8) -> d
             for st, body in responses
             if st == 200 and isinstance(body, dict)
         )
-        transport_errors = [(st, body) for st, body in responses if st == 0]
-        if paid > 1000 or transport_errors:
+        if paid != entitlement or any(st != 200 for st, _ in responses):
             failures.append({
                 "wave": wave,
                 "workers": workers,
                 "paid_total_cents": paid,
-                "eligible_cap_cents": 1000,
+                "eligible_cap_cents": entitlement,
                 "statuses": [st for st, _ in responses],
             })
     return {
         "waves": waves,
         "workers": workers,
         "total_requests": waves * workers,
+        "entitlement_cents": entitlement,
         "failures": failures,
         "passed": len(failures) == 0,
     }

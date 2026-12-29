@@ -514,7 +514,7 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   assert.match(await text("draft-reason"), /60% of the \$10\.00 item price/);
   await waitApply();
   assert.equal(await text("current-amount"), "$10.00");
-  assert.equal(await text("refund-term"), "For a verified wrong item, refund 60% of the price paid.");
+  assert.equal(await text("refund-term"), "For a verified wrong item, refund up to 60% of the item's net price in total.");
   assert.equal(await text("review-term"), "Send items over $25.00 to a person for review.");
   await screenshot("policy-editor-1280x720");
   await click("#cancel");
@@ -876,8 +876,8 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   await click("#customer-history summary");
   assert.match(await text("history-evidence"), /\$10\.00 paid · \$4\.00 settled · \$0\.00 reserved/);
   await click("#customer-history summary");
-  await change("percentage", "50", "$5.00");
-  await waitHistory("partial", "$5.00", "$6.00");
+  await change("percentage", "50", "$1.00");
+  await waitHistory("partial", "$1.00", "$1.00");
   await click("#reset");
   await chooseHistory("full");
   await waitHistory("full", "$0.00", "$0.00");
@@ -898,7 +898,7 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   // The previous merchant's delayed read cannot populate the active merchant's card.
   await holdHistory();
   await selectMerchant("mealkit-co");
-  await waitHistory("none", "$10.80", "$18.00");
+  await waitHistory("none", "$10.80", "$10.80");
   await evaluate("window.releaseHistory()");
   await delay(150);
   assert.equal(await text("history-merchant"), "Demo data · MealKit Co.");

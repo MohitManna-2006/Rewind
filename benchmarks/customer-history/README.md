@@ -23,10 +23,11 @@ Uses Python 3.10+ standard library only, mocked AI inputs, and **zero live Groq 
 5. **Idempotency**: Identical `execution_id` + payload replays original result (`duplicate_prevented=true`, zero extra payout); same key + different payload returns HTTP `409`.
 6. **Persistence across restart**: Restarting the server against the same state directory/DB preserves committed balances, velocity, and idempotency records.
 7. **Scoped reset**: Reset restores only designated demo data without wiping unrelated merchants or non-demo records.
+8. **Wrong-item entitlement**: The active percentage is the cumulative ceiling for an order's verified wrong-item issue. Settled and pending refunds consume it across policy versions. A policy edit recalculates the ceiling for new requests. Earlier executions retain their recorded results.
 
 ## Coverage on feat/customer-history
 
-Agy's independent HTTP report passed all 13 supported scenarios and observed zero correctness failures. The reference ledger passed all 15 scenarios. The two HTTP capability gaps retain their original classifications.
+Agy's original independent HTTP report passed all 13 supported scenarios under the former per-request percentage rule. The cumulative contract now requires the 60% concurrency scenario to stop at $6 on a $10 order and checks that policy changes subtract committed amounts. The two HTTP capability gaps retain their original classifications.
 
 | Scenario | HTTP coverage |
 | --- | --- |

@@ -17,6 +17,7 @@ def policy_yaml(policy: MerchantPolicy) -> str:
         "rules:",
         "  wrong_item:",
         f"    percent_of_net_item: {policy.refund_percentage}",
+        "    cap: cumulative_per_order_issue",
         "    instrument: cash_refund",
         "  late_delivery:",
         f"    store_credit_cap_cents: {policy.late_credit_cap_cents}",

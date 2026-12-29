@@ -140,7 +140,7 @@
           <ul class="history-events" id="history-events" aria-label="Verified refund events"></ul>
           <p class="history-empty" id="history-empty">No prior refund events.</p>
           <div class="history-footer">
-            <p>Remaining refundable balance <strong class="number" id="history-balance"></strong></p>
+            <p><span id="history-balance-label">Remaining refund entitlement</span> <strong class="number" id="history-balance"></strong></p>
             <details>
               <summary>Decision evidence</summary>
               <p id="history-evidence"></p>
@@ -477,7 +477,7 @@
         <div class="fields">
           <div class="field">
             <label for="percentage">Refund percentage</label>
-            <p id="percentage-help">Share of the item price · 0–100%</p>
+            <p id="percentage-help">Maximum total share of the net item price · 0–100%</p>
             <div class="input-box">
               <input id="percentage" type="text" inputmode="numeric" autocomplete="off" aria-describedby="percentage-help percentage-error" autofocus>
               <span aria-hidden="true">%</span>

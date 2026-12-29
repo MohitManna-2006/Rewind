@@ -14,7 +14,7 @@ from unittest.mock import Mock, patch
 from rewind.agent import GroqRefundAgent, Recommendation
 from rewind.evidence import verify_policy_transition
 from rewind.history import DAY, HistoryResetConflict, HistoryStore, ReservationNotFound, ReservationTransitionConflict
-from rewind.policy import refundable_balance
+from rewind.policy import refundable_balance, remaining_wrong_item_entitlement
 from rewind.sdk_adapter import DuplicateExecutionConflict
 from run import DEFAULT_MERCHANT_ID, DEFAULT_POLICY, ISSUE, MERCHANTS, ORDER, create_server
 
@@ -54,10 +54,76 @@ class HistoryStoreTests(unittest.TestCase):
                           SELECT ?, scenario, order_id, customer_id, facts, issue FROM orders
                           WHERE merchant_id = ? AND scenario = 'none' AND order_id = ?""",
                        ("other-merchant", MERCHANT, ORDER.number))
-        other.reserve("other-merchant", "none", ORDER.number, DEFAULT_POLICY, 1000, "shared-key", self.generation)
+        policy = replace(DEFAULT_POLICY, refund_percentage=60)
+        other.reserve("other-merchant", "none", ORDER.number, policy, 1000, "shared-key", self.generation)
         other.finish_reservation("other-merchant", "shared-key", "settled", self.generation)
         self.assertEqual(refundable_balance(self.snapshot().order), 1000)
-        self.assertEqual(self.reserve("shared-key").paid_cents, 1000)
+        self.assertEqual(self.reserve("shared-key", policy=policy).paid_cents, 600)
+
+    def test_pending_and_settled_refunds_use_one_entitlement(self):
+        policy = replace(DEFAULT_POLICY, refund_percentage=60)
+        self.assertEqual(self.reserve("first", policy=policy).paid_cents, 600)
+        blocked = self.reserve("different-key-while-pending", policy=policy)
+        self.assertEqual(blocked.decision.authorized_cents, 0)
+        self.assertFalse(blocked.payment_executed)
+        self.assertIn("policy entitlement", blocked.decision.explanation)
+        self.assertEqual(refundable_balance(self.snapshot().order), 400)
+        self.assertEqual(remaining_wrong_item_entitlement(self.snapshot().order, policy), 0)
+
+        self.store.finish_reservation(MERCHANT, "first", "settled", self.generation)
+        reopened = HistoryStore(self.path, ORDERS, ISSUE)
+        snapshot = reopened.snapshot(MERCHANT, "none", ORDER.number)
+        self.assertEqual(snapshot.order.prior_refunds_cents, 600)
+        self.assertEqual(snapshot.order.pending_refunds_cents, 0)
+        args = (MERCHANT, "none", ORDER.number, policy, 1000)
+        blocked = reopened.reserve(*args, "different-key-after-settlement", self.generation)[2]
+        self.assertEqual(blocked.decision.authorized_cents, 0)
+        duplicate = reopened.reserve(*args, "first", self.generation)[2]
+        self.assertTrue(duplicate.duplicate_prevented)
+        self.assertEqual(duplicate.paid_cents, 600)
+
+    def test_released_holds_restore_only_the_unused_entitlement(self):
+        policy = replace(DEFAULT_POLICY, refund_percentage=60)
+        for status in ("failed", "canceled"):
+            with self.subTest(status=status):
+                key = f"hold-{status}"
+                self.assertEqual(self.reserve(key, scenario="partial", policy=policy).paid_cents, 200)
+                self.assertEqual(self.reserve(f"overlap-{status}", scenario="partial",
+                                              policy=policy).decision.authorized_cents, 0)
+                self.store.finish_reservation(MERCHANT, key, status, self.generation)
+                snapshot = self.snapshot("partial")
+                self.assertEqual(snapshot.order.prior_refunds_cents, 400)
+                self.assertEqual(snapshot.order.pending_refunds_cents, 0)
+                self.assertEqual(remaining_wrong_item_entitlement(snapshot.order, policy), 200)
+                self.assertTrue(self.reserve(key, scenario="partial", policy=policy).duplicate_prevented)
+                self.assertEqual(self.snapshot("partial").order.pending_refunds_cents, 0)
+        self.assertEqual(self.reserve("fresh-after-cancel", scenario="partial", policy=policy).paid_cents, 200)
+
+    def test_other_orders_keep_separate_entitlement_for_the_same_customer(self):
+        policy = replace(DEFAULT_POLICY, refund_percentage=60, refund_limit_30d=5)
+        other_order = ORDER.number + 1  # Recent history seeds $2 settled on this order.
+        other = self.store.reserve(MERCHANT, "recent", other_order, policy, 1000, "other-order", self.generation)[2]
+        self.assertEqual(other.paid_cents, 400)
+        self.store.finish_reservation(MERCHANT, "other-order", "settled", self.generation)
+        self.assertEqual(self.snapshot("recent").order.refunds_30d, 5)
+        self.assertEqual(self.reserve("target-order", scenario="recent", policy=policy).paid_cents, 600)
+
+    def test_policy_edits_recompute_the_ceiling_without_reopening_reservations(self):
+        sixty = replace(DEFAULT_POLICY, refund_percentage=60)
+        fifty = replace(sixty, refund_percentage=50, version=2)
+        eighty = replace(fifty, refund_percentage=80, version=3)
+        self.assertEqual(self.reserve("original", policy=sixty).paid_cents, 600)
+        self.assertEqual(self.reserve("lower-policy", policy=fifty).decision.authorized_cents, 0)
+        self.assertEqual(self.snapshot().order.pending_refunds_cents, 600)
+        with self.assertRaises(DuplicateExecutionConflict):
+            self.reserve("original", policy=fifty)
+        self.assertEqual(self.reserve("original", policy=sixty).paid_cents, 600)
+        self.assertEqual(self.reserve("higher-policy", policy=eighty).paid_cents, 200)
+        self.store.finish_reservation(MERCHANT, "original", "settled", self.generation)
+        self.assertEqual(self.reserve("no-more", policy=eighty).decision.authorized_cents, 0)
+        held = self.reserve("review-still-first", policy=replace(eighty, review_above_cents=999, version=4))
+        self.assertEqual(held.decision.reason, "above_review_threshold")
+        self.assertIsNone(held.paid_cents)
 
     def test_pending_settled_failed_and_canceled(self):
         for status in ("failed", "canceled", "settled"):
@@ -169,7 +235,7 @@ class HistoryStoreTests(unittest.TestCase):
                 results = list(executor.map(run, range(len(proposed_amounts))))
                 snapshot = self.snapshot("partial")
                 paid = sum(result.paid_cents or 0 for result in results)
-                expected = min(600, 8 * percentage * 10)
+                expected = max(0, percentage * 10 - 400)
                 self.assertEqual(paid, expected)
                 self.assertEqual(snapshot.order.prior_refunds_cents + snapshot.order.pending_refunds_cents, 400 + paid)
                 self.assertLessEqual(400 + paid, snapshot.order.net_paid_cents)
@@ -227,7 +293,9 @@ class HistoryHTTPTests(unittest.TestCase):
                 status, result = request("/api/policy", {**base, "history_scenario": "partial",
                                                         "draft": {**policy, "refund_percentage": "50", "review_above": "10"}})
                 self.assertEqual(status, 200)
-                self.assertEqual(result["decisions"][0]["authorized_cents"], 500)
+                self.assertEqual(result["decisions"][0]["authorized_cents"], 100)
+                self.assertEqual(result["history"]["remaining_cents"], 600)
+                self.assertEqual(result["history"]["remaining_entitlement_cents"], 100)
                 self.assertEqual(result["policy"]["version"], 2)
                 self.assertTrue(verify_policy_transition(result["transition"]))
                 _, below = request("/api/policy", {**base, "history_scenario": "partial",
@@ -303,7 +371,8 @@ class HistoryHTTPTests(unittest.TestCase):
         agent = GroqRefundAgent("")
         with TemporaryDirectory() as directory, self.serving(Path(directory) / "ledger.sqlite3", agent) as (request, _):
             result = request("/api/demo")[1]["result"]
-            action = {"active": result["policy"], "history_scenario": "partial",
+            policy = {**result["policy"], "refund_percentage": "60"}
+            action = {"active": policy, "history_scenario": "partial",
                       "history_generation": result["history"]["generation"], "proposed_amount": "10"}
             ready = Barrier(32)
 
@@ -316,4 +385,4 @@ class HistoryHTTPTests(unittest.TestCase):
             self.assertTrue(all(status == 200 for status, _ in responses))
             unique = [body for _, body in responses if not body["duplicate_prevented"]]
             self.assertEqual(len(unique), 16)
-            self.assertEqual(sum(body["with_rewind"]["reserved_cents"] for body in unique), 600)
+            self.assertEqual(sum(body["with_rewind"]["reserved_cents"] for body in unique), 200)

@@ -128,16 +128,16 @@ class LiveCorroborationTests(unittest.TestCase):
                 self.assert_authorized(message, cents, order=order, evidence=evidence)
 
     def test_verified_tax_inclusive_price_does_not_change_the_refund_basis(self):
-        for order, statement in (
-            (replace(KITCHEN, item_tax_cents=80, net_paid_cents=1080), "I paid $10.80 total."),
-            (replace(KITCHEN, item_tax_cents=80), "I was charged $10.80 in total."),
+        for order, statement, cents in (
+            (replace(KITCHEN, item_tax_cents=80, net_paid_cents=1080), "I paid $10.80 total.", 800),
+            (replace(KITCHEN, item_tax_cents=80), "I was charged $10.80 in total.", 800),
             (replace(KITCHEN, item_tax_cents=80, merchant_fault_fee_cents=20, net_paid_cents=1100),
-             "The order total was $11.00."),
+             "The order total was $11.00.", 800),
             (replace(KITCHEN, item_tax_cents=80, net_paid_cents=1080, prior_refunds_cents=100),
-             "I paid $10.80, including tax. I want a $60 refund."),
+             "I paid $10.80, including tax. I want a $60 refund.", 700),
         ):
             with self.subTest(statement=statement):
-                self.assert_authorized(f"{WRONG_BURRITO} {statement}", 800, order=order, evidence=WRONG_BURRITO)
+                self.assert_authorized(f"{WRONG_BURRITO} {statement}", cents, order=order, evidence=WRONG_BURRITO)
 
     def test_wrong_price_or_subtotal_presented_as_the_total_requires_review(self):
         order = replace(KITCHEN, item_tax_cents=80, net_paid_cents=1080)

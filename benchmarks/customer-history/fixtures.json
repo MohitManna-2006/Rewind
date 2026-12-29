@@ -99,9 +99,9 @@
     {
       "id": "HIST-11",
       "number": 11,
-      "title": "Concurrent requests cannot exceed available balance",
+      "title": "Concurrent requests cannot exceed the policy entitlement",
       "severity": "critical",
-      "description": "Concurrent requests targeting the same $10.00 order never allow total settled + reserved to exceed 1000 cents."
+      "description": "Concurrent requests under a 60% policy on the same $10.00 wrong-item order may reserve or settle at most 600 cents total."
     },
     {
       "id": "HIST-12",
@@ -141,9 +141,12 @@
     {"id": "CENT-06", "net_item_cents": 5, "refund_percentage": 50, "settled_cents": 0, "expected_cents": 3},
     {"id": "CENT-07", "net_item_cents": 1001, "refund_percentage": 50, "settled_cents": 0, "expected_cents": 501},
     {"id": "CENT-08", "net_item_cents": 999, "refund_percentage": 73, "settled_cents": 0, "expected_cents": 729},
-    {"id": "CENT-09", "net_item_cents": 1000, "refund_percentage": 73, "settled_cents": 400, "expected_cents": 600},
-    {"id": "CENT-10", "net_item_cents": 1000, "refund_percentage": 73, "settled_cents": 271, "expected_cents": 729},
-    {"id": "CENT-11", "net_item_cents": 999, "refund_percentage": 33, "settled_cents": 700, "expected_cents": 299},
-    {"id": "CENT-12", "net_item_cents": 1000, "refund_percentage": 0, "settled_cents": 0, "expected_cents": 0}
+    {"id": "CENT-09", "net_item_cents": 1000, "refund_percentage": 73, "settled_cents": 400, "expected_cents": 330},
+    {"id": "CENT-10", "net_item_cents": 1000, "refund_percentage": 73, "settled_cents": 271, "expected_cents": 459},
+    {"id": "CENT-11", "net_item_cents": 999, "refund_percentage": 33, "settled_cents": 700, "expected_cents": 0},
+    {"id": "CENT-12", "net_item_cents": 1000, "refund_percentage": 0, "settled_cents": 0, "expected_cents": 0},
+    {"id": "CENT-13", "net_item_cents": 1000, "refund_percentage": 60, "settled_cents": 0, "reserved_cents": 600, "expected_cents": 0},
+    {"id": "CENT-14", "net_item_cents": 1000, "refund_percentage": 60, "settled_cents": 600, "expected_cents": 0},
+    {"id": "CENT-15", "net_item_cents": 1000, "refund_percentage": 60, "settled_cents": 400, "expected_cents": 200}
   ]
 }

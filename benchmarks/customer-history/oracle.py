@@ -120,6 +120,7 @@ def expected_decision(
     if price > review_above:
         return ExpectedDecision("needs_review", None, None, "above_review_threshold", version)
 
-    gross = round_half_up_percent(price, int(policy["refund_percentage"]))
-    authorized = min(gross, remaining)
+    ceiling = min(base_paid_cents(order), round_half_up_percent(price, int(policy["refund_percentage"])))
+    committed = max(int(order.get("prior_refunds_cents", 0)), settled_cents) + reserved_cents
+    authorized = max(0, ceiling - committed)
     return ExpectedDecision("authorized", authorized, "cash_refund", "policy_percentage", version)

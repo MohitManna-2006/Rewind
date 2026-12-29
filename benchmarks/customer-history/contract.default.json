@@ -30,6 +30,7 @@
   },
   "assumptions": {
     "order_balance_scope": "(merchant_id, order_number)",
+    "wrong_item_entitlement": "current rounded percentage of net item price, less settled and pending refunds for the verified issue",
     "velocity_scope": "(merchant_id, customer_id, 30d)",
     "recommendations_count_as_settled": false,
     "failed_or_canceled_reservations_release_balance": true,

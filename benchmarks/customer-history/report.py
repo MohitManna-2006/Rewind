@@ -67,7 +67,7 @@ def render_markdown(report: dict) -> str:
     if http_burst is not None:
         lines.append(
             f"- **HTTP concurrency burst**: `{http_burst['waves']}` waves × `{http_burst['workers']}` workers "
-            f"(`{http_burst['total_requests']}` requests, `{len(http_burst['failures'])}` balance-exceeded failures)"
+            f"(`{http_burst['total_requests']}` requests, `{len(http_burst['failures'])}` failed waves)"
         )
 
     correctness_failures = [f for f in failures if f.get("classification", "correctness_failure") == "correctness_failure"]

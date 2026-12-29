@@ -78,11 +78,11 @@ def main() -> int:
         failures.append({
             "scenario_id": "STRESS-HTTP-CONC",
             "scenario_number": 11,
-            "title": "HTTP bounded-worker concurrency burst exceeded eligible balance",
+            "title": "HTTP concurrency burst did not match the cumulative policy entitlement",
             "severity": "critical",
             "endpoint": contract["routes"]["enforce"],
             "input": {"waves": http_burst["waves"], "workers": http_burst["workers"]},
-            "expected_result": {"paid_total_cents_lte": 1000},
+            "expected_result": {"paid_total_cents": http_burst["entitlement_cents"], "http_status": 200},
             "actual_result": http_burst["failures"],
         })
 

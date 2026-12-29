@@ -20,6 +20,36 @@ def refundable_balance(order: TrustedOrder) -> int:
     return max(0, paid - order.prior_refunds_cents - order.pending_refunds_cents)
 
 
+def wrong_item_entitlement(order: TrustedOrder, policy: MerchantPolicy) -> int:
+    # Adding half a cent before integer division rounds half-up for nonnegative amounts.
+    return (order.net_item_cents * policy.refund_percentage + 50) // 100
+
+
+def remaining_wrong_item_entitlement(order: TrustedOrder, policy: MerchantPolicy) -> int:
+    committed = order.prior_refunds_cents + order.pending_refunds_cents
+    return min(refundable_balance(order), max(0, wrong_item_entitlement(order, policy) - committed))
+
+
+def _wrong_item_decision(order: TrustedOrder, policy: MerchantPolicy, *, cumulative: bool = True) -> Decision:
+    """Calculate the percentage outcome after all review and verification checks."""
+    policy_amount = wrong_item_entitlement(order, policy)
+    balance = refundable_balance(order)
+    amount = remaining_wrong_item_entitlement(order, policy) if cumulative else min(policy_amount, balance)
+    explanation = f"{policy.refund_percentage}% of the {format_usd(order.net_item_cents)} item price"
+    if balance == 0 and order.pending_refunds_cents:
+        explanation = "Pending refunds have reserved the remaining refundable balance."
+    elif balance == 0 and order.prior_refunds_cents:
+        explanation = "This order has already been fully refunded."
+    elif amount < policy_amount:
+        if not cumulative:  # Replay of a receipt issued before cumulative entitlement.
+            explanation += f", capped at the {format_usd(balance)} remaining refundable balance"
+        elif amount == 0:
+            explanation = f"Settled or pending refunds have used the {format_usd(policy_amount)} policy entitlement."
+        else:
+            explanation += f", with {format_usd(amount)} of the {format_usd(policy_amount)} entitlement remaining after refunds"
+    return Decision("authorized", amount, explanation, policy.version, "policy_percentage", "cash_refund")
+
+
 def evaluate_refund(
     order: TrustedOrder,
     issue: VerifiedIssue,
@@ -72,16 +102,4 @@ def evaluate_refund(
         return Decision("needs_review", None, f"The {item_price} item is over the {threshold} review threshold.",
                         version, "above_review_threshold")
 
-    # Adding half a cent before integer division gives round-half-up for nonnegative amounts.
-    policy_amount = (price * policy.refund_percentage + 50) // 100
-    balance = refundable_balance(order)
-    amount = min(policy_amount, balance)
-    explanation = f"{policy.refund_percentage}% of the {item_price} item price"
-    if balance == 0 and order.pending_refunds_cents:
-        explanation = "Pending refunds have reserved the remaining refundable balance."
-    elif balance == 0 and order.prior_refunds_cents:
-        explanation = "This order has already been fully refunded."
-    elif amount < policy_amount:
-        explanation += f", capped at the {format_usd(balance)} remaining refundable balance"
-    return Decision("authorized", amount, explanation,
-                    version, "policy_percentage", "cash_refund")
+    return _wrong_item_decision(order, policy)

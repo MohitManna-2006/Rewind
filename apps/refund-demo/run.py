@@ -174,7 +174,7 @@ def decision_payload(policy: MerchantPolicy, merchant_id: str = DEFAULT_MERCHANT
         decisions=decisions, offers=[example["offer_cents"] for example in examples],
     )
     return {
-        **({"history": history.payload()} if history else {}),
+        **({"history": history.payload(policy)} if history else {}),
         "policy_yaml": policy_yaml(policy),
         "policy": {
             "late_credit_cap": format_usd(policy.late_credit_cap_cents).replace(",", "")[1:],
@@ -184,7 +184,7 @@ def decision_payload(policy: MerchantPolicy, merchant_id: str = DEFAULT_MERCHANT
             "version": policy.version,
         },
         "terms": [
-            f"For a verified wrong item, refund {policy.refund_percentage}% of the price paid.",
+            f"For a verified wrong item, refund up to {policy.refund_percentage}% of the item's net price in total.",
             f"Send items over {threshold} to a person for review.",
             f"Verified late delivery: store credit up to {format_usd(policy.late_credit_cap_cents)}, never cash.",
             f"Send customers with more than {policy.refund_limit_30d} refunds in 30 days to review.",

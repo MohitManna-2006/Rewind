@@ -277,10 +277,15 @@ function renderHistory() {
   });
   byId("history-events").replaceChildren(...rows);
   byId("history-empty").hidden = rows.length > 0;
-  write("history-balance", amount(history.remaining_cents));
+  const hasEntitlement = history.remaining_entitlement_cents !== undefined;
+  write("history-balance-label", hasEntitlement ? "Remaining refund entitlement" : "Remaining net-paid balance");
+  write("history-balance", amount(history.remaining_entitlement_cents ?? history.remaining_cents));
   const decision = state.active.decisions[0];
   write("history-evidence", [
     `${amount(history.paid_cents)} paid · ${amount(history.settled_cents)} settled · ${amount(history.reserved_cents)} reserved`,
+    ...(hasEntitlement ? [
+      `${amount(history.policy_entitlement_cents)} policy entitlement · ${amount(history.remaining_cents)} net-paid balance remaining`,
+    ] : []),
     `${history.refunds_30d} settled in 30 days · Review limit ${state.active.policy.refund_limit_30d}`,
     `Policy v${decision.policy_version} · ${decision.label} · ${decision.explanation}`,
   ].join(" / "));

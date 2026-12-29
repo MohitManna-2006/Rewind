@@ -10,7 +10,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from .models import Decision, MerchantPolicy, TrustedOrder, VerifiedIssue
-from .policy import refundable_balance
+from .policy import refundable_balance, remaining_wrong_item_entitlement, wrong_item_entitlement
 from .sdk_adapter import EXECUTION_ID_RE, DuplicateExecutionConflict, ExecutionResult, RewindClient
 
 SCENARIOS = ("none", "partial", "full", "recent")
@@ -93,8 +93,8 @@ class HistorySnapshot:
         return (f"{self.generation}:{self.scenario}:{order.number}:{order.prior_refunds_cents}:"
                 f"{order.pending_refunds_cents}:{order.refunds_30d}")
 
-    def payload(self) -> dict:
-        return {
+    def payload(self, policy: MerchantPolicy) -> dict:
+        result = {
             "generation": self.generation, "scenario": self.scenario, "revision": self.revision,
             "customer_id": self.customer_id, "order_id": self.order.number,
             "paid_cents": self.order.net_paid_cents,
@@ -103,6 +103,10 @@ class HistorySnapshot:
             "remaining_cents": refundable_balance(self.order),
             "refunds_30d": self.order.refunds_30d, "events": self.events,
         }
+        if self.issue.kind == "wrong_item":
+            result["policy_entitlement_cents"] = wrong_item_entitlement(self.order, policy)
+            result["remaining_entitlement_cents"] = remaining_wrong_item_entitlement(self.order, policy)
+        return result
 
 
 class HistoryStore:
