@@ -5,6 +5,7 @@ from time import sleep
 
 from test_live import AMBIGUOUS, CONFLICT, LESS, OVERRIDE, raw_recommendation
 from rewind.agent import LiveAgentError, GroqRefundAgent
+from rewind.providers import ProviderConfig, SimulatedRefundProvider
 from run import create_server
 
 
@@ -25,6 +26,11 @@ class MockTransportAgent(GroqRefundAgent):
 
 
 if __name__ == "__main__":
-    with create_server(0, agent=MockTransportAgent("mock-provider-only")) as server:
+    with create_server(
+        0,
+        agent=MockTransportAgent("mock-provider-only"),
+        provider=SimulatedRefundProvider(),
+        provider_config=ProviderConfig(mode="simulated"),
+    ) as server:
         print(server.server_port, flush=True)
         server.serve_forever()

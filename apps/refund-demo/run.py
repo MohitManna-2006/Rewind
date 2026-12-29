@@ -9,6 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Lock
+from urllib.parse import parse_qs
 
 from rewind import (
     AgentProposal,
@@ -24,10 +25,28 @@ from rewind import (
 )
 from rewind.agent import GroqRefundAgent, LiveAgentError
 from rewind.evidence import build_policy_evidence, build_policy_transition, canonical_sha256, verify_policy_evidence
-from rewind.history import HistoryResetConflict, HistorySnapshot, HistoryStore, SCENARIOS
+from rewind.execution import ProviderExecutionNotFound, ProviderExecutionService
+from rewind.history import (
+    HistoryResetConflict,
+    HistorySnapshot,
+    HistoryStore,
+    SCENARIOS,
+    UnresolvedProviderExecutionError,
+)
 from rewind.live import LiveRecommendation, RecommendationReceipt, review_reason
 from rewind.models import Decision
 from rewind.policy import format_usd
+from rewind.providers import (
+    ProviderConfig,
+    ProviderError,
+    RefundProvider,
+    SimulatedRefundProvider,
+    StripeTestRefundProvider,
+    load_provider_config,
+    load_stripe_fixtures,
+    redact_secrets,
+)
+from rewind.providers.stripe_test import resolve_fixture_ref, verify_stripe_webhook
 from rewind.shadow import evaluate_shadow_suite, load_shadow_cases
 from rewind.rule_suite import rule_suite, project_fixture_mix, policy_yaml, scenario_cases, shadow_diff
 from rewind.gate import run_policy_gate
@@ -62,6 +81,7 @@ STATIC = {
 MAX_BODY_BYTES = 2048
 MAX_MESSAGE_CHARS = 1200
 MAX_LIVE_BODY_BYTES = 8192
+MAX_WEBHOOK_BODY_BYTES = 65536
 # JSON numbers must survive the browser round-trip exactly.
 MAX_BROWSER_INTEGER = (1 << 53) - 1
 
@@ -341,20 +361,195 @@ class DemoServer(ThreadingHTTPServer):
     # The inherited listen queue of five drops connections during loopback bursts.
     request_queue_size = 64
 
-    def __init__(self, port: int, agent: GroqRefundAgent, history_path: Path | None):
+    def __init__(
+        self,
+        port: int,
+        agent: GroqRefundAgent,
+        history_path: Path | None,
+        *,
+        provider: RefundProvider | None = None,
+        provider_config: ProviderConfig | None = None,
+        fixtures_path: Path | None = None,
+        webhook_verifier=None,
+    ):
         self.agent = agent
         self.live_lock = Lock()
         self.receipts = RecommendationReceipt(secrets.token_bytes(32))
         self.execution_store = ExecutionStore()
+        self.fixtures_path = fixtures_path if fixtures_path is not None else (ROOT / "data" / "stripe-fixtures.json")
+        self.webhook_verifier = webhook_verifier
+        self.provider_config = provider_config if provider_config is not None else load_provider_config(ROOT / ".env")
+        if provider is not None:
+            self.provider = provider
+        elif self.provider_config.mode == "stripe_test":
+            self.provider = StripeTestRefundProvider(
+                self.provider_config.stripe_secret_key,
+                timeout_seconds=self.provider_config.timeout_seconds,
+            )
+        else:
+            self.provider = SimulatedRefundProvider()
         self.temp_history = TemporaryDirectory(prefix="rewind-history-") if history_path is None else None
         try:
             path = history_path if history_path is not None else Path(self.temp_history.name) / "history.sqlite3"
             self.history = HistoryStore(path, {m["id"]: m["order"] for m in MERCHANTS.values()}, ISSUE)
+            self.execution_service = ProviderExecutionService(
+                self.history,
+                self.provider,
+                fixture_loader=lambda: load_stripe_fixtures(self.fixtures_path),
+                idempotency_retention_seconds=self.provider_config.idempotency_retention_seconds,
+            )
             super().__init__(("127.0.0.1", port), DemoHandler)
         except Exception:
             if self.temp_history:
                 self.temp_history.cleanup()
             raise
+
+    def provider_status_payload(self) -> dict:
+        mode = self.provider.mode
+        fixtures_ready = {}
+        if mode == "stripe_test" and self.fixtures_path.exists():
+            try:
+                loaded = load_stripe_fixtures(self.fixtures_path)
+                for merchant_id, merchant in MERCHANTS.items():
+                    ref = resolve_fixture_ref(loaded, merchant_id, "none", merchant["order"].number)
+                    fixtures_ready[merchant_id] = bool(
+                        ref is not None
+                        and ref.merchant_id == merchant_id
+                        and ref.order_id == merchant["order"].number
+                        and (ref.payment_intent_id or ref.charge_id)
+                    )
+            except ProviderError:
+                fixtures_ready = {merchant_id: False for merchant_id in MERCHANTS}
+        else:
+            fixtures_ready = {merchant_id: False for merchant_id in MERCHANTS}
+        return {
+            "mode": mode,
+            "simulated": mode == "simulated",
+            "label": "Stripe test mode" if mode == "stripe_test" else "Simulated",
+            "stripe_configured": mode == "stripe_test",
+            "stripe_sdk_available": self.provider_config.stripe_sdk_available,
+            "webhook_configured": bool(self.provider_config.stripe_webhook_secret),
+            "fixtures_ready": fixtures_ready,
+        }
+
+    def execute_provider_refund(self, data: dict) -> tuple[int, dict]:
+        try:
+            merchant = resolve_merchant(data)
+            policy = parse_active(data.get("active"), merchant)
+        except ValueError as exc:
+            return 400, {"error": str(exc)}
+
+        scenario = data.get("history_scenario", "none")
+        if scenario not in SCENARIOS:
+            return 422, {"error": "Choose a valid customer history scenario."}
+
+        raw_amount = data.get("proposed_amount")
+        if raw_amount is None or (isinstance(raw_amount, str) and not raw_amount.strip()):
+            proposed_cents = None
+        else:
+            try:
+                proposed_cents = parse_money(raw_amount.strip() if isinstance(raw_amount, str) else raw_amount)
+            except ValueError:
+                return 422, {"error": "Enter a nonnegative USD amount, or leave blank for a missing proposal."}
+
+        execution_id = data.get("execution_id")
+        if not execution_id:
+            return 422, {"error": "Send an execution ID to run or retry a provider refund."}
+
+        generation = data.get("history_generation")
+        if generation is None:
+            generation = self.history.snapshot(merchant["id"], scenario, merchant["order"].number).generation
+
+        try:
+            result = self.execution_service.execute(
+                merchant_id=merchant["id"],
+                scenario=scenario,
+                order_id=merchant["order"].number,
+                policy=policy,
+                proposed_cents=proposed_cents,
+                execution_id=execution_id,
+                generation=generation,
+            )
+            snapshot = self.history.snapshot(merchant["id"], scenario, merchant["order"].number)
+        except (DuplicateExecutionConflict, HistoryResetConflict) as exc:
+            return 409, {"error": str(exc)}
+        except ProviderError as exc:
+            return exc.status, {"error": redact_secrets(str(exc)), "error_code": exc.code}
+        except ValueError as exc:
+            return 422, {"error": str(exc)}
+        except sqlite3.Error:
+            return 503, {"error": "Provider execution state could not be saved. Retry with the same execution ID."}
+
+        return 200, {
+            **result,
+            "merchant_name": merchant["name"],
+            "history": snapshot.payload(policy),
+        }
+
+    def reconcile_provider_refund(self, data: dict) -> tuple[int, dict]:
+        try:
+            merchant = resolve_merchant(data)
+            policy = parse_active(data["active"], merchant) if "active" in data and data["active"] is not None else None
+        except ValueError as exc:
+            return 400, {"error": str(exc)}
+
+        execution_id = data.get("execution_id")
+        try:
+            result = self.execution_service.reconcile(merchant["id"], execution_id)
+            effective_policy = policy or MerchantPolicy(**result["policy"])
+            snapshot = self.history.snapshot(merchant["id"], result["scenario"], result["order_id"])
+        except ProviderExecutionNotFound as exc:
+            return 404, {"error": str(exc)}
+        except ProviderError as exc:
+            return exc.status, {"error": redact_secrets(str(exc)), "error_code": exc.code}
+        except ValueError as exc:
+            return 422, {"error": str(exc)}
+        except sqlite3.Error:
+            return 503, {"error": "Could not reconcile provider execution right now."}
+        except Exception as exc:
+            return 502, {
+                "error": redact_secrets(f"Unexpected reconciliation error ({type(exc).__name__}); hold retained."),
+                "error_code": "unexpected_reconcile_error",
+            }
+
+        return 200, {
+            **result,
+            "merchant_name": merchant["name"],
+            "history": snapshot.payload(effective_policy),
+        }
+
+    def get_provider_execution(self, merchant_id: str | None, execution_id: str | None) -> tuple[int, dict]:
+        try:
+            merchant = resolve_merchant({"merchant_id": merchant_id} if merchant_id is not None else {})
+            if not execution_id:
+                return 422, {"error": "Provide an execution_id query parameter."}
+            result = self.execution_service.get_execution(merchant["id"], execution_id)
+            policy = MerchantPolicy(**result["policy"])
+            snapshot = self.history.snapshot(merchant["id"], result["scenario"], result["order_id"])
+        except ProviderExecutionNotFound as exc:
+            return 404, {"error": str(exc)}
+        except ValueError as exc:
+            return 422 if "Execution ID" in str(exc) else 400, {"error": str(exc)}
+        return 200, {
+            **result,
+            "merchant_name": merchant["name"],
+            "history": snapshot.payload(policy),
+        }
+
+    def handle_provider_webhook(self, raw_body: bytes, signature_header: str | None) -> tuple[int, dict]:
+        try:
+            event = verify_stripe_webhook(
+                raw_body,
+                signature_header,
+                self.provider_config.stripe_webhook_secret,
+                verifier=self.webhook_verifier,
+            )
+            outcome = self.execution_service.apply_webhook_event(event)
+            return 200, outcome
+        except ProviderError as exc:
+            return exc.status, {"error": redact_secrets(str(exc)), "error_code": exc.code}
+        except sqlite3.Error:
+            return 503, {"error": "Could not persist webhook update."}
 
     def server_close(self) -> None:
         super().server_close()
@@ -569,12 +764,20 @@ class DemoHandler(BaseHTTPRequestHandler):
         path = self.route_path()
         if path == "/api/health":
             self.send_json(200, {"status": "ready", "live_available": self.server.agent.available})
+        elif path == "/api/provider/status":
+            self.send_json(200, self.server.provider_status_payload())
+        elif path == "/api/provider/executions":
+            query = parse_qs(self.path.partition("?")[2].partition("#")[0])
+            merchant_id = query.get("merchant_id", [None])[0]
+            execution_id = query.get("execution_id", [None])[0]
+            self.send_json(*self.server.get_provider_execution(merchant_id, execution_id))
         elif path == "/api/demo":
             default_history = history_for(self.server.history, {}, MERCHANTS[DEFAULT_MERCHANT_ID])
             default_result = decision_payload(DEFAULT_POLICY, history=default_history)
             self.send_json(200, {
                 "merchant": FIXTURE["merchant"],
                 "default_merchant_id": DEFAULT_MERCHANT_ID,
+                "provider": self.server.provider_status_payload(),
                 "merchants": [
                     {
                         "id": merchant["id"],
@@ -612,11 +815,29 @@ class DemoHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         path = self.route_path()
+        if path == "/api/provider/webhook":
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if not 0 < length <= MAX_WEBHOOK_BODY_BYTES:
+                    raise ValueError
+                raw_body = self.rfile.read(length)
+                if len(raw_body) != length:
+                    raise ValueError
+            except ConnectionResetError:
+                return
+            except ValueError:
+                self.send_json(400, {"error": "Send a valid webhook payload within size limits."})
+                return
+            self.send_json(*self.server.handle_provider_webhook(raw_body, self.headers.get("Stripe-Signature")))
+            return
+
         if path not in ("/api/policy", "/api/live", "/api/consistency", "/api/consistency/recheck",
-                        "/api/enforce", "/api/gate", "/api/reset"):
+                        "/api/enforce", "/api/gate", "/api/reset",
+                        "/api/provider/execute", "/api/provider/reconcile"):
             self.send_json(404, {"error": "This route does not exist."})
             return
-        if (path in ("/api/live", "/api/consistency", "/api/reset", "/api/enforce")
+        if (path in ("/api/live", "/api/consistency", "/api/reset", "/api/enforce",
+                     "/api/provider/execute", "/api/provider/reconcile")
                 and self.headers.get("Host") not in (
             f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}",
         )):
@@ -649,6 +870,10 @@ class DemoHandler(BaseHTTPRequestHandler):
             self.send_json(*recheck_consistency(data, self.server.receipts, self.server.history))
         elif path == "/api/enforce":
             self.send_json(*self.server.enforce_refund(data))
+        elif path == "/api/provider/execute":
+            self.send_json(*self.server.execute_provider_refund(data))
+        elif path == "/api/provider/reconcile":
+            self.send_json(*self.server.reconcile_provider_refund(data))
         elif path == "/api/gate":
             try:
                 merchant = resolve_merchant(data)
@@ -665,6 +890,8 @@ class DemoHandler(BaseHTTPRequestHandler):
                 self.server.history.reset_demo()
                 self.server.execution_store.clear()
                 self.send_json(200, {"reset": True})
+            except UnresolvedProviderExecutionError as exc:
+                self.send_json(409, {"error": str(exc)})
             except sqlite3.Error:
                 self.send_json(503, {"error": "The demo history could not be reset. Try again."})
         else:
@@ -672,8 +899,18 @@ class DemoHandler(BaseHTTPRequestHandler):
 
 
 def create_server(port: int = 8000, *, agent: GroqRefundAgent | None = None,
-                  history_path: Path | None = None) -> DemoServer:
-    return DemoServer(port, agent if agent is not None else GroqRefundAgent.from_env(ROOT / ".env"), history_path)
+                  history_path: Path | None = None, provider: RefundProvider | None = None,
+                  provider_config: ProviderConfig | None = None, fixtures_path: Path | None = None,
+                  webhook_verifier=None) -> DemoServer:
+    return DemoServer(
+        port,
+        agent if agent is not None else GroqRefundAgent.from_env(ROOT / ".env"),
+        history_path,
+        provider=provider,
+        provider_config=provider_config,
+        fixtures_path=fixtures_path,
+        webhook_verifier=webhook_verifier,
+    )
 
 
 def main() -> None:
@@ -681,8 +918,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--history-db", type=Path, default=ROOT / "data" / "customer-history.sqlite3")
+    parser.add_argument("--stripe-fixtures", type=Path, default=ROOT / "data" / "stripe-fixtures.json")
     args = parser.parse_args()
-    with create_server(args.port, history_path=args.history_db) as server:
+    with create_server(args.port, history_path=args.history_db, fixtures_path=args.stripe_fixtures) as server:
         print(f"Rewind refund demo · http://127.0.0.1:{server.server_port}", flush=True)
         try:
             server.serve_forever()

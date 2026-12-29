@@ -200,6 +200,72 @@
         </template>
       </section>
 
+      <section class="panel provider-execution" id="provider-panel" aria-labelledby="provider-heading">
+        <div class="provider-header">
+          <div>
+            <h2 id="provider-heading">Provider execution</h2>
+            <p id="provider-subtitle">Durable execution · Policy evaluated before provider call</p>
+          </div>
+          <span class="pill sandbox" id="provider-mode-badge">Simulated</span>
+        </div>
+
+        <div class="provider-summary">
+          <div class="provider-fact">
+            <span>Verified order</span>
+            <strong id="provider-order">Order #4821 · $10.00</strong>
+          </div>
+          <div class="provider-fact">
+            <label for="provider-proposed">Agent proposed</label>
+            <div class="input-box provider-proposed-box">
+              <span aria-hidden="true">$</span>
+              <input id="provider-proposed" type="text" inputmode="decimal" autocomplete="off" value="10.00" aria-describedby="provider-error">
+            </div>
+          </div>
+          <div class="provider-fact">
+            <span>Active policy</span>
+            <strong id="provider-policy">v1 · 100%</strong>
+          </div>
+          <div class="provider-fact provider-fact-auth">
+            <span>Rewind authorizes</span>
+            <strong class="number" id="provider-authorized">$10.00</strong>
+          </div>
+        </div>
+
+        <div class="provider-status-row">
+          <div class="provider-status-copy">
+            <span class="pill sandbox" id="provider-status-badge">Ready</span>
+            <span class="pill verified" id="provider-duplicate-badge" hidden>Duplicate blocked · Replayed</span>
+            <p id="provider-status-text">Run test refund to execute only the policy-authorized amount.</p>
+          </div>
+          <div class="provider-ref-wrap">
+            <span>Provider reference</span>
+            <code id="provider-ref">—</code>
+          </div>
+        </div>
+
+        <div class="provider-actions">
+          <button class="button primary" id="provider-run" type="button">Run test refund</button>
+          <button class="button" id="provider-refresh" type="button" disabled>Refresh status</button>
+          <button class="inspect-button" id="provider-retry" type="button" hidden>Retry same execution</button>
+        </div>
+
+        <p class="alert" id="provider-error" role="alert" hidden></p>
+
+        <details class="provider-receipt" id="provider-receipt">
+          <summary>Execution receipt</summary>
+          <div class="provider-receipt-body">
+            <dl class="provider-receipt-meta">
+              <div><dt>Decision reason</dt><dd id="provider-receipt-reason">—</dd></div>
+              <div><dt>Execution ID</dt><dd><code id="provider-receipt-exec-id">—</code></dd></div>
+              <div><dt>Policy identity</dt><dd><code id="provider-receipt-policy-id">—</code></dd></div>
+              <div><dt>Remaining entitlement</dt><dd class="number" id="provider-receipt-entitlement">—</dd></div>
+            </dl>
+            <ul class="provider-timeline" id="provider-timeline" aria-label="Execution status timeline"></ul>
+            <pre class="result-json" id="provider-receipt-json" hidden></pre>
+          </div>
+        </details>
+      </section>
+
       <div class="presentation-footer" id="presentation-footer" hidden>
         <p>One verified order. One active policy. Three independent examples. No money moves.</p>
         <button class="button" id="show-details" type="button" aria-expanded="false" aria-controls="shadow-panel integration-panel enforcement-panel">Show technical details</button>
