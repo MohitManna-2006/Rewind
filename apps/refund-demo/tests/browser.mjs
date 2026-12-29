@@ -932,6 +932,72 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   await waitHistory("none", "$10.00", "$10.00");
   assert.equal(await text("history-events"), "");
 
+  // Provider execution investor flow (Simulated mode)
+  await viewport(1280, 720);
+  await click("#reset");
+  assert.equal(await text("provider-mode-badge"), "Simulated");
+  assert.equal(await text("provider-status-badge"), "Ready");
+  assert.equal(await evaluate("document.getElementById('provider-refresh').disabled"), true);
+  assert.equal(await evaluate("document.getElementById('provider-retry').hidden"), true);
+  assert.equal(await evaluate("document.getElementById('provider-receipt').open"), false);
+
+  await change("percentage", "60", "$6.00");
+  assert.equal(await text("provider-authorized"), "$6.00");
+  assert.equal(await text("provider-policy"), "v2 · 60% · Review > $25.00");
+  await click("#provider-run");
+  await waitText("provider-status-badge", "Succeeded · Simulated");
+  assert.equal(await text("provider-ref"), "Simulated (no Stripe ID)");
+  assert.equal(await evaluate("/^re_/.test(document.getElementById('provider-ref').textContent)"), false);
+  await waitText("history-balance", "$0.00");
+  assert.equal(await evaluate("document.getElementById('provider-refresh').disabled"), true);
+  assert.equal(await evaluate("document.getElementById('provider-retry').hidden"), false);
+
+  await click("#provider-retry");
+  await until(() => evaluate("!document.getElementById('provider-duplicate-badge').hidden"), "duplicate replay badge");
+  assert.equal(await text("provider-duplicate-badge"), "Duplicate blocked · Replayed");
+  await click("#provider-receipt summary");
+  assert.equal(await evaluate("document.getElementById('provider-receipt').open"), true);
+  assert.match(await text("provider-receipt-reason"), /policy_percentage/);
+  assert.equal(await text("provider-receipt-entitlement"), "$0.00");
+  assert.equal(await evaluate("document.querySelectorAll('#provider-timeline li').length >= 3"), true);
+
+  // Review threshold blocks provider call; zero entitlement blocks provider call
+  await change("threshold", "5.00", "Needs review");
+  assert.equal(await text("provider-status-badge"), "Ready");
+  await click("#provider-run");
+  await waitText("provider-status-badge", "No provider call · Review");
+  assert.equal(await text("provider-ref"), "No provider call");
+
+  // Merchant switch clears/isolates provider state and prevents late response cross-talk
+  await evaluate(`(() => {
+    const realFetch = window.fetch;
+    window.releaseProvider = null;
+    window.fetch = async (path, options) => {
+      if (path !== "/api/provider/execute") return realFetch(path, options);
+      window.fetch = realFetch;
+      const response = await realFetch(path, { ...options, signal: undefined });
+      return new Promise(resolve => { window.releaseProvider = () => resolve(response); });
+    };
+  })()`);
+  await selectMerchant("mealkit-co");
+  await click("#provider-run");
+  await until(() => evaluate("typeof window.releaseProvider === 'function'"), "held provider execute");
+  assert.equal(await evaluate("document.getElementById('provider-run').disabled"), true);
+  await selectMerchant("retail-co");
+  await evaluate("window.releaseProvider()");
+  await delay(100);
+  assert.equal(await text("provider-order"), "Order #9154 · $35.00");
+  assert.equal(await text("provider-status-badge"), "Ready");
+
+  // Mobile overflow check on provider receipt
+  await viewport(390, 844, true);
+  await click("#provider-run");
+  await waitText("provider-status-badge", "Succeeded · Simulated");
+  await click("#provider-receipt summary");
+  assert.equal(await evaluate("document.documentElement.scrollWidth === innerWidth"), true);
+  await click("#reset");
+  await assertResults("$10.00", 1, "3 of 3 authorize $10.00");
+
   assertBrowserEvents();
   console.log("Chrome offline checks passed at 1280×720, 1440×900, and 390×844.");
 
@@ -948,6 +1014,47 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
     });
     assert.deepEqual(unexpected, []);
   }
+}
+
+async function verifyMockStripe(browser, stripeUrl) {
+  const { send, events } = browser;
+  const firstEvent = events.length;
+  const evaluate = async expression => {
+    const { result, exceptionDetails } = await send("Runtime.evaluate", {
+      expression, returnByValue: true, awaitPromise: true,
+    });
+    if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
+    return result.value;
+  };
+  const click = async selector => {
+    const { x, y } = await evaluate(`(() => {
+      const element = document.querySelector(${JSON.stringify(selector)});
+      if (!element || element.disabled) throw Error("Control unavailable: " + ${JSON.stringify(selector)});
+      element.scrollIntoView({ block: "nearest" });
+      const rect = element.getBoundingClientRect();
+      return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    })()`);
+    await send("Input.dispatchMouseEvent", { type: "mousePressed", button: "left", clickCount: 1, x, y });
+    await send("Input.dispatchMouseEvent", { type: "mouseReleased", button: "left", clickCount: 1, x, y });
+  };
+  const text = id => evaluate(`document.getElementById("${id}")?.textContent.trim()`);
+  const waitText = (id, expected) => until(async () => await text(id) === expected, `${id} to say ${expected}`);
+
+  await send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
+  const nav = await send("Page.navigate", { url: stripeUrl });
+  assert.equal(nav.errorText, undefined);
+  await waitText("provider-mode-badge", "Stripe test mode");
+  await click("#provider-run");
+  await waitText("provider-status-badge", "Unknown · Reconciliation needed");
+  assert.equal(await evaluate("document.getElementById('provider-refresh').disabled"), false);
+  await waitText("history-balance", "$0.00");
+
+  await click("#provider-refresh");
+  await waitText("provider-status-badge", "Succeeded · Stripe test");
+  assert.equal(await text("provider-ref"), "re_mock_stripe_1");
+  assert.equal(await evaluate("document.getElementById('provider-refresh').disabled"), true);
+  assert.equal(events.slice(firstEvent).filter(({ method }) => method === "Runtime.exceptionThrown").length, 0);
+  console.log("Chrome mocked Stripe test-mode checks passed.");
 }
 
 const profile = await mkdtemp(join(tmpdir(), "rewind-demo-chrome-"));
@@ -981,7 +1088,9 @@ try {
   if (!baseUrl) {
     baseUrl = await startServer(
       'from run import create_server; from rewind.agent import GroqRefundAgent; ' +
-      'server = create_server(0, agent=GroqRefundAgent("")); print(server.server_port); server.serve_forever()');
+      'from rewind.providers import ProviderConfig, SimulatedRefundProvider; ' +
+      'server = create_server(0, agent=GroqRefundAgent(""), provider=SimulatedRefundProvider(), ' +
+      'provider_config=ProviderConfig(mode="simulated")); print(server.server_port); server.serve_forever()');
   }
   const portFile = join(profile, "DevToolsActivePort");
   try {
@@ -1005,6 +1114,9 @@ try {
   const mockUrl = await startServer(
     'import runpy, sys; sys.path.insert(0, "tests"); runpy.run_path("tests/mock_live_server.py", run_name="__main__")');
   await verify(browser, mockUrl, { mockLive: true });
+  const stripeMockUrl = await startServer(
+    'import runpy, sys; sys.path.insert(0, "tests"); runpy.run_path("tests/mock_stripe_server.py", run_name="__main__")');
+  await verifyMockStripe(browser, stripeMockUrl);
 } finally {
   browser?.close();
   for (const server of servers) server.kill();

@@ -2,3 +2,4 @@
 /LOCAL_HANDOFF.md
 *.sqlite3
 *.sqlite3-*
+data/stripe-*.json

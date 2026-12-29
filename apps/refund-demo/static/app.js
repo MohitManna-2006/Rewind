@@ -18,6 +18,10 @@ const consistency = byId("test-consistency");
 const copyCodeButton = byId("copy-code");
 const enforceAmount = byId("enforce-amount");
 const runEnforceButton = byId("run-enforce");
+const providerProposed = byId("provider-proposed");
+const providerRunButton = byId("provider-run");
+const providerRefreshButton = byId("provider-refresh");
+const providerRetryButton = byId("provider-retry");
 const historySelect = byId("history-scenario");
 const historyPreference = id => "rewind-history:" + id;
 const maxMessageChars = 1200;
@@ -98,6 +102,12 @@ function createMerchantState(meta) {
     enforceRequest: null,
     enforceError: "",
     enforceExecutionId: nextExecutionId(meta.id),
+    providerProposed: formatBrowserCents(meta.order.net_item_cents).replaceAll(",", "").slice(1),
+    providerExecutionId: nextExecutionId(meta.id),
+    providerLastExecutionId: null,
+    providerResult: null,
+    providerRequest: null,
+    providerError: "",
   };
 }
 
@@ -162,6 +172,7 @@ function abortStateRequests(state) {
   state.liveRequest?.abort();
   state.consistencyRequest?.abort();
   state.enforceRequest?.abort();
+  state.providerRequest?.abort();
   state.gateRequest?.abort();
   state.historyRequest?.abort();
   state.historyRequest = null;
@@ -173,6 +184,7 @@ function restoreDemoView(announce) {
   if (evidenceDialog.open) evidenceDialog.close();
   closeMerchantMenu();
   resetCopyButton();
+  byId("provider-receipt").open = false;
 
   merchantStates = {};
   for (const meta of demo.merchants) {
@@ -185,6 +197,7 @@ function restoreDemoView(announce) {
   renderOrder();
   message.value = state.message;
   enforceAmount.value = state.enforceAmount;
+  providerProposed.value = state.providerProposed;
   renderResults();
   if (announce) {
     window.scrollTo({top:0,behavior:"instant"});
@@ -204,12 +217,13 @@ async function resetDemo() {
   for (const state of Object.values(merchantStates)) abortStateRequests(state);
   try {
     const response = await post("/api/reset", {});
-    if (!response.ok) throw new Error((await response.json()).error);
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.error || "Could not reset the demo history.");
     for (const { id } of demo.merchants) saveHistoryScenario(id, "none");
     byId("history-content").querySelector("details").open = false;
     await loadDemo(true);
-  } catch {
-    write("load-error", "Could not reset the demo history. Try again when the local server is running.");
+  } catch (error) {
+    write("load-error", error?.message || "Could not reset the demo history. Try again when the local server is running.");
     byId("load-error").hidden = false;
     renderResults();
   } finally {
@@ -226,6 +240,8 @@ function selectMerchant(nextId) {
   const prior = currentState();
   prior.historyRequest?.abort();
   prior.historyRequest = null;
+  prior.providerRequest?.abort();
+  prior.providerRequest = null;
   closeMerchantMenu();
   resetCopyButton();
   activeMerchantId = nextId;
@@ -235,7 +251,9 @@ function selectMerchant(nextId) {
   syncMerchantPicker();
   message.value = state.message;
   enforceAmount.value = state.enforceAmount;
+  providerProposed.value = state.providerProposed;
   byId("history-content").querySelector("details").open = false;
+  byId("provider-receipt").open = false;
   renderResults();
   refreshHistory(state, savedHistoryScenario(nextId) ?? state.active.history?.scenario ?? "none");
   write("announcement", `${state.name}. Policy v${state.active.policy.version}. ${state.active.summary}.`);
@@ -309,6 +327,7 @@ async function refreshHistory(state, scenario) {
   renderHistory();
   renderComparison();
   renderWording();
+  renderProvider();
   renderEnforcement();
   try {
     const response = await post("/api/policy", {
@@ -1269,10 +1288,231 @@ function moveMerchantFocus(step) {
   options[(index + step + options.length) % options.length].focus();
 }
 
+function clearProvider(state = currentState()) {
+  if (!state) return;
+  state.providerRequest?.abort();
+  state.providerRequest = null;
+  state.providerResult = null;
+  state.providerError = "";
+  state.providerLastExecutionId = null;
+  state.providerExecutionId = nextExecutionId(state.id);
+}
+
+function renderProvider() {
+  const state = currentState();
+  if (!state || !demo) return;
+  const providerMeta = demo.provider ?? { mode: "simulated", label: "Simulated", simulated: true };
+  const policy = state.active.policy;
+  const history = state.active.history;
+  const res = state.providerResult;
+  const busy = !!state.providerRequest || !!state.historyRequest;
+
+  write("provider-subtitle", `${state.name} · Policy v${policy.version} · Durable execution boundary`);
+  const modeBadge = byId("provider-mode-badge");
+  modeBadge.textContent = providerMeta.label;
+  modeBadge.className = `pill ${providerMeta.simulated ? "sandbox" : "verified"}`;
+
+  write("provider-order", `Order #${state.order.number} · ${state.order.price}`);
+  providerProposed.value = state.providerProposed;
+  providerProposed.disabled = busy;
+  write("provider-policy", `v${policy.version} · ${policy.refund_percentage}% · Review > $${policy.review_above}`);
+
+  const activeDecision = res ? res.decision : (state.historyRequest ? null : state.active.decisions[0]);
+  const authEl = byId("provider-authorized");
+  showDecision(authEl, activeDecision);
+
+  byId("provider-panel").setAttribute("aria-busy", String(!!state.providerRequest));
+  providerRunButton.disabled = busy;
+  providerRunButton.textContent = state.providerRequest ? "Submitting…" : "Run test refund";
+  const canRefresh = !!res && (res.reconciliation_needed || (
+    res.provider_mode === "stripe_test" && !!res.provider_refund_id
+    && !["succeeded", "failed", "canceled"].includes(res.local_state)
+  ));
+  providerRefreshButton.disabled = busy || !canRefresh;
+  providerRetryButton.hidden = !state.providerLastExecutionId;
+  providerRetryButton.disabled = busy || !state.providerLastExecutionId;
+
+  const errEl = byId("provider-error");
+  errEl.textContent = state.providerError;
+  errEl.hidden = !state.providerError;
+  providerProposed.toggleAttribute("aria-invalid", !!state.providerError);
+
+  const statusBadge = byId("provider-status-badge");
+  const dupBadge = byId("provider-duplicate-badge");
+  dupBadge.hidden = !res?.duplicate_prevented;
+
+  if (!res) {
+    statusBadge.className = "pill sandbox";
+    statusBadge.textContent = "Ready";
+    write("provider-status-text", "Run test refund to persist an authorized intent and execute only the permitted amount.");
+    write("provider-ref", "—");
+  } else {
+    const stateLabels = {
+      succeeded: [res.simulated ? "Succeeded · Simulated" : "Succeeded · Stripe test", "pill verified",
+        res.duplicate_prevented
+          ? "Same execution ID returned the stored result; no new refund was created."
+          : (res.simulated
+            ? "Simulated refund settled locally. No Stripe API call was made."
+            : "Stripe test refund settled.")],
+      pending: ["Pending", "pill sandbox", "Provider hold is active. Use Refresh status to check settlement."],
+      unknown: ["Unknown · Reconciliation needed", "pill sandbox", "Provider outcome is unknown. Hold is retained until reconciled."],
+      manual_review_required: ["Reconciliation needed", "pill sandbox", "Idempotency window expired or mismatch detected; hold retained."],
+      blocked_review: ["No provider call · Review", "pill sandbox", "Rewind routed to human review; no provider call was made."],
+      authorized_zero: ["No provider call · $0.00", "pill sandbox", "Zero remaining entitlement; no provider call was made."],
+      authorized_credit: ["No provider call · Store credit", "pill sandbox", "Store credit authorized; no cash provider call was made."],
+      failed: ["Failed · Hold released", "pill sandbox", res.error || "Provider refund failed; hold released."],
+      canceled: ["Canceled · Hold released", "pill sandbox", "Provider refund was canceled; hold released."],
+    };
+    const [badgeText, badgeClass, detailText] = stateLabels[res.local_state] || ["Pending", "pill sandbox", "Use Refresh status to check."];
+    statusBadge.className = badgeClass;
+    statusBadge.textContent = badgeText;
+    write("provider-status-text", detailText);
+    if (res.provider_refund_id) write("provider-ref", res.provider_refund_id);
+    else if (!res.provider_called) write("provider-ref", "No provider call");
+    else if (res.simulated) write("provider-ref", "Simulated (no Stripe ID)");
+    else write("provider-ref", "Pending reference");
+  }
+
+  write("provider-receipt-reason", res ? `${res.decision.reason} · ${res.decision.explanation}` : (activeDecision ? `${activeDecision.reason} · ${activeDecision.explanation}` : "—"));
+  write("provider-receipt-exec-id", res ? res.execution_id : state.providerExecutionId);
+  write("provider-receipt-policy-id", shortDigest(res ? res.policy_sha256 : state.active.evidence.policy_sha256));
+  const receiptHistory = res?.history ?? history;
+  write("provider-receipt-entitlement", receiptHistory
+    ? formatBrowserCents(receiptHistory.remaining_entitlement_cents ?? receiptHistory.remaining_cents)
+    : "—");
+
+  const timelineItems = (res?.timeline ?? []).map(entry => {
+    const li = document.createElement("li");
+    const left = document.createElement("strong");
+    left.textContent = `${entry.state} · ${entry.source}`;
+    const right = document.createElement("span");
+    right.textContent = entry.detail;
+    li.append(left, right);
+    return li;
+  });
+  byId("provider-timeline").replaceChildren(...timelineItems);
+  const receiptJsonEl = byId("provider-receipt-json");
+  receiptJsonEl.hidden = !res;
+  if (res) {
+    receiptJsonEl.textContent = JSON.stringify({
+      provider_mode: res.provider_mode,
+      simulated: res.simulated,
+      execution_id: res.execution_id,
+      idempotency_key: res.idempotency_key,
+      order_id: res.order_id,
+      currency: res.currency,
+      proposed_cents: res.proposed_cents,
+      authorized_cents: res.authorized_cents,
+      local_state: res.local_state,
+      provider_called: res.provider_called,
+      provider_refund_id: res.provider_refund_id,
+      duplicate_prevented: res.duplicate_prevented,
+      hold_active: res.hold_active,
+      policy_version: res.policy_version,
+      policy_sha256: res.policy_sha256,
+    }, null, 2);
+  }
+}
+
+async function executeProviderRefund({ retry = false } = {}) {
+  const targetState = currentState();
+  if (!targetState || targetState.providerRequest || targetState.historyRequest) return;
+  const raw = targetState.providerProposed.trim();
+  if (raw && !/^(?:[0-9]+(?:\.[0-9]{1,2})?|\.[0-9]{1,2})$/.test(raw)) {
+    targetState.providerError = "Enter a nonnegative USD amount with at most two decimals.";
+    renderProvider();
+    return;
+  }
+  const executionId = retry ? targetState.providerLastExecutionId : targetState.providerExecutionId;
+  if (!executionId) return;
+  const controller = new AbortController();
+  targetState.providerRequest = controller;
+  targetState.providerError = "";
+  renderProvider();
+  try {
+    const response = await post("/api/provider/execute", {
+      merchant_id: targetState.id,
+      active: targetState.active.policy,
+      proposed_amount: raw,
+      history_scenario: targetState.active.history?.scenario ?? "none",
+      history_generation: targetState.active.history?.generation,
+      execution_id: executionId,
+    }, controller.signal);
+    const result = await response.json();
+    if (targetState.providerRequest !== controller) return;
+    if (response.ok) {
+      targetState.providerResult = result;
+      targetState.providerLastExecutionId = result.execution_id;
+      if (!retry) targetState.providerExecutionId = nextExecutionId(targetState.id);
+      if (result.history) {
+        targetState.active.history = result.history;
+      }
+      if (currentState() === targetState) {
+        renderResults();
+        write("announcement", byId("provider-status-text").textContent);
+        refreshHistory(targetState, result.history?.scenario ?? targetState.active.history?.scenario ?? "none");
+      }
+    } else {
+      targetState.providerError = result.error ?? "Provider execution failed.";
+      if (currentState() === targetState) write("announcement", targetState.providerError);
+    }
+  } catch {
+    if (targetState.providerRequest === controller) {
+      targetState.providerError = "Could not reach the local server. Try again with the same execution ID.";
+      if (currentState() === targetState) write("announcement", targetState.providerError);
+    }
+  } finally {
+    if (targetState.providerRequest === controller) {
+      targetState.providerRequest = null;
+      if (currentState() === targetState) renderProvider();
+    }
+  }
+}
+
+async function reconcileProviderRefund() {
+  const targetState = currentState();
+  const executionId = targetState?.providerLastExecutionId;
+  if (!targetState || !executionId || targetState.providerRequest || targetState.historyRequest) return;
+  const controller = new AbortController();
+  targetState.providerRequest = controller;
+  targetState.providerError = "";
+  renderProvider();
+  try {
+    const response = await post("/api/provider/reconcile", {
+      merchant_id: targetState.id,
+      execution_id: executionId,
+      active: targetState.active.policy,
+    }, controller.signal);
+    const result = await response.json();
+    if (targetState.providerRequest !== controller) return;
+    if (response.ok) {
+      targetState.providerResult = result;
+      if (result.history) targetState.active.history = result.history;
+      if (currentState() === targetState) {
+        renderResults();
+        write("announcement", byId("provider-status-text").textContent);
+        refreshHistory(targetState, result.history?.scenario ?? targetState.active.history?.scenario ?? "none");
+      }
+    } else {
+      targetState.providerError = result.error ?? "Could not refresh provider status.";
+    }
+  } catch {
+    if (targetState.providerRequest === controller) {
+      targetState.providerError = "Could not reach the local server to refresh status.";
+    }
+  } finally {
+    if (targetState.providerRequest === controller) {
+      targetState.providerRequest = null;
+      if (currentState() === targetState) renderProvider();
+    }
+  }
+}
+
 function renderResults() {
   renderHistory();
   renderComparison();
   renderWording();
+  renderProvider();
   renderShadow();
   renderIntegration();
   renderPolicyGate();
@@ -1427,6 +1667,7 @@ async function evaluateDraft(commit) {
       targetState.gateError = "";
       targetState.shadowDiff = result.shadow_diff ?? targetState.shadowDiff;
       clearEnforcement(targetState);
+      clearProvider(targetState);
       if (currentState() === targetState) {
         renderResults();
         closeEditor();
@@ -1486,6 +1727,7 @@ historySelect.addEventListener("change", () => {
   const state = currentState();
   if (!state || resetting) return;
   clearEnforcement(state);
+  clearProvider(state);
   refreshHistory(state, historySelect.value);
 });
 merchantSelect.addEventListener("change", () => {
@@ -1565,6 +1807,16 @@ check.addEventListener("click", checkLive);
 consistency.addEventListener("click", testConsistency);
 copyCodeButton.addEventListener("click", copyIntegrationCode);
 runEnforceButton.addEventListener("click", runEnforcement);
+providerRunButton.addEventListener("click", () => executeProviderRefund({ retry: false }));
+providerRetryButton.addEventListener("click", () => executeProviderRefund({ retry: true }));
+providerRefreshButton.addEventListener("click", reconcileProviderRefund);
+providerProposed.addEventListener("input", () => {
+  const state = currentState();
+  if (!state) return;
+  state.providerProposed = providerProposed.value;
+  clearProvider(state);
+  renderProvider();
+});
 enforceAmount.addEventListener("input", () => {
   const state = currentState();
   if (!state) return;

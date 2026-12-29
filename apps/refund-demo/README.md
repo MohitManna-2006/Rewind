@@ -149,3 +149,93 @@ policy response) and optionally `previous` (its immediately preceding policy).
 Without arguments, the CLI runs the full regression suite as before.
 
 Round-three presentation details: the fixed prompt-injection illustration explicitly labels its $500 example offer as simulated; the server evaluates it against verified facts and the active policy, without model or payment calls. Arbitrary edited claims are still unclassified until checked. Scenario cards run the local simulated SDK boundary directly. Shadow projections report direct overpayment amounts and cash-instead-of-credit case counts separately, and the policy gate lists changed replay outcomes.
+
+## Provider execution & Stripe test mode
+
+By default, **Provider execution** runs against `SimulatedRefundProvider` (`REWIND_PAYMENT_PROVIDER=simulated`) using the Python standard library only. Simulated runs never call Stripe and never display fabricated Stripe IDs.
+
+### Optional Stripe test-mode setup
+
+1. Install the optional Stripe Python SDK (needed for webhook signature verification and SDK mode):
+
+   ```sh
+   python3 -m pip install -r apps/refund-demo/requirements-stripe.txt
+   ```
+
+2. Configure `apps/refund-demo/.env` (git-ignored) with test-only credentials (`sk_test_...` / `rk_test_...`; live keys and live objects are rejected):
+
+   ```dotenv
+   REWIND_PAYMENT_PROVIDER=stripe_test
+   STRIPE_TEST_SECRET_KEY=sk_test_...
+   STRIPE_WEBHOOK_SECRET=whsec_...
+   ```
+
+3. Create nonsecret Stripe test PaymentIntent mappings once (never run automatically on page load):
+
+   ```sh
+   python3 apps/refund-demo/stripe_setup.py
+   ```
+
+   This saves only nonsecret `pi_...` / `ch_...` IDs to the git-ignored `apps/refund-demo/data/stripe-fixtures.json`.
+
+4. Launch the loopback server and open `http://127.0.0.1:8000` (or `?presentation=1`):
+
+   ```sh
+   python3 apps/refund-demo/run.py
+   ```
+
+### Isolated clean Stripe sandbox demo (preserves existing database)
+
+To run a fresh Demo Kitchen sandbox demo without touching `customer-history.sqlite3` or `stripe-fixtures.json`:
+
+1. Create a fresh Stripe test PaymentIntent in a separate git-ignored fixture file (substitute your venv's `python` when `stripe` is installed in a virtualenv, e.g. `~/.venvs/rewind/bin/python`):
+
+   ```sh
+   python3 apps/refund-demo/stripe_setup.py \
+     --merchant demo-kitchen \
+     --fixtures-path apps/refund-demo/data/stripe-sandbox-demo-fixtures.json
+   ```
+
+   (`--history-db` on `stripe_setup.py` is only used with `--cleanup-local`; `run.py` initializes the isolated SQLite database.)
+
+2. Launch the demo on a dedicated port with the isolated database and fixture mapping:
+
+   ```sh
+   python3 apps/refund-demo/run.py \
+     --port 8001 \
+     --history-db apps/refund-demo/data/stripe-sandbox-demo.sqlite3 \
+     --stripe-fixtures apps/refund-demo/data/stripe-sandbox-demo-fixtures.json
+   ```
+
+   Open `http://127.0.0.1:8001` (or `http://127.0.0.1:8001/?presentation=1`). Both `stripe-sandbox-demo.sqlite3` and `stripe-sandbox-demo-fixtures.json` are git-ignored.
+
+   Note: `POST /api/provider/reconcile` (**Refresh status**) is read-only and never creates new refunds; explicit crash recovery uses `POST /api/provider/execute` with the same `execution_id` and original idempotency key.
+
+### Durable execution, reconciliation, and reset semantics
+
+- `rewind/providers/` defines `RefundProvider`, `SimulatedRefundProvider`, and `StripeTestRefundProvider`.
+- `rewind/execution.py` (`ProviderExecutionService`) runs a single-host SQLite migration (`schema_migrations` v2: `provider_executions`, `provider_execution_events`, `provider_webhook_events`). It evaluates policy against committed history, persists the authorized intent, stable idempotency key (`rewind:<merchant_id>:<execution_id>`), and pending hold **before** any provider call, and performs provider HTTP calls outside SQLite write transactions.
+- Pending and unknown outcomes retain their entitlement hold until `POST /api/provider/reconcile` or a verified `POST /api/provider/webhook` resolves them. Expired idempotency windows transition to `manual_review_required` without issuing a fresh key.
+- `POST /api/reset` never cancels or erases an unresolved Stripe test execution (returning HTTP 409 until reconciled). Local cleanup after checking for unresolved operations is explicit via `python3 apps/refund-demo/stripe_setup.py --cleanup-local`.
+- **Routes:** `GET /api/provider/status`, `GET /api/provider/executions?merchant_id=...&execution_id=...`, `POST /api/provider/execute`, `POST /api/provider/reconcile`, and `POST /api/provider/webhook`.
+
+### Manual investor demo script (Provider execution)
+
+1. Keep **Demo Kitchen** selected (verified $10.00 order #4821). Open **Edit policy**, set **Refund percentage** to **60**, and click **Apply & recheck**.
+2. In **Provider execution**, verify **Agent proposed** is `$10.00` and **Rewind authorizes** is `$6.00` under `v2`.
+3. Click **Run test refund** to see `Succeeded · Simulated` (or `Succeeded · Stripe test` with its `re_...` ID when configured) and remaining entitlement drop to `$0.00`.
+4. Click **Retry same execution** and confirm **Duplicate blocked · Replayed** appears with no second refund created.
+5. Expand **Execution receipt** to inspect the decision reason, execution ID, policy SHA-256 identity, remaining entitlement, and status timeline.
+
+### Opt-in genuine Stripe test-mode smoke test
+
+```sh
+REWIND_PAYMENT_PROVIDER=stripe_test STRIPE_TEST_SECRET_KEY=sk_test_... python3 apps/refund-demo/stripe_smoke_test.py
+```
+
+Without credentials, it prints a skip notice and exits `0`.
+
+### Known limitations and rollback
+
+- SQLite provides single-host coordination only; distributed multi-host exactly-once execution, production auth, and secret management are out of scope.
+- To roll back to pure simulated mode without removing code, set `REWIND_PAYMENT_PROVIDER=simulated` (or unset it) and restart `run.py`.

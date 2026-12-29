@@ -65,9 +65,78 @@ CREATE TABLE IF NOT EXISTS refund_executions (
 );
 """
 
+SCHEMA_V2 = """
+CREATE TABLE IF NOT EXISTS schema_migrations (
+    version INTEGER PRIMARY KEY,
+    applied_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS provider_executions (
+    merchant_id TEXT NOT NULL,
+    execution_id TEXT NOT NULL,
+    scenario TEXT NOT NULL,
+    order_id INTEGER NOT NULL,
+    issue_kind TEXT NOT NULL,
+    currency TEXT NOT NULL,
+    generation INTEGER NOT NULL,
+    request_fingerprint TEXT NOT NULL,
+    provider_mode TEXT NOT NULL CHECK (provider_mode IN ('simulated', 'stripe_test')),
+    idempotency_key TEXT NOT NULL,
+    provider_target_ref TEXT,
+    policy_snapshot TEXT NOT NULL,
+    order_snapshot TEXT NOT NULL,
+    issue_snapshot TEXT NOT NULL,
+    decision_json TEXT NOT NULL,
+    proposed_cents INTEGER,
+    authorized_cents INTEGER,
+    local_state TEXT NOT NULL CHECK (local_state IN (
+        'blocked_review', 'authorized_zero', 'authorized_credit',
+        'authorized', 'submitting', 'pending', 'succeeded',
+        'failed', 'canceled', 'unknown', 'manual_review_required'
+    )),
+    provider_refund_id TEXT,
+    provider_status TEXT,
+    reservation_event_id TEXT,
+    error_code TEXT,
+    error_message TEXT,
+    attempt_count INTEGER NOT NULL DEFAULT 0,
+    idempotency_expires_at INTEGER,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    submitted_at INTEGER,
+    settled_at INTEGER,
+    PRIMARY KEY (merchant_id, execution_id),
+    UNIQUE (merchant_id, idempotency_key)
+);
+CREATE INDEX IF NOT EXISTS provider_executions_by_refund_id
+    ON provider_executions (provider_refund_id);
+CREATE TABLE IF NOT EXISTS provider_execution_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    merchant_id TEXT NOT NULL,
+    execution_id TEXT NOT NULL,
+    state TEXT NOT NULL,
+    source TEXT NOT NULL,
+    detail TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS provider_events_by_execution
+    ON provider_execution_events (merchant_id, execution_id, id);
+CREATE TABLE IF NOT EXISTS provider_webhook_events (
+    provider TEXT NOT NULL,
+    event_id TEXT NOT NULL,
+    event_type TEXT NOT NULL,
+    provider_refund_id TEXT,
+    received_at INTEGER NOT NULL,
+    PRIMARY KEY (provider, event_id)
+);
+"""
+
 
 class HistoryResetConflict(ValueError):
     """An execution refers to a demo dataset replaced by Reset."""
+
+
+class UnresolvedProviderExecutionError(RuntimeError):
+    """Reset cannot discard or mask an unresolved Stripe test execution."""
 
 
 class ReservationNotFound(LookupError):
@@ -117,7 +186,11 @@ class HistoryStore:
         path.parent.mkdir(parents=True, exist_ok=True)
         with closing(sqlite3.connect(path, timeout=10)) as db:
             db.executescript(SCHEMA)
+            db.executescript(SCHEMA_V2)
         with self._transaction(write=True) as db:
+            now = int(time.time())
+            db.execute("INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (1, ?)", (now,))
+            db.execute("INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (2, ?)", (now,))
             if not db.execute("SELECT 1 FROM demo_history_state WHERE singleton = 1").fetchone():
                 self._seed(db)
                 db.execute("INSERT INTO demo_history_state VALUES (1, 1)")
@@ -132,6 +205,15 @@ class HistoryStore:
 
     def reset_demo(self) -> None:
         with self._transaction(write=True) as db:
+            unresolved = db.execute("""
+                SELECT COUNT(*) FROM provider_executions
+                WHERE provider_mode = 'stripe_test'
+                  AND local_state IN ('authorized', 'submitting', 'pending', 'unknown', 'manual_review_required')
+            """).fetchone()[0]
+            if unresolved:
+                raise UnresolvedProviderExecutionError(
+                    "Cannot reset demo state while a Stripe test execution is pending or unknown. Reconcile it first."
+                )
             db.execute("DELETE FROM orders WHERE demo_owned = 1")
             self._seed(db)
             db.execute("UPDATE demo_history_state SET generation = generation + 1 WHERE singleton = 1")
