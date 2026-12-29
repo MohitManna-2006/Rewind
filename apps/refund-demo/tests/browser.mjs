@@ -17,8 +17,8 @@ assert.ok(chromePath, "Install Chrome or Chromium, or set CHROME_BIN.");
 const screenshotDir = process.env.REWIND_SCREENSHOTS;
 const cwd = fileURLToPath(new URL("..", import.meta.url));
 
-async function until(check, description) {
-  for (let attempt = 0; attempt < 150; attempt++) {
+async function until(check, description, attempts = 150) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
     if (await check()) return;
     await delay(40);
   }
@@ -824,7 +824,11 @@ const chrome = spawn(chromePath, [
   "--headless=new", "--no-first-run", "--no-default-browser-check", "--disable-background-networking",
   "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1",
   "--remote-debugging-port=0", "--user-data-dir=" + profile, "about:blank",
-], { stdio: "ignore" });
+], { stdio: ["ignore", "ignore", "pipe"] });
+let chromeLaunchError = null;
+let chromeStderr = "";
+chrome.on("error", error => { chromeLaunchError = error; });
+chrome.stderr.on("data", data => { chromeStderr = (chromeStderr + data.toString()).slice(-12000); });
 let baseUrl = process.env.REWIND_DEMO_URL;
 const servers = [];
 let browser;
@@ -849,7 +853,19 @@ try {
       'server = create_server(0, agent=GroqRefundAgent("")); print(server.server_port); server.serve_forever()');
   }
   const portFile = join(profile, "DevToolsActivePort");
-  await until(() => existsSync(portFile), "Chrome debugging port");
+  try {
+    await until(() => {
+      if (chromeLaunchError) throw chromeLaunchError;
+      if (chrome.exitCode !== null || chrome.signalCode !== null) {
+        throw new Error("Chrome exited before opening its debug port: " +
+          (chrome.exitCode ?? chrome.signalCode));
+      }
+      return existsSync(portFile);
+    }, "Chrome debugging port", 750);
+  } catch (error) {
+    throw new Error("Chrome startup failed: " + error.message +
+      (chromeStderr ? "\n" + chromeStderr : ""));
+  }
   const [port] = (await readFile(portFile, "utf-8")).split("\n");
   const response = await fetch(`http://127.0.0.1:${port}/json/list`);
   const [tab] = await response.json();
@@ -862,7 +878,7 @@ try {
   browser?.close();
   for (const server of servers) server.kill();
   chrome.kill();
-  await new Promise(resolve => chrome.exitCode !== null || chrome.signalCode !== null
+  await new Promise(resolve => chromeLaunchError || chrome.exitCode !== null || chrome.signalCode !== null
     ? resolve() : chrome.once("exit", resolve));
   await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 }
