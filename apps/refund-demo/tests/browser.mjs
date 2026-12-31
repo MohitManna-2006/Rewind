@@ -1166,8 +1166,9 @@ async function verifyResilience(browser, baseUrl, { live = false } = {}) {
   })()`);
   const restore = () => evaluate("window.fetch = window.realFetch; window.dispatchEvent(new Event('online'))");
   await send("Emulation.setDeviceMetricsOverride", {width:1280,height:720,deviceScaleFactor:1,mobile:false});
-  await send("Page.navigate", {url:baseUrl});
-  await wait("document.getElementById('summary-text').textContent.includes('3 of 3')", "initial example rows");
+  const navigation = await send("Page.navigate", {url:baseUrl});
+  assert.equal(navigation.errorText, undefined, "Could not open " + baseUrl);
+  await wait(`location.href === ${JSON.stringify(baseUrl)} && document.getElementById('summary-text')?.textContent.includes('3 of 3') === true`, "initial example rows");
   if (live) {
     await fail(["/api/live","/api/consistency"]);
     await click("check-live");
