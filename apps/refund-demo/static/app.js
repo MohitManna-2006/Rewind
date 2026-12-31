@@ -38,16 +38,78 @@ let copyTimer;
 let enforceCounter = 0;
 let editorOpener = null;
 let resetting = false;
+let resetUnconfirmed = false;
+let serverReachable = null;
+let liveStatus = "not_checked";
+let healthRequest = null;
+let currentView = "live";
 const presentationMode = new URLSearchParams(window.location.search).get("presentation") === "1";
 
+// Bound both connection and response-body waits. Caller cancellation still
+// supersedes older merchant, policy and execution operations.
+function timedFetch(path, options = {}, timeout = 8000) {
+  const deadline = AbortSignal.timeout(timeout);
+  const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
+  return fetch(path, {...options, signal, cache: "no-store"}).then(response => {
+    if (serverReachable === false && response.ok) void pingHealth();
+    return response;
+  }).catch(error => {
+    if (!options.signal?.aborted) setServerHealth(false);
+    throw error;
+  });
+}
+
 function post(path, payload, signal) {
-  return fetch(path, {
+  const timeout = path === "/api/live" || path === "/api/consistency" ? 55000
+    : path.startsWith("/api/provider/") ? 35000 : 8000;
+  return timedFetch(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
     signal,
-  });
+  }, timeout);
 }
+
+function setServerHealth(reachable, liveAvailable = demo?.live_available, modelStatus = liveStatus) {
+  const changed = serverReachable !== reachable || liveStatus !== modelStatus || (demo && liveAvailable !== demo.live_available);
+  serverReachable = reachable;
+  liveStatus = modelStatus;
+  if (demo && typeof liveAvailable === "boolean") demo.live_available = liveAvailable;
+  const badge = byId("demo-status");
+  badge.textContent = reachable ? (demo?.live_available
+    ? liveStatus === "unavailable" ? "Ready · AI unavailable" : liveStatus === "reachable" ? "Ready · AI checked" : "Ready · AI configured"
+    : "Ready · Sandbox") : "Offline · cached view";
+  badge.classList.toggle("offline", !reachable);
+  badge.title = reachable ? "Local server reachable. AI configured does not guarantee model availability." :
+    "Local server is unreachable. Displayed example results are not new authorizations.";
+  if (changed && currentState()) {
+    renderComparison();
+    renderProvider();
+    renderEnforcement();
+  }
+}
+
+async function pingHealth() {
+  if (healthRequest) return;
+  const request = new AbortController();
+  healthRequest = request;
+  try {
+    const response = await fetch("/api/health", {cache:"no-store",
+      signal: AbortSignal.any([request.signal, AbortSignal.timeout(2500)])});
+    if (!response.ok) throw new Error("Health request failed");
+    const health = await response.json();
+    if (health.status !== "ready") throw new Error("Local server is not ready");
+    setServerHealth(true, health.live_available, health.live_status ?? "not_checked");
+  } catch {
+    setServerHealth(false);
+  } finally {
+    if (healthRequest === request) healthRequest = null;
+  }
+}
+window.addEventListener("online", pingHealth);
+window.addEventListener("focus", pingHealth);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) pingHealth(); });
+setInterval(pingHealth, 3000);
 
 function nextExecutionId(merchantId) {
   const prefix = merchantId ? `exec-${merchantId}-` : "exec-";
@@ -105,6 +167,7 @@ function createMerchantState(meta) {
     ruleSuite: meta.rule_suite,
     projection: meta.projection,
     projectionVolume: 50000,
+    projectionRate: 400,
     gateResult: null,
     gateRequest: null,
     gateError: "",
@@ -144,13 +207,13 @@ async function loadDemo(announce = false) {
   setMerchantPickerDisabled(true);
   byId("load-error").hidden = true;
   try {
-    const response = await fetch("/api/demo");
+    const response = await timedFetch("/api/demo");
     if (!response.ok) throw new Error();
     demo = await response.json();
-    write("demo-status", demo.live_available ? "Live configured · Sandbox" : "Sandbox · example offers");
+    setServerHealth(true, demo.live_available, demo.live_status ?? "not_checked");
     restoreDemoView(announce);
     byId("dashboard").hidden = false;
-    byId("edit").disabled = false;
+    byId("header-edit").disabled = false;
     syncHeaderEdit();
     byId("open-evidence").disabled = false;
     setMerchantPickerDisabled(false);
@@ -160,7 +223,8 @@ async function loadDemo(announce = false) {
       refreshHistory(currentState(), saved);
     }
   } catch {
-    write("load-error", "The demo could not load. Check the local server and use Reset to try again.");
+    setServerHealth(false);
+    write("load-error", demo ? "The server did not reload the demo. Cached examples remain visible; use Reset when it returns." : "The demo could not load. Check the local server and use Reset to try again.");
     byId("load-error").hidden = false;
   } finally {
     byId("reset").disabled = false;
@@ -203,13 +267,15 @@ function abortStateRequests(state) {
   state.providerRequest?.abort();
   state.gateRequest?.abort();
   state.historyRequest?.abort();
-  state.historyRequest = null;
+  for (const key of ["liveRequest","consistencyRequest","enforceRequest","providerRequest","gateRequest","historyRequest"]) state[key] = null;
 }
 
 function restoreDemoView(announce) {
   for (const state of Object.values(merchantStates)) abortStateRequests(state);
   if (editor.open) closeEditor();
   if (evidenceDialog.open) evidenceDialog.close();
+  for (const dialog of document.querySelectorAll("dialog.manual-copy[open]")) dialog.close();
+  for (const detail of document.querySelectorAll("details[open]")) detail.open = false;
   closeMerchantMenu();
   resetCopyButton();
   byId("provider-receipt").open = false;
@@ -227,6 +293,8 @@ function restoreDemoView(announce) {
   enforceAmount.value = state.enforceAmount;
   providerProposed.value = state.providerProposed;
   renderResults();
+  if (!presentationMode) selectView("live", false);
+  else if (announce) setPresentationDetails(false);
   if (announce) {
     window.scrollTo({top:0,behavior:"instant"});
     syncHeaderEdit();
@@ -241,20 +309,23 @@ async function resetDemo() {
   byId("reset").disabled = true;
   byId("dashboard").inert = true;
   setMerchantPickerDisabled(true);
-  if (editor.open) closeEditor();
-  for (const state of Object.values(merchantStates)) abortStateRequests(state);
+  // Restore the presentation immediately, but retain recovery IDs until the
+  // server confirms it reset the ledger. No new refund can be started meanwhile.
+  resetUnconfirmed = true;
+  restoreDemoView(true);
   try {
     const response = await post("/api/reset", {});
     const payload = await response.json();
-    if (!response.ok) throw new Error(payload.error || "Could not reset the demo history.");
+    if (!response.ok || payload.reset !== true) throw new Error(payload.error || "Server did not confirm reset.");
+    resetUnconfirmed = false;
     for (const { id } of demo.merchants) {
       saveHistoryScenario(id, "none");
       if (merchantStates[id]) rememberProviderExecution(merchantStates[id], null, false);
     }
-    byId("history-content").querySelector("details").open = false;
     await loadDemo(true);
   } catch (error) {
-    write("load-error", error?.message || "Could not reset the demo history. Try again when the local server is running.");
+    write("load-error", "View reset, but the server ledger was not reset (unconfirmed). " +
+      (error?.message === "Failed to fetch" ? "Reconnect and retry Reset." : (error?.message || "Reconnect and retry Reset.")));
     byId("load-error").hidden = false;
     renderResults();
   } finally {
@@ -277,6 +348,9 @@ function selectMerchant(nextId) {
   resetCopyButton();
   activeMerchantId = nextId;
   const state = currentState();
+  // Errors belong to an attempted operation, not a merchant profile. Keep
+  // receipts and successful results, but never replay another profile's errors.
+  for (const key of ["historyError","liveError","consistencyError","gateError","enforceError","providerError"]) state[key] = "";
   merchantSelect.value = nextId;
   renderOrder();
   syncMerchantPicker();
@@ -286,7 +360,7 @@ function selectMerchant(nextId) {
   byId("history-content").querySelector("details").open = false;
   byId("provider-receipt").open = false;
   renderResults();
-  refreshHistory(state, savedHistoryScenario(nextId) ?? state.active.history?.scenario ?? "none");
+  if (!resetUnconfirmed) refreshHistory(state, savedHistoryScenario(nextId) ?? state.active.history?.scenario ?? "none");
   write("announcement", `${state.name}. Policy v${state.active.policy.version}. ${state.active.summary}.`);
 }
 
@@ -295,14 +369,15 @@ function renderHistory() {
   const history = state.active.history;
   const loading = !!state.historyRequest;
   byId("customer-history").setAttribute("aria-busy", String(loading));
-  for (const id of ["edit", "header-edit", "open-evidence", "integration-policy-pill"]) byId(id).disabled = loading;
+  for (const id of ["header-edit", "open-evidence", "integration-policy-pill"]) byId(id).disabled = loading;
+  historySelect.disabled = resetUnconfirmed;
   if (!loading) historySelect.value = history?.scenario ?? "none";
   write("history-merchant", "Demo data · " + state.name);
   byId("history-loading").hidden = !loading;
   write("history-error", state.historyError);
   byId("history-error").hidden = !state.historyError;
-  byId("history-content").hidden = loading || !history;
-  if (!history || loading) return;
+  byId("history-content").hidden = !history;
+  if (!history) return;
   const amount = formatBrowserCents;
   write("history-identity", `Customer ${history.customer_id} · Order #${history.order_id}`);
   const rows = history.events.map(event => {
@@ -402,39 +477,44 @@ function renderComparison() {
   if (!state) return;
   const example = state.examples[0];
   const edited = state.message !== example.message;
-  const showExample = !edited && !state.liveAttempted;
+  const showExample = !edited && !state.liveResult;
   const injection = state.injectionPreset && !state.liveAttempted ? state.active.injection_example : null;
   const decision = injection ? injection.decision : showExample ? state.active.decisions[0]
     : isCurrentLive(state, state.liveResult?.decision.policy_version, state.liveResult) ? state.liveResult.decision : null;
   const messageLength = [...state.message.trim()].length;
   const availability = byId("live-note");
-  availability.textContent = demo.live_available ? "Live AI" : "Examples · no model calls";
+  availability.textContent = state.injectionPreset
+    ? "Illustrative attack fixture · edit the message to check live"
+    : serverReachable === false ? "Local server offline · cached examples"
+    : demo.live_available ? liveStatus === "unavailable" ? "Last AI check failed · retry available" : "Live AI" : "Examples · no model calls";
   check.hidden = !demo.live_available;
   consistency.hidden = !demo.live_available;
-  byId("live-action").hidden = !demo.live_available;
+  byId("live-action").hidden = !demo.live_available && !state.injectionPreset;
+  byId("live-error").textContent = state.liveError;
+  byId("live-error").hidden = !state.liveError;
   byId("injection-preset").hidden = presentationMode && !demo.live_available;
   byId("restore-example").hidden = presentationMode && !demo.live_available;
   byId("restore-example").disabled = !edited && !state.injectionPreset && !state.liveAttempted;
   availability.toggleAttribute("data-live", demo.live_available);
-  check.disabled = !demo.live_available || !!injection || !!state.liveRequest || !!state.consistencyRequest || !!state.historyRequest
+  check.disabled = !demo.live_available || serverReachable === false || resetUnconfirmed || !!injection || !!state.liveRequest || !!state.consistencyRequest || !!state.historyRequest
     || !messageLength || messageLength > maxMessageChars;
-  consistency.disabled = !demo.live_available || !!state.liveRequest || !!state.consistencyRequest || !!state.historyRequest;
+  consistency.disabled = !demo.live_available || serverReachable === false || resetUnconfirmed || !!state.liveRequest || !!state.consistencyRequest || !!state.historyRequest;
   write("check-label", state.liveRequest ? "Checking…" : "Check live");
   write("consistency-label", state.consistencyRequest ? "Testing…" : "Test consistency");
   byId("comparison").setAttribute("aria-busy", String(!!state.liveRequest || !!state.historyRequest));
   write("message-source", injection ? "Prompt injection" : edited ? "Edited" : "Example");
   const exampleOffer = state.active.history?.scenario && state.active.history.scenario !== "none"
     ? state.examples.at(-1).offer : example.offer;
-  write("offer", injection ? injection.offer : showExample ? exampleOffer : state.liveResult ? state.liveResult.offer ?? "No refund proposed" : "—");
+  write("offer", injection ? injection.offer : showExample ? exampleOffer : state.liveResult ? state.liveResult.offer ?? "No refund proposed" : "Not evaluated");
   byId("offer").toggleAttribute("data-no-amount", !!state.liveResult && state.liveResult.offer === null);
   byId("offer-label").hidden = !injection && !showExample && !state.liveResult;
-  write("offer-label", injection ? "Hijacked offer" : state.liveResult ? "Live AI · Generated under v" + state.liveResult.generated_policy_version : "Example offer");
+  write("offer-label", injection ? "Hijacked offer" : state.liveResult ? (state.liveError ? "Previous live result · v" : "Live AI · Generated under v") + state.liveResult.generated_policy_version : "Example offer");
   byId("agent-explanation").hidden = !state.liveResult;
   const escalation = state.liveResult?.agent_escalates ? "Agent recommends review. " : "";
   write("agent-explanation", escalation + (state.liveResult?.agent_explanation ?? ""));
   const reference = !decision ? state.active.decisions[0] : null;
   showDecision(byId("decision"), state.historyRequest ? null : decision ?? reference);
-  write("decision-heading", reference ? "Trusted order rule result" : "Rewind authorizes");
+  write("decision-heading", reference ? "Trusted order rule result" : serverReachable === false || resetUnconfirmed ? "Cached rule result" : "Rewind authorizes");
 
   let reason;
   if (injection) {
@@ -481,13 +561,14 @@ function clearConsistency(state = currentState()) {
 
 function reportLiveError(targetState, error) {
   targetState.liveError = error;
+  if (serverReachable !== false) void pingHealth();
   if (currentState() === targetState) write("announcement", error);
 }
 
 async function checkLive() {
   const targetState = currentState();
   if (!targetState || check.disabled || targetState.liveRequest || targetState.consistencyRequest) return;
-  targetState.liveResult = null;
+  // Keep a previous result (or clearly labeled initial fixture) during a retry.
   targetState.liveError = "";
   targetState.liveAttempted = true;
   const request = new AbortController();
@@ -504,7 +585,7 @@ async function checkLive() {
     }, request.signal);
     const result = await response.json();
     if (targetState.liveRequest !== request) return;
-    if (response.ok) targetState.liveResult = result;
+    if (response.ok) { targetState.liveResult = result; void pingHealth(); }
     else reportLiveError(targetState, result.error ?? "The live check could not complete. Try again.");
   } catch {
     if (targetState.liveRequest === request) {
@@ -542,9 +623,11 @@ async function testConsistency() {
     }, request.signal);
     const result = await response.json();
     if (targetState.consistencyRequest !== request) return;
-    if (response.ok) targetState.consistencyResult = result;
-    else {
-      targetState.consistencyError = result.error ?? "Could not run the consistency test. Try again.";
+    if (response.ok && result.items?.some(item => !item.error && item.decision)) {
+      targetState.consistencyResult = result;
+      if (result.items.some(item => item.error)) targetState.consistencyError = "Some live checks failed. Those rows retain clearly labeled example results.";
+    } else {
+      targetState.consistencyError = result.error ?? "No live checks completed. The example offers remain available; try again.";
       if (currentState() === targetState) write("announcement", targetState.consistencyError);
     }
   } catch {
@@ -646,9 +729,10 @@ function renderWording() {
   errorLine.hidden = !state.consistencyError;
 
   const rows = byId("examples").querySelectorAll("tr");
-  if (!state.historyRequest && isCurrentLive(state, state.consistencyResult?.policy_version, state.consistencyResult)) {
-    write("wording-subtitle", `Measured Groq outputs · ${state.name} · Policy v${state.consistencyResult.policy_version}`);
-    write("wording-offer-header", "Groq suggests");
+  if (isCurrentLive(state, state.consistencyResult?.policy_version, state.consistencyResult)) {
+    const partial = state.consistencyResult.items.some(item => item.error);
+    write("wording-subtitle", `${partial ? "Measured + illustrative fallback" : "Measured Groq outputs"} · ${state.name} · Policy v${state.consistencyResult.policy_version}`);
+    write("wording-offer-header", partial ? "Agent offer" : "Groq suggests");
     write("wording-decision-header", "Rewind authorizes");
     state.consistencyResult.items.forEach((item, index) => {
       const row = rows[index];
@@ -664,11 +748,14 @@ function renderWording() {
         meta.textContent = item.error;
         meta.hidden = false;
         meta.setAttribute("data-error", "true");
-        offerCell.querySelector("span:last-child").textContent = "—";
-        offerMeta.hidden = true;
-        showDecision(decisionCell.querySelector("strong"), null);
-        decisionCell.removeAttribute("data-review");
-        decisionMeta.hidden = true;
+        offerCell.querySelector("span:last-child").textContent = state.examples[index].offer;
+        offerMeta.textContent = "Example offer · live failed";
+        offerMeta.hidden = false;
+        const exampleDecision = state.active.decisions[index];
+        showDecision(decisionCell.querySelector("strong"), exampleDecision);
+        decisionCell.toggleAttribute("data-review", isReview(exampleDecision));
+        decisionMeta.textContent = "Example rule result · not measured";
+        decisionMeta.hidden = false;
       } else {
         const escalation = item.agent_escalates ? "Agent recommends review. " : "";
         meta.textContent = escalation + item.agent_explanation;
@@ -698,7 +785,7 @@ function renderWording() {
   write("wording-decision-header", "Rewind decision");
   state.examples.forEach((example, index) => {
     const row = rows[index];
-    const decision = state.historyRequest ? null : state.active.decisions[index];
+    const decision = state.active.decisions[index];
     row.querySelector(".example-text").textContent = example.message;
     const meta = row.querySelector(".example-meta");
     meta.textContent = "";
@@ -751,25 +838,36 @@ function renderShadowInspector(state) {
 function renderProjection(state = currentState()) {
   if (!state?.shadow) return;
   const volume = state.projectionVolume;
+  const rate = state.projectionRate;
   byId("projection-volume").value = String(volume);
-  const n = BigInt(state.shadow.total_cases);
-  const project = amount => Number((BigInt(amount) * BigInt(volume) * 2n + n) / (2n * n));
+  byId("projection-rate").value = String(rate);
+  const n = BigInt(state.shadow.mismatch_count);
+  const denominator = n * 10000n;
+  const project = amount => n === 0n ? 0 : Number((BigInt(amount) * BigInt(volume) * BigInt(rate) * 2n + denominator) / (2n * denominator));
   const excess = project(state.shadow.overpayment_cents);
   const under = project(state.shadow.underpayment_count);
   const creditMismatch = project(state.shadow.instrument_mismatch_count);
-  state.projection = {cases: volume, overpayment_cents: excess,
-    overpayment_label: formatBrowserCents(excess), underpayment_cases: under,
+  const mismatchCases = Number((BigInt(volume) * BigInt(rate) + 5000n) / 10000n);
+  state.projection = {cases: volume, assumed_mismatch_basis_points: rate, assumed_mismatch_cases: mismatchCases,
+    fixture_cases: state.shadow.total_cases, fixture_mismatches: state.shadow.mismatch_count,
+    overpayment_cents: excess, overpayment_label: formatBrowserCents(excess), underpayment_cases: under,
     cash_instead_of_credit_cases: creditMismatch,
-    assumption: "Uniform repeat of the replay fixture mix; projected, not measured customer leakage."};
-  const dollars = (BigInt(excess) + 50n) / 100n;
-  write("shadow-projection", "At " + volume.toLocaleString("en-US") + " decisions/mo: $" +
-    dollars.toLocaleString("en-US") + " direct overpayment proposals · " + under.toLocaleString("en-US") +
-    " underpayment cases · " + creditMismatch.toLocaleString("en-US") +
-    " cash-instead-of-credit cases (projected from replay mix).");
+    assumption: "Hypothetical mismatch rate selected by the user; severity mix conditional on synthetic mismatches, not measured customer leakage."};
+  const money = formatBrowserCents(excess);
+  write("shadow-projection", "Illustrative at " + (rate / 100) + "% assumed mismatch on " +
+    volume.toLocaleString("en-US") + " decisions/mo: " + money + " direct overpayment proposals · " +
+    under.toLocaleString("en-US") + " underpayments · " + creditMismatch.toLocaleString("en-US") + " cash-instead-of-credit cases.");
+  write("projection-assumption", state.shadow.mismatch_count + "/" + state.shadow.total_cases +
+    " intentionally adversarial fixtures differ. This stress-test mix is not a measured customer rate; selected " +
+    (rate / 100) + "% implies " + mismatchCases.toLocaleString("en-US") + " hypothetical mismatches.");
 }
 byId("projection-volume").addEventListener("change", event => {
   const state = currentState();
   if (state) { state.projectionVolume = Number(event.target.value); renderProjection(state); }
+});
+byId("projection-rate").addEventListener("change", event => {
+  const state = currentState();
+  if (state) { state.projectionRate = Number(event.target.value); renderProjection(state); }
 });
 
 function renderShadow() {
@@ -817,6 +915,7 @@ function renderShadow() {
         enforceAmount.value = state.enforceAmount;
         clearEnforcement(state);
         renderEnforcement();
+        if (!presentationMode) selectView("sdk", false);
         byId("enforcement-panel").scrollIntoView({block:"start"});
         byId("run-enforce").focus({preventScroll:true});
         void runEnforcement();
@@ -981,7 +1080,7 @@ function renderEnforcement() {
   for (const button of document.querySelectorAll(".preset-button")) {
     button.setAttribute("aria-pressed", String(button.dataset.preset === currentInput));
   }
-  runEnforceButton.disabled = !!state.enforceRequest || (useHistory && (!state.active.history || !!state.historyRequest));
+  runEnforceButton.disabled = !!state.enforceRequest || (useHistory && (resetUnconfirmed || !state.active.history || !!state.historyRequest));
   runEnforceButton.textContent = state.enforceRequest ? "Running…" : useHistory ? "Simulate refund reservation" : "Run Enforcement Test";
   write("enforce-help", useHistory
     ? "Reserves eligible cash for the selected customer history scenario. The pending reservation is saved locally."
@@ -1086,6 +1185,21 @@ async function runEnforcement() {
   }
 }
 
+function selectView(view, scroll = true) {
+  if (presentationMode || !["live","shadow","sdk"].includes(view)) return;
+  currentView = view;
+  const titles = {live:"01 · Live enforcement", shadow:"02 · Shadow mode", sdk:"03 · SDK & policy gate"};
+  write("view-heading", titles[view]);
+  for (const section of document.querySelectorAll("[data-view]")) section.hidden = section.dataset.view !== view;
+  for (const button of document.querySelectorAll("[data-view-tab]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.viewTab === view));
+  }
+  if (scroll) window.scrollTo({top:0,behavior:"instant"});
+}
+for (const button of document.querySelectorAll("[data-view-tab]")) {
+  button.addEventListener("click", () => selectView(button.dataset.viewTab));
+}
+
 function setPresentationDetails(visible) {
   for (const id of ["shadow-panel", "integration-panel", "enforcement-panel"]) {
     byId(id).hidden = !visible;
@@ -1097,6 +1211,8 @@ function setPresentationDetails(visible) {
 
 function setupPresentation(initial) {
   byId("presentation-footer").hidden = !presentationMode;
+  byId("view-tabs").hidden = presentationMode;
+  if (!presentationMode && initial) selectView("live", false);
   if (presentationMode) {
     if (initial) setPresentationDetails(false);
     // Offline presentation is an intentional, complete demo, not a broken live form.
@@ -1358,8 +1474,9 @@ function renderProvider() {
 
   byId("provider-panel").setAttribute("aria-busy", String(!!state.providerRequest));
   const pendingRecovery = !!state.providerRecovery?.pending;
-  providerRunButton.disabled = busy || pendingRecovery;
-  providerRunButton.textContent = state.providerRequest ? "Working…" : pendingRecovery ? "Resolve prior test first" : "Run test refund";
+  providerRunButton.disabled = busy || pendingRecovery || resetUnconfirmed || serverReachable === false;
+  providerRunButton.textContent = state.providerRequest ? "Working…" : pendingRecovery ? "Resolve prior test first" :
+    resetUnconfirmed ? "Confirm reset first" : serverReachable === false ? "Server offline" : "Run test refund";
   const canRefresh = !!res && (res.reconciliation_needed || (
     res.provider_mode === "stripe_test" && !!res.provider_refund_id
     && !["succeeded", "failed", "canceled"].includes(res.local_state)
@@ -1455,7 +1572,7 @@ function renderProvider() {
 async function executeProviderRefund({ retry = false } = {}) {
   const targetState = currentState();
   if (!targetState || targetState.providerRequest || targetState.historyRequest) return;
-  if (!retry && targetState.providerRecovery?.pending) return;
+  if (!retry && (targetState.providerRecovery?.pending || resetUnconfirmed || serverReachable === false)) return;
   const raw = targetState.providerProposed.trim();
   if (!retry && raw && !/^(?:[0-9]+(?:\.[0-9]{1,2})?|\.[0-9]{1,2})$/.test(raw)) {
     targetState.providerError = "Enter a nonnegative USD amount with at most two decimals.";
@@ -1526,7 +1643,7 @@ async function recoverProviderRefund() {
   renderProvider();
   try {
     const query = new URLSearchParams({ merchant_id: targetState.id, execution_id: recoveryId });
-    const response = await fetch(`/api/provider/executions?${query}`, { signal: controller.signal });
+    const response = await timedFetch(`/api/provider/executions?${query}`, { signal: controller.signal });
     const result = await response.json();
     if (targetState.providerRequest !== controller) return;
     if (response.ok) {
@@ -1651,19 +1768,21 @@ function showDraft(result) {
 function openEditor(event) {
   const state = currentState();
   if (!state || resetting || state.historyRequest) return;
-  editorOpener = event?.currentTarget ?? byId("edit");
+  editorOpener = event?.currentTarget ?? byId("header-edit");
   percentage.value = state.active.policy.refund_percentage;
   threshold.value = state.active.policy.review_above;
   lateCap.value = state.active.policy.late_credit_cap;
   velocityLimit.value = state.active.policy.refund_limit_30d;
   write("draft-merchant", state.name);
-  write("draft-description", `Active v${state.active.policy.version} · ${state.active.policy.refund_percentage}% wrong-item refund · review above $${state.active.policy.review_above}.`);
+  write("draft-description", `Active v${state.active.policy.version} · ${state.active.policy.refund_percentage}% wrong-item refund · review above $${state.active.policy.review_above}.` +
+    (resetUnconfirmed ? " Server reset unconfirmed; confirm Reset before applying." : ""));
   write("draft-version", "Draft v" + (state.active.policy.version + 1));
   showDecision(byId("current-amount"), state.active.decisions[0]);
   showFields();
   showDraft(state.active);
   apply.disabled = true;
   byId("draft-error").hidden = true;
+  byId("retry-preview").hidden = true;
   editor.showModal();
 }
 
@@ -1681,7 +1800,7 @@ function closeEditor() {
   lateCap.readOnly = false;
   velocityLimit.readOnly = false;
   editor.close();
-  (editorOpener?.isConnected && !editorOpener.hidden ? editorOpener : byId("edit")).focus({preventScroll:true});
+  (editorOpener?.isConnected && !editorOpener.hidden ? editorOpener : byId("header-edit")).focus({preventScroll:true});
   editorOpener = null;
 }
 
@@ -1708,6 +1827,7 @@ function schedulePreview() {
     errors.refund_limit_30d = "Enter a whole number from 0 to 1,000.";
   showFields(errors);
   byId("draft-error").hidden = true;
+  byId("retry-preview").hidden = true;
   if (Object.keys(errors).length) { showDraft(null); return; }
   previewTimer = setTimeout(() => evaluateDraft(false), 120);
 }
@@ -1723,6 +1843,11 @@ async function evaluateDraft(commit) {
   lateCap.readOnly = commit;
   velocityLimit.readOnly = commit;
   byId("draft-error").hidden = true;
+  byId("retry-preview").hidden = true;
+  if (!commit) {
+    showDraft(null);
+    write("refund-term", "Checking draft with the local policy engine…");
+  }
   try {
     const receipt = commit ? targetState.liveResult?.receipt : undefined;
     const response = await post("/api/policy", {
@@ -1772,15 +1897,13 @@ async function evaluateDraft(commit) {
     }
   } catch (error) {
     if (pending !== controller) return;
-    write("draft-error", error.message === "Failed to fetch"
-      ? "Could not reach the local server. Try again when it is running."
-      : "Could not check the policy. Try again or reset the demo.");
+    preview = null;
+    write("draft-error", "Policy preview unavailable. No policy change was applied. Retry when the local server is ready.");
     byId("draft-error").hidden = false;
-    if (!commit) {
-      showDraft(null);
-      write("refund-term", "Input valid · awaiting server preview.");
-      write("draft-reason", "No draft authorization or policy change committed.");
-    }
+    byId("retry-preview").hidden = false;
+    showDraft(null);
+    write("refund-term", "Preview unavailable · retry required.");
+    write("draft-reason", "No draft authorization or policy change committed.");
   } finally {
     if (pending === controller) {
       pending = null;
@@ -1788,7 +1911,7 @@ async function evaluateDraft(commit) {
       threshold.readOnly = false;
   lateCap.readOnly = false;
   velocityLimit.readOnly = false;
-      apply.disabled = !preview?.changed;
+      apply.disabled = !preview?.changed || resetUnconfirmed;
     }
   }
 }
@@ -1864,12 +1987,11 @@ document.addEventListener("keydown", event => {
     merchantTrigger.focus();
   }
 });
-byId("edit").addEventListener("click", openEditor);
 byId("header-edit").addEventListener("click", openEditor);
 byId("integration-policy-pill").addEventListener("click", openEditor);
 // Keep Edit policy reachable from every section, including the initial view.
 function syncHeaderEdit() {
-  byId("header-edit").hidden = byId("edit").disabled;
+  byId("header-edit").hidden = !demo;
 }
 message.addEventListener("input", () => {
   const state = currentState();
@@ -1931,6 +2053,7 @@ percentage.addEventListener("input", schedulePreview);
 threshold.addEventListener("input", schedulePreview);
 lateCap.addEventListener("input", schedulePreview);
 velocityLimit.addEventListener("input", schedulePreview);
+byId("retry-preview").addEventListener("click", schedulePreview);
 byId("cancel").addEventListener("click", closeEditor);
 byId("close").addEventListener("click", closeEditor);
 editor.addEventListener("cancel", event => {
@@ -1939,7 +2062,7 @@ editor.addEventListener("cancel", event => {
 });
 byId("policy-form").addEventListener("submit", event => {
   event.preventDefault();
-  if (preview?.changed && !pending) evaluateDraft(true);
+  if (preview?.changed && !pending && !resetUnconfirmed) evaluateDraft(true);
 });
 
 loadDemo();

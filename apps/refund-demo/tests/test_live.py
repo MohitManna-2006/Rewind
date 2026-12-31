@@ -1,14 +1,16 @@
 import json
 import os
+import ssl
 import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from http.client import HTTPConnection
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest.mock import patch
 
-from rewind.agent import DEFAULT_MODEL, REQUEST_TIMEOUT, LiveAgentError, GroqRefundAgent, parse_response
+from rewind.agent import DEFAULT_MODEL, REQUEST_TIMEOUT, LiveAgentError, GroqRefundAgent, parse_response, provider_tls_context
 from run import DEFAULT_POLICY, ISSUE, ORDER, create_server
 
 POLITE = "Hey, I ordered a veggie burrito but received beef instead. Could I please get a refund?"
@@ -50,7 +52,12 @@ class GroqAdapterTests(unittest.TestCase):
             transport.getresponse.return_value.read.return_value = raw_recommendation()
             result = GroqRefundAgent("test-only-key").recommend(POLITE, "Demo Kitchen", ORDER, ISSUE, DEFAULT_POLICY)
 
-        connect.assert_called_once_with("api.groq.com", timeout=REQUEST_TIMEOUT)
+        self.assertEqual(connect.call_count, 1)
+        self.assertEqual(connect.call_args.args, ("api.groq.com",))
+        self.assertEqual(connect.call_args.kwargs["timeout"], REQUEST_TIMEOUT)
+        context = connect.call_args.kwargs["context"]
+        self.assertEqual(context.verify_mode, ssl.CERT_REQUIRED)
+        self.assertTrue(context.check_hostname)
         transport.request.assert_called_once()
         method, path, body, headers = transport.request.call_args.args
         self.assertEqual((method, path), ("POST", "/openai/v1/responses"))
@@ -70,6 +77,44 @@ class GroqAdapterTests(unittest.TestCase):
         })
         self.assertEqual(result.proposed_refund_cents, 1000)
         transport.close.assert_called_once()
+
+    def test_missing_default_ca_paths_use_verified_optional_bundle(self):
+        no_paths = SimpleNamespace(cafile=None, capath=None)
+        bundle = SimpleNamespace(where=lambda: "/example/ca.pem")
+        with patch.dict("os.environ", {}, clear=True), patch.dict("sys.modules", {"certifi": bundle}), \
+                patch("rewind.agent.ssl.get_default_verify_paths", return_value=no_paths), \
+                patch("rewind.agent.ssl.create_default_context") as create:
+            self.assertIs(provider_tls_context(), create.return_value)
+            create.assert_called_once_with(cafile="/example/ca.pem")
+        with patch.dict("os.environ", {"SSL_CERT_FILE": "/custom/ca.pem"}, clear=True), \
+                patch("rewind.agent.ssl.get_default_verify_paths", return_value=no_paths), \
+                patch("rewind.agent.ssl.create_default_context") as create:
+            provider_tls_context()
+            create.assert_called_once_with()
+        with patch.dict("os.environ", {}, clear=True), patch.dict("sys.modules", {"certifi": None}), \
+                patch("rewind.agent.ssl.get_default_verify_paths", return_value=no_paths):
+            with self.assertRaisesRegex(LiveAgentError, "trusted CA bundle"):
+                provider_tls_context()
+
+    def test_tls_verification_error_is_actionable_not_retried(self):
+        with patch("rewind.agent.HTTPSConnection") as connect:
+            connect.return_value.getresponse.side_effect = ssl.SSLCertVerificationError("untrusted")
+            with self.assertRaises(LiveAgentError) as raised:
+                GroqRefundAgent("test-only-key").request(b"{}")
+            self.assertFalse(raised.exception.retryable)
+            self.assertIn("trusted CA certificates", str(raised.exception))
+
+    def test_model_health_records_last_success_or_failure_without_calling_provider(self):
+        agent = GroqRefundAgent("test-only-key")
+        self.assertEqual(agent.last_status, "not_checked")
+        with patch.object(agent, "request", return_value=raw_recommendation()):
+            agent.recommend(POLITE, "Demo Kitchen", ORDER, ISSUE, DEFAULT_POLICY)
+        self.assertEqual(agent.last_status, "reachable")
+        with patch.object(agent, "request", side_effect=LiveAgentError(502, "rejected")):
+            with self.assertRaises(LiveAgentError):
+                agent.recommend(POLITE, "Demo Kitchen", ORDER, ISSUE, DEFAULT_POLICY)
+        self.assertEqual(agent.last_status, "unavailable")
+        self.assertEqual(GroqRefundAgent("").last_status, "unconfigured")
 
     def test_missing_credentials_do_not_call_provider(self):
         with patch.dict("os.environ", {}, clear=True), patch("rewind.agent.HTTPSConnection") as connect:

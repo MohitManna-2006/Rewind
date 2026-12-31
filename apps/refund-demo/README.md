@@ -121,9 +121,14 @@ python3 apps/refund-demo/policy_gate.py
 ```
 
 Launch on another free port if needed: `python3 apps/refund-demo/run.py --port 8001`.
-Check `http://127.0.0.1:8000/api/health` before the presentation. Keep the terminal/server
-running; reload the page if the server was restarted. A provider key only enables the optional
-live controls; test a genuine request before the meeting. With no key or internet access,
+Check `http://127.0.0.1:8000/api/health` before the presentation. Run the server in
+a dedicated terminal or a supervised local job rather than a short-lived task.
+The header polls the actual local health endpoint and distinguishes a reachable server from the last attempted AI check; a configured key is not proof of successful provider authentication. If the server becomes
+unreachable, cached examples stay visible as such, preview failures offer a
+retry, and a view-only Reset explicitly reports that the server ledger reset is
+unconfirmed. Reconnect, recover any unresolved execution, and retry Reset.
+A server restart invalidates its process-local live recommendation receipts. A provider key only enables the optional
+live controls; test a genuine request before the meeting. If Python has no default trusted CA bundle, install its certificates or the optional `certifi` package (`python3 -m pip install certifi`); HTTPS verification stays enabled. With no key or internet access,
 use the fully working examples and SDK scenarios; live-only buttons are hidden rather than disabled.
 
 
@@ -133,9 +138,11 @@ The Shadow table and merchant scenarios evaluate the same active policy; a
 verified late delivery authorizes capped store credit, not cash. Inspect opens
 immediately following the table. Select any scenario card to load that trusted
 case and an illustrative $500 agent proposal into the SDK boundary. Monthly
-volume projections round for display, retain exact cents in the exported report,
-and explicitly use the replay mix, not observed production exposure. Reset
-restores the original volume and policy. The prompt-injection example is a
+volume projections use a separately chosen hypothetical mismatch rate (4% by
+default), conditional severity from synthetic stress-test mismatches, and exact
+integer cents in the exported report. They are not production measurements.
+Reset restores the original volume, rate, policy and navigation, and only
+clears persisted execution recovery after the server confirms the sandbox reset. The prompt-injection example is a
 synthetic complaint; edited text is never considered verified authorization.
 
 **Run policy gate** evaluates seven bounded, independent expectations against the
@@ -148,7 +155,7 @@ JSON contains `merchant_id`, `active` (the policy fields from /api/demo or the
 policy response) and optionally `previous` (its immediately preceding policy).
 Without arguments, the CLI runs the full regression suite as before.
 
-Round-three presentation details: the fixed prompt-injection illustration explicitly labels its $500 example offer as simulated; the server evaluates it against verified facts and the active policy, without model or payment calls. Arbitrary edited claims are still unclassified until checked. Scenario cards run the local simulated SDK boundary directly. Shadow projections report direct overpayment amounts and cash-instead-of-credit case counts separately, and the policy gate lists changed replay outcomes.
+Round-three presentation details: the fixed prompt-injection illustration explicitly labels its $500 example offer as simulated; the server evaluates it against verified facts and the active policy, without model or payment calls. Arbitrary edited claims are still unclassified until checked. Scenario cards run the local simulated SDK boundary directly. Shadow projections report hypothetical direct overpayment amounts and cash-instead-of-credit case counts separately, and the policy gate lists changed replay outcomes.
 
 ## Provider execution & Stripe test mode
 
@@ -239,3 +246,20 @@ Without credentials, it prints a skip notice and exits `0`.
 
 - SQLite provides single-host coordination only; distributed multi-host exactly-once execution, production auth, and secret management are out of scope.
 - To roll back to pure simulated mode without removing code, set `REWIND_PAYMENT_PROVIDER=simulated` (or unset it) and restart `run.py`.
+
+
+### Investor walkthrough
+
+The default view has three focused tabs: **Live enforcement** (trusted fixture
+facts, wording, prompt-injection example, durable provider execution and ledger);
+**Shadow mode** (read-only fixture replay, explicit assumed mismatch rate, decision
+evidence); and **SDK & policy gate** (executable adapter snippet, policy identity,
+regression gate and scenario boundary tests). The global Edit policy action
+updates all views without a new model request.
+
+The trust boundary is explicit: fictional verified order facts in the demo are
+not a production integration. A pilot would take authoritative order/payment
+and verification records from the merchant's commerce and support systems,
+not the agent's own claim. The optional Stripe test adapter is distinct from
+simulated settlement; do not claim real funds move or that test-mode settlement
+was verified unless a valid sandbox transaction actually completed.

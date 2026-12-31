@@ -763,7 +763,8 @@ class DemoHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         path = self.route_path()
         if path == "/api/health":
-            self.send_json(200, {"status": "ready", "live_available": self.server.agent.available})
+            self.send_json(200, {"status": "ready", "live_available": self.server.agent.available,
+                                 "live_status": getattr(self.server.agent, "last_status", "not_checked" if self.server.agent.available else "unconfigured")})
         elif path == "/api/provider/status":
             self.send_json(200, self.server.provider_status_payload())
         elif path == "/api/provider/executions":
@@ -795,6 +796,7 @@ class DemoHandler(BaseHTTPRequestHandler):
                     for merchant in MERCHANTS.values()
                 ],
                 "live_available": self.server.agent.available,
+                "live_status": getattr(self.server.agent, "last_status", "not_checked" if self.server.agent.available else "unconfigured"),
                 "order": {**asdict(ORDER), "price": format_usd(ORDER.net_item_cents)},
                 "issue": asdict(ISSUE),
                 "examples": [

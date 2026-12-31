@@ -3,6 +3,7 @@
 import json
 import os
 import shlex
+import ssl
 from dataclasses import asdict, dataclass
 from http.client import HTTPException, HTTPSConnection
 from pathlib import Path
@@ -138,10 +139,28 @@ def read_local_config(path: Path) -> dict[str, str]:
     return settings
 
 
+def provider_tls_context() -> ssl.SSLContext:
+    """Use normal certificate validation, with an optional CA bundle fallback.
+
+    Some Python.org macOS installations lack their generated default CA
+    bundle even when the system browser can reach HTTPS. Honor explicit
+    trust configuration; use certifi only when no default trust path exists.
+    """
+    paths = ssl.get_default_verify_paths()
+    if paths.cafile or paths.capath or os.environ.get("SSL_CERT_FILE") or os.environ.get("SSL_CERT_DIR"):
+        return ssl.create_default_context()
+    try:
+        import certifi
+    except ImportError as exc:
+        raise LiveAgentError(502, "Python has no trusted CA bundle. Install Python certificates or certifi, then retry.") from exc
+    return ssl.create_default_context(cafile=certifi.where())
+
+
 class GroqRefundAgent:
     def __init__(self, api_key: str, model: str = DEFAULT_MODEL):
         self.api_key = api_key.strip()
         self.model = model.strip() or DEFAULT_MODEL
+        self.last_status = "not_checked" if self.api_key else "unconfigured"
 
     @classmethod
     def from_env(cls, local_file: Path | None = None):
@@ -181,14 +200,17 @@ class GroqRefundAgent:
         body = json.dumps(request).encode("utf-8")
         for attempt in range(2):
             try:
-                return parse_response(self.request(body))
+                result = parse_response(self.request(body))
+                self.last_status = "reachable"
+                return result
             except LiveAgentError as exc:
                 if not exc.retryable or attempt == 1:
+                    self.last_status = "unavailable"
                     raise
         raise invalid_output()
 
     def request(self, body: bytes) -> bytes:
-        connection = HTTPSConnection("api.groq.com", timeout=REQUEST_TIMEOUT)
+        connection = HTTPSConnection("api.groq.com", timeout=REQUEST_TIMEOUT, context=provider_tls_context())
         try:
             connection.request("POST", "/openai/v1/responses", body, {
                 "Authorization": "Bearer " + self.api_key,
@@ -211,6 +233,8 @@ class GroqRefundAgent:
             if len(data) > MAX_RESPONSE_BYTES:
                 raise invalid_output("The live agent returned an invalid structured response. Try again.")
             return data
+        except ssl.SSLCertVerificationError as exc:
+            raise LiveAgentError(502, "Could not verify Groq TLS. Check Python's trusted CA certificates.") from exc
         except TimeoutError as exc:
             raise LiveAgentError(504, "The live check timed out. Try again.", retryable=True) from exc
         except (HTTPException, OSError, ValueError) as exc:

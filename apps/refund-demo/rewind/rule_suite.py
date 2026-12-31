@@ -95,17 +95,26 @@ def rule_suite(policy: MerchantPolicy, previous: MerchantPolicy | None = None, *
     }
 
 
-def project_fixture_mix(shadow: dict, projected_cases: int) -> dict:
+def project_fixture_mix(shadow: dict, projected_cases: int, assumed_mismatch_basis_points: int = 400) -> dict:
+    """Conditional stress-fixture severity at an explicit hypothetical mismatch rate."""
     if type(projected_cases) is not int or not 0 <= projected_cases <= 1_000_000:
         raise ValueError("Choose 0 to 1,000,000 hypothetical decisions.")
-    n = shadow["total_cases"]
-    # Exact integer half-up under the explicit equal-frequency fixture assumption.
-    expected = (shadow["overpayment_cents"] * projected_cases * 2 + n) // (2 * n)
-    underpayments = (shadow["underpayment_count"] * projected_cases * 2 + n) // (2 * n)
-    instrument_mismatches = (shadow["instrument_mismatch_count"] * projected_cases * 2 + n) // (2 * n)
-    return {"assumption": "Uniform repeat of the replay fixture mix; projected, not measured customer leakage.",
-            "underpayment_cases": underpayments, "cash_instead_of_credit_cases": instrument_mismatches,
-            "cases": projected_cases, "overpayment_cents": expected, "overpayment_label": format_usd(expected)}
+    if type(assumed_mismatch_basis_points) is not int or not 0 <= assumed_mismatch_basis_points <= 10_000:
+        raise ValueError("Assumed mismatch rate must be 0 to 10,000 basis points.")
+    n = shadow["mismatch_count"]
+    denominator = n * 10_000
+
+    def project(amount: int) -> int:
+        return 0 if not n else (2 * amount * projected_cases * assumed_mismatch_basis_points + denominator) // (2 * denominator)
+
+    return {"assumption": "Hypothetical mismatch rate selected by the user; severity mix conditional on synthetic mismatches, not measured customer leakage.",
+            "cases": projected_cases, "assumed_mismatch_basis_points": assumed_mismatch_basis_points,
+            "assumed_mismatch_cases": (projected_cases * assumed_mismatch_basis_points + 5000) // 10_000,
+            "fixture_cases": shadow["total_cases"], "fixture_mismatches": n,
+            "underpayment_cases": project(shadow["underpayment_count"]),
+            "cash_instead_of_credit_cases": project(shadow["instrument_mismatch_count"]),
+            "overpayment_cents": project(shadow["overpayment_cents"]),
+            "overpayment_label": format_usd(project(shadow["overpayment_cents"]))}
 
 
 def shadow_diff(before: dict, after: dict) -> dict:

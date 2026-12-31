@@ -40,8 +40,8 @@
         </div>
       </div>
       <div class="header-actions">
-        <span class="pill sandbox" id="demo-status">Sandbox · example offers</span>
-        <button class="button header-edit" id="header-edit" type="button" aria-haspopup="dialog" hidden>Edit policy</button>
+        <span class="pill sandbox" id="demo-status" aria-live="polite">Connecting…</span>
+        <button class="button primary header-edit" id="header-edit" type="button" aria-haspopup="dialog" disabled>Edit policy</button>
         <button class="reset" id="reset" type="button" disabled>
           <svg class="icon" aria-hidden="true"><use href="#icon-reset"></use></svg>Reset
         </button>
@@ -51,21 +51,24 @@
 
   <main class="frame">
     <div class="page-heading">
-      <h1>01 · Refund playground</h1>
+      <h1 id="view-heading">01 · Live enforcement</h1>
       <div class="heading-actions">
         <button class="button evidence-button" id="open-evidence" type="button" aria-haspopup="dialog" disabled>
           <svg class="icon" aria-hidden="true"><use href="#icon-check"></use></svg>Evidence
         </button>
-        <button class="button primary" id="edit" type="button" aria-haspopup="dialog" disabled>
-          <svg class="icon" aria-hidden="true"><use href="#icon-edit"></use></svg>Edit policy
-        </button>
+
       </div>
     </div>
     <p class="alert" id="load-error" role="alert" hidden></p>
     <p class="sr-only" id="announcement" role="status"></p>
 
     <div id="dashboard" hidden>
-      <section class="panel playground" aria-label="Refund comparison">
+      <nav class="view-tabs" id="view-tabs" aria-label="Demo views">
+        <button type="button" data-view-tab="live" aria-pressed="true">Live enforcement <small>Decision &amp; ledger</small></button>
+        <button type="button" data-view-tab="shadow" aria-pressed="false">Shadow mode <small>Read-only policy replay</small></button>
+        <button type="button" data-view-tab="sdk" aria-pressed="false">SDK &amp; policy gate <small>Audit &amp; regression</small></button>
+      </nav>
+      <section data-view="live" class="panel playground" aria-label="Refund comparison">
         <div class="order-panel">
           <div class="order">
             <img class="receipt" src="/assets/receipt.svg" width="53" height="53" alt="">
@@ -114,10 +117,11 @@
           </div>
           <p class="agent-explanation" id="agent-explanation" hidden></p>
           <p class="policy-line" id="policy-line"></p>
+          <p class="alert live-error" id="live-error" role="alert" hidden></p>
         </div>
       </section>
 
-      <section class="panel customer-history" id="customer-history" aria-labelledby="history-heading">
+      <section data-view="live" class="panel customer-history" id="customer-history" aria-labelledby="history-heading">
         <div class="history-header">
           <div>
             <h2 id="history-heading">Customer history</h2>
@@ -149,7 +153,7 @@
         </div>
       </section>
 
-      <section class="panel wording" aria-labelledby="wording-heading">
+      <section data-view="live" class="panel wording" aria-labelledby="wording-heading">
         <div class="wording-heading">
           <div>
             <h2 id="wording-heading">Wording test</h2>
@@ -200,10 +204,10 @@
         </template>
       </section>
 
-      <section class="panel provider-execution" id="provider-panel" aria-labelledby="provider-heading">
+      <section data-view="live" class="panel provider-execution" id="provider-panel" aria-labelledby="provider-heading">
         <div class="provider-header">
           <div>
-            <h2 id="provider-heading">Provider execution</h2>
+            <h2 id="provider-heading">Durable execution &amp; ledger</h2>
             <p id="provider-subtitle">Durable execution · Policy evaluated before provider call</p>
           </div>
           <span class="pill sandbox" id="provider-mode-badge">Simulated</span>
@@ -272,7 +276,7 @@
         <button class="button" id="show-details" type="button" aria-expanded="false" aria-controls="shadow-panel integration-panel enforcement-panel">Show technical details</button>
       </div>
 
-      <section class="panel shadow" id="shadow-panel" aria-labelledby="shadow-heading">
+      <section data-view="shadow" class="panel shadow" id="shadow-panel" aria-labelledby="shadow-heading">
         <div class="shadow-heading">
           <div>
             <h2 id="shadow-heading">02 · Shadow mode</h2>
@@ -347,11 +351,14 @@
         <div class="shadow-projection-panel">
           <label for="projection-volume">Monthly ticket volume</label>
           <select id="projection-volume"><option value="1000">1,000</option><option value="10000">10,000</option><option value="50000" selected>50,000</option><option value="100000">100,000</option></select>
+          <label for="projection-rate">Assumed mismatch rate</label>
+          <select id="projection-rate"><option value="0">0%</option><option value="100">1%</option><option value="400" selected>4%</option><option value="1000">10%</option></select>
           <p class="metric-chip" id="shadow-projection"></p>
+          <p class="projection-assumption" id="projection-assumption"></p>
           <p class="metric-chip" id="shadow-diff" hidden></p>
         </div>
         <div class="shadow-report-actions">
-          <p>Fixture replay · review holds are tracked separately from monetary differences.</p>
+          <p>Synthetic stress-test cases, not actual merchant leakage. Review holds are tracked separately.</p>
           <button class="button" id="copy-shadow" type="button">Copy replay report</button>
         </div>
         <div class="rule-suite">
@@ -362,7 +369,7 @@
         </div>
       </section>
 
-      <section class="panel integration" id="integration-panel" aria-labelledby="integration-heading">
+      <section data-view="sdk" class="panel integration" id="integration-panel" aria-labelledby="integration-heading">
         <div class="integration-heading">
           <div>
             <h2 id="integration-heading">03 · Developer integration</h2>
@@ -393,6 +400,11 @@
           </li>
         </ol>
 
+        <div class="trust-boundary">
+          <div><strong>Trusted facts</strong><p>Demo inputs are fictional verified records. In production, the merchant supplies authoritative Stripe, Shopify or order-management records and verified support evidence; an LLM cannot mark its own claim verified. Connectors are a pilot requirement, not a live integration here.</p></div>
+          <div><strong>Durable execution</strong><p>Reserve refundable entitlement before a provider call; reconcile pending outcomes and reuse the same execution identity on retries.</p></div>
+          <div><strong>Auditable policy</strong><p>Version rules, retain SHA-256 policy and decision identities, replay before enforcement, and gate regressions before a policy change ships.</p></div>
+        </div>
         <div class="integration-grid">
           <div class="code-card">
             <div class="code-header">
@@ -423,10 +435,10 @@
         </div>
       </section>
 
-      <section class="panel enforcement" id="enforcement-panel" aria-labelledby="enforcement-heading">
+      <section data-view="sdk" class="panel enforcement" id="enforcement-panel" aria-labelledby="enforcement-heading">
         <div class="enforcement-heading">
           <div>
-            <h2 id="enforcement-heading">Enforcement playground</h2>
+            <h2 id="enforcement-heading">SDK boundary test</h2>
             <p id="enforcement-subtitle">Simulated execution boundary · Active policy v1 · No real payments</p>
           </div>
           <span class="pill sandbox" id="enforce-context-pill">Order #4821 · $10.00 wrong item · Simulated</span>
@@ -599,6 +611,7 @@
           <p id="draft-reason">All three examples will use this rule.</p>
         </div>
         <p class="alert" id="draft-error" role="alert" hidden></p>
+        <button class="button" id="retry-preview" type="button" hidden>Retry preview</button>
       </div>
 
       <footer class="drawer-actions">

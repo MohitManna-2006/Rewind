@@ -33,6 +33,20 @@ class RichPolicyTests(unittest.TestCase):
         self.assertEqual(paid, [])
         self.assertEqual(result.decision.authorized_cents, 500)
 
+    def test_assumed_mismatch_rate_not_fixture_frequency(self):
+        suite = {"total_cases": 7, "mismatch_count": 5, "overpayment_cents": 600,
+                 "underpayment_count": 2, "instrument_mismatch_count": 1}
+        expected = project_fixture_mix(suite, 50_000, 400)
+        self.assertEqual(expected["assumed_mismatch_cases"], 2000)
+        self.assertEqual(expected["overpayment_cents"], 240_000)
+        self.assertEqual(expected["underpayment_cases"], 800)
+        self.assertEqual(expected["cash_instead_of_credit_cases"], 400)
+        self.assertEqual(project_fixture_mix(suite, 50_000, 0)["overpayment_cents"], 0)
+        self.assertEqual(project_fixture_mix(suite, 50_000, 100)["overpayment_cents"], 60_000)
+        self.assertEqual(project_fixture_mix({**suite, "mismatch_count": 0}, 50_000, 400)["overpayment_cents"], 0)
+        with self.assertRaises(ValueError):
+            project_fixture_mix(suite, 50_000, 10001)
+
     def test_change_and_exact_projection(self):
         changed = replace(DEFAULT_POLICY, refund_percentage=73, version=2)
         result = rule_suite(changed, DEFAULT_POLICY)
@@ -42,7 +56,7 @@ class RichPolicyTests(unittest.TestCase):
         original = rule_suite(DEFAULT_POLICY)
         self.assertNotEqual(original["cases"][-1]["decision_sha256"], result["cases"][-1]["decision_sha256"])
         p = project_fixture_mix(evaluate_shadow_suite(SHADOW_CASES, DEFAULT_POLICY), 50000)
-        self.assertEqual(p["overpayment_cents"], 4285714)
+        self.assertEqual(p["overpayment_cents"], 240000)
         self.assertIn("not measured", p["assumption"])
         self.assertEqual(project_fixture_mix(evaluate_shadow_suite(SHADOW_CASES, DEFAULT_POLICY),0)["overpayment_cents"],0)
 
@@ -125,7 +139,7 @@ class RichPolicyTests(unittest.TestCase):
             finally:
                 conn.close()
         try:
-            self.assertEqual(request("/api/health"), (200, {"status":"ready", "live_available":False}))
+            self.assertEqual(request("/api/health"), (200, {"status":"ready", "live_available":False, "live_status":"unconfigured"}))
             _, demo = request("/api/demo")
             active = demo["result"]["policy"]
             self.assertTrue(demo["result"]["evidence_replayed"])

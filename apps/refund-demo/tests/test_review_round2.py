@@ -91,7 +91,7 @@ class RoundTwoTests(unittest.TestCase):
             self.assertEqual((report["passed"],report["exit_code"]),(7,0))
         report = project_fixture_mix(evaluate_shadow_suite(SHADOW_CASES, DEFAULT_POLICY),100000)
         self.assertEqual(report["cases"],100000)
-        self.assertEqual(report["overpayment_cents"],8571429)
+        self.assertEqual(report["overpayment_cents"],480000)
 
     def test_velocity_grammar_and_review_receipt(self):
         _, demo = self.request("/api/demo")

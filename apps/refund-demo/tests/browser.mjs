@@ -76,7 +76,15 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   };
   const settleAnimations = () =>
     evaluate("Promise.allSettled(document.getAnimations().map(animation => animation.finished)).then(() => true)");
+  const reveal = async selector => {
+    const tab = await evaluate(`(() => {
+      const section = document.querySelector(${JSON.stringify(selector)})?.closest("[data-view]");
+      return section?.hidden && !document.getElementById("view-tabs").hidden ? section.dataset.view : null;
+    })()`);
+    if (tab) await click(`[data-view-tab="${tab}"]`);
+  };
   const click = async selector => {
+    await reveal(selector);
     await settleAnimations();
     const { x, y } = await evaluate(`(() => {
       const element = document.querySelector(${JSON.stringify(selector)});
@@ -92,6 +100,7 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
     }
   };
   const fill = async (id, text) => {
+    await reveal("#"+id);
     await evaluate(`document.getElementById("${id}").focus(); document.getElementById("${id}").select()`);
     await send("Input.insertText", { text });
   };
@@ -135,6 +144,7 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   };
 
   async function assertShadowLayout(label) {
+    await reveal("#shadow-panel");
     const report = await evaluate(`(() => {
       const overflow = document.documentElement.scrollWidth > innerWidth;
       const rows = [...document.querySelectorAll('#shadow-rows tr')];
@@ -195,7 +205,7 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   }
 
   async function change(id, value, proposed) {
-    await click("#edit");
+    await click("#header-edit");
     await fill(id, value);
     await waitText("draft-amount", proposed);
     await waitApply();
@@ -275,7 +285,7 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
 
     await holdLive(held);
     await fill("message", smaller);
-    assert.equal(await text("offer"), "—");
+    assert.equal(await text("offer"), "Not evaluated");
     await click("#check-live");
     await waitText("offer", "$4.00");
     assert.equal(await text("decision"), "$6.00");
@@ -296,7 +306,7 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
     await fill("message", "Mock timeout. " + polite);
     await click("#check-live");
     await until(async () => (await text("policy-line")).includes("The live check timed out. Try again."), "timeout error");
-    assert.equal(await text("offer"), "—");
+    assert.equal(await text("offer"), "Not evaluated");
     assert.equal(await text("decision-heading"), "Trusted order rule result");
     assert.match(await text("policy-line"), /Edited claim not authorized/);
     assert.equal(await text("summary-text"), "3 of 3 authorize $10.00");
@@ -382,7 +392,7 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   assert.equal(await text("offer"), "$4.00");
   assert.equal(await evaluate("document.querySelector('[aria-describedby=live-note]').disabled"), true);
   assert.equal(await evaluate("document.getElementById('test-consistency').disabled"), true);
-  assert.equal(await evaluate("document.getElementById('customer-history').getBoundingClientRect().bottom <= innerHeight"), true);
+  assert.equal(await evaluate("document.querySelector('.playground').getBoundingClientRect().bottom <= innerHeight"), true);
   assert.equal(await text("shadow-mismatches"), "5 of 7");
   assert.equal(await text("shadow-overpayments"), "1 · $6.00");
   assert.equal(await text("shadow-underpayments"), "2 · $12.00");
@@ -396,6 +406,8 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   assert.match(await text("integration-code"), /refund_percentage=100,[\s\S]*version=1,/);
   assert.deepEqual(await evaluate("[...document.querySelectorAll('.flow-step strong')].map(el => el.textContent)"),
     ["AI Agent", "Rewind SDK", "Policy Validation", "Payment Tool"]);
+  await click('[data-view-tab="live"]');
+  assert.equal(await evaluate("document.getElementById('shadow-panel').hidden && document.getElementById('integration-panel').hidden"), true);
   await screenshot("dashboard-1280x720");
   await click("#merchant-trigger");
   assert.equal(await evaluate("document.activeElement.id"), "merchant-option-demo-kitchen");
@@ -496,7 +508,7 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   await click("#shadow-rows tr:nth-child(4) .inspect-button");
   assert.equal(await evaluate("document.getElementById('shadow-inspector').hidden"), true);
 
-  await click("#edit");
+  await click("#header-edit");
   assert.equal(await evaluate("document.activeElement.id"), "percentage");
   await keypress("Tab", 9);
   assert.equal(await evaluate("document.activeElement.id"), "threshold");
@@ -520,9 +532,9 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   await click("#cancel");
   await waitClosed();
   await assertResults("$10.00", 1, "3 of 3 authorize $10.00");
-  assert.equal(await evaluate("document.activeElement.id"), "edit");
+  assert.equal(await evaluate("document.activeElement.id"), "header-edit");
 
-  await click("#edit");
+  await click("#header-edit");
   await fill("percentage", "1000");
   await waitText("percentage-error", "Enter a whole number from 0 to 100.");
   assert.equal(await evaluate("document.getElementById('percentage').value"), "1000");
@@ -531,7 +543,7 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   assert.equal(await evaluate("document.getElementById('apply').disabled"), true);
   await keypress("Escape", 27);
   await waitClosed();
-  assert.equal(await evaluate("document.activeElement.id"), "edit");
+  assert.equal(await evaluate("document.activeElement.id"), "header-edit");
 
   await change("percentage", "60", "$6.00");
   await assertResults("$6.00", 2, "3 of 3 authorize $6.00");
@@ -589,7 +601,7 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
       const response = await window.realFetch(input, { ...options, signal: undefined });
       return new Promise(resolve => { window.releaseOld = () => resolve(response); });
     };`);
-  await click("#edit");
+  await click("#header-edit");
   await fill("percentage", "55");
   await until(() => evaluate("typeof window.releaseOld === 'function'"), "held preview response");
   await fill("percentage", "72");
@@ -602,7 +614,7 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   await waitClosed();
 
   await fill("message", "An edited customer complaint.");
-  assert.equal(await text("offer"), "—");
+  assert.equal(await text("offer"), "Not evaluated");
   assert.equal(await text("decision-heading"), "Trusted order rule result");
     assert.match(await text("policy-line"), /Edited claim not authorized/);
   assert.equal(await text("summary-text"), "3 of 3 authorize $7.30");
@@ -610,7 +622,7 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   await assertResults("$10.00", 1, "3 of 3 authorize $10.00");
   assert.equal(await evaluate("document.getElementById('message').value"),
     "Hi, I ordered a veggie burrito but got beef.\nCould I get a refund?");
-  await click("#edit");
+  await click("#header-edit");
   assert.equal(await evaluate("document.getElementById('threshold').value"), "25.00");
   await click("#close");
   await waitClosed();
@@ -618,7 +630,8 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   await viewport(1920, 1080);
   await assertShadowLayout("desktop-1920x1080");
   await viewport(1440, 900);
-  assert.equal(await evaluate("document.getElementById('wording-heading').getBoundingClientRect().bottom <= innerHeight"), true);
+  await click('[data-view-tab="live"]');
+  assert.equal(await evaluate("document.getElementById('wording-heading').getBoundingClientRect().top <= innerHeight"), true);
   assert.equal(await evaluate("!document.getElementById('editor').open"), true);
   await assertShadowLayout("desktop-1440x900");
   await screenshot("dashboard-1440x900");
@@ -636,7 +649,7 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   await viewport(390, 844, true);
   assert.equal(await evaluate("document.documentElement.scrollWidth === innerWidth"), true);
   await screenshot("dashboard-mobile");
-  await click("#edit");
+  await click("#header-edit");
   await fill("percentage", "60");
   await waitText("draft-amount", "$6.00");
   assert.equal(await evaluate("document.getElementById('editor').getBoundingClientRect().width === innerWidth"), true);
@@ -695,7 +708,7 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   assert.match(await evaluate("document.querySelectorAll('.rule-case')[6].textContent"),/\$28.00 · policy_percentage/);
   assert.match(await text("integration-incorrect-offers"),/\$14.00 or \$50.00/);
   assert.equal(await text("integration-policy-pill"), "Policy v1 · 80% · Review > $50.00");
-  await click("#edit");
+  await click("#header-edit");
   assert.equal(await text("draft-merchant"), "Retail Co.");
   assert.match(await text("draft-description"), /80% wrong-item/);
   await click("#close");
@@ -754,13 +767,17 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   assert.equal(await evaluate("document.getElementById('shadow-inspector').getBoundingClientRect().top < innerHeight"), true);
   await click('#shadow-rows tr:nth-child(6) .inspect-button');
   await evaluate("document.getElementById('projection-volume').value = '100000'; document.getElementById('projection-volume').dispatchEvent(new Event('change',{bubbles:true}))");
-  assert.match(await text("shadow-projection"), /100,000 decisions.*\$85,714 direct overpayment proposals.*14,286 cash-instead-of-credit cases/);
+  assert.match(await text("shadow-projection"), /4% assumed mismatch on 100,000 decisions.*\$4,800\.00 direct overpayment proposals.*800 cash-instead-of-credit cases/);
   await evaluate("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async v=>{window.capturedCopy=v}}})");
   await click("#copy-shadow");
   await waitText("copy-shadow", "Copied");
   assert.equal(await evaluate("JSON.parse(window.capturedCopy).projection.cases"), 100000);
-  assert.equal(await evaluate("JSON.parse(window.capturedCopy).projection.overpayment_cents"), 8571429);
-  assert.equal(await evaluate("JSON.parse(window.capturedCopy).projection.cash_instead_of_credit_cases"), 14286);
+  assert.equal(await evaluate("JSON.parse(window.capturedCopy).projection.assumed_mismatch_basis_points"), 400);
+  assert.equal(await evaluate("JSON.parse(window.capturedCopy).projection.overpayment_cents"), 480000);
+  assert.equal(await evaluate("JSON.parse(window.capturedCopy).projection.cash_instead_of_credit_cases"), 800);
+  await evaluate("document.getElementById('projection-rate').value='100';document.getElementById('projection-rate').dispatchEvent(new Event('change'))");
+  assert.match(await text("shadow-projection"), /1% assumed mismatch on 100,000 decisions.*\$1,200\.00/);
+  await evaluate("document.getElementById('projection-rate').value='400';document.getElementById('projection-rate').dispatchEvent(new Event('change'))");
   await click("#open-evidence");
   await evaluate("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw Error('denied')}}});window.oldExec=document.execCommand;document.execCommand=()=>false");
   await click("#copy-evidence");
@@ -773,7 +790,7 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   await click("#done-evidence");
   await click("#reset");
   assert.equal(await evaluate("document.getElementById('projection-volume').value"),"50000");
-  await click("#edit");
+  await click("#header-edit");
   await fill("late-cap","2.50");
   await fill("velocity-limit","4");
   await waitApply();
@@ -805,6 +822,7 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
   await click("#close");
   await waitClosed();
   assert.equal(await evaluate("document.querySelector('.code-block').scrollHeight <= document.querySelector('.code-block').clientHeight + 1"),true);
+  await click('[data-view-tab="shadow"]');
   assert.equal(await evaluate("(() => { const rows = new Map(); for (const card of document.querySelectorAll('.rule-case')) {const top = Math.round(card.getBoundingClientRect().top); const bottom = Math.round(card.querySelector('.scenario-footer').getBoundingClientRect().bottom); if(rows.has(top) && rows.get(top)!==bottom) return false; rows.set(top,bottom);} return true;})()"),true);
   await click("#reset");
   assert.equal(await evaluate("document.getElementById('projection-volume').value"),"50000");
@@ -1101,6 +1119,118 @@ async function verifyMockStripe(browser, stripeUrl) {
   console.log("Chrome mocked Stripe test-mode checks passed.");
 }
 
+
+async function verifyResilience(browser, baseUrl, { live = false } = {}) {
+  const { send } = browser;
+  const evaluate = async expression => {
+    const {result, exceptionDetails} = await send("Runtime.evaluate", {expression, returnByValue:true, awaitPromise:true});
+    if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
+    return result.value;
+  };
+  const click = id => evaluate(`document.getElementById(${JSON.stringify(id)}).click()`);
+  const text = id => evaluate(`document.getElementById(${JSON.stringify(id)}).textContent.trim()`);
+  const wait = (expression, label) => until(() => evaluate(expression), label, 300);
+  const fail = paths => evaluate(`(() => {
+    window.realFetch = window.fetch;
+    window.fetch = (path, options) => ${JSON.stringify(paths)}.includes(String(path))
+      ? Promise.reject(new TypeError("Failed to fetch")) : window.realFetch(path, options);
+  })()`);
+  const restore = () => evaluate("window.fetch = window.realFetch; window.dispatchEvent(new Event('online'))");
+  await send("Emulation.setDeviceMetricsOverride", {width:1280,height:720,deviceScaleFactor:1,mobile:false});
+  await send("Page.navigate", {url:baseUrl});
+  await wait("document.getElementById('summary-text').textContent.includes('3 of 3')", "initial example rows");
+  if (live) {
+    await fail(["/api/live","/api/consistency"]);
+    await click("check-live");
+    await wait("!document.getElementById('live-error').hidden", "failed live request inline error");
+    assert.equal(await text("offer"), "$4.00");
+    await restore();
+    await wait("!document.getElementById('check-live').disabled", "live check to recover");
+    await fail(["/api/consistency"]);
+    await click("test-consistency");
+    await wait("!document.getElementById('consistency-error').hidden", "consistency error");
+    assert.equal(await evaluate("document.querySelectorAll('#examples tr').length"), 3);
+    assert.equal(await text("summary-text"), "3 of 3 authorize $10.00");
+    await restore();
+    await wait("!document.getElementById('test-consistency').disabled", "consistency transport recovery");
+    await evaluate(`(() => {
+      window.realFetch = window.fetch;
+      window.fetch = (path, options) => path === "/api/consistency"
+        ? Promise.resolve(new Response(JSON.stringify({items:[{error:"timeout"},{error:"timeout"},{error:"timeout"}]}),
+            {status:200,headers:{"Content-Type":"application/json"}})) : window.realFetch(path, options);
+    })()`);
+    await click("test-consistency");
+    await wait("document.getElementById('consistency-error').textContent.includes('No live checks completed')", "all model checks fail");
+    assert.equal(await text("summary-text"), "3 of 3 authorize $10.00");
+    await restore();
+    await click("injection-preset");
+    assert.match(await text("live-note"), /Illustrative|illustrative/);
+    return;
+  }
+
+  // A failed backend reset must restore the presentation, not silently clear an uncertain ledger.
+  await evaluate("document.getElementById('projection-volume').value='10000';document.getElementById('projection-volume').dispatchEvent(new Event('change'));document.querySelector('#shadow-rows .inspect-button').click();document.getElementById('enforce-scenario').value='RULE-02';document.getElementById('enforce-scenario').dispatchEvent(new Event('change'))");
+  await fail(["/api/reset","/api/health"]);
+  await click("reset");
+  await wait("!document.getElementById('reset').disabled", "offline reset to return");
+  assert.equal(await evaluate("document.getElementById('projection-volume').value"), "50000", "offline Reset restores volume");
+  assert.equal(await evaluate("document.getElementById('shadow-inspector').hidden"), true);
+  assert.equal(await evaluate("document.getElementById('enforce-scenario').value"), "hero");
+  assert.match(await text("load-error"), /not.*reset|reset.*not|unconfirmed/i);
+  assert.equal(await evaluate("document.getElementById('provider-run').disabled"), true);
+  await wait("document.getElementById('demo-status').textContent.includes('Offline')", "offline badge");
+  await restore();
+  await wait("document.getElementById('demo-status').textContent.includes('Ready')", "health recovery");
+  await click("reset");
+  await wait("!document.getElementById('reset').disabled && document.getElementById('load-error').hidden", "confirmed server reset");
+  assert.equal(await evaluate("document.getElementById('provider-run').disabled"), false);
+  assert.equal(await evaluate("[...document.querySelectorAll('button')].filter(b=>b.textContent.trim()==='Edit policy' && b.getClientRects().length).length"), 1);
+  assert.equal(await evaluate("document.getElementById('provider-proposed').getBoundingClientRect().top < document.querySelector('.provider-proposed-box').getBoundingClientRect().bottom"), true);
+  await click("header-edit");
+  await fail(["/api/policy"]);
+  await evaluate("document.getElementById('percentage').value='60';document.getElementById('percentage').dispatchEvent(new Event('input'))");
+  await wait("!document.getElementById('draft-error').hidden", "preview error");
+  assert.equal(await evaluate("document.getElementById('apply').disabled"), true);
+  assert.match(await text("refund-term"), /unavailable|failed/i);
+  await restore();
+  await click("retry-preview");
+  await wait("!document.getElementById('apply').disabled", "preview retry");
+  await click("apply");
+  await wait("!document.getElementById('editor').open", "apply recovered");
+  assert.equal(await text("decision"), "$6.00");
+
+  // A truly hung HTTP request must terminate at the deadline, not keep Apply locked forever.
+  await click("header-edit");
+  await evaluate(`(() => {
+    window.realFetch = window.fetch;
+    window.fetch = (path, options) => path === "/api/policy"
+      ? new Promise((resolve,reject) => options.signal.addEventListener("abort",()=>reject(options.signal.reason),{once:true}))
+      : window.realFetch(path,options);
+    document.getElementById("percentage").value="73";
+    document.getElementById("percentage").dispatchEvent(new Event("input"));
+  })()`);
+  await wait("!document.getElementById('draft-error').hidden && !document.getElementById('retry-preview').hidden", "deadline abort");
+  assert.equal(await evaluate("document.getElementById('apply').disabled"), true);
+  await restore();
+  await click("retry-preview");
+  await wait("!document.getElementById('apply').disabled", "timeout recovery preview");
+  await click("cancel");
+  assert.equal(await text("decision"), "$6.00");
+
+  // Merchant switch discards stale transient errors, not durable receipt state.
+  await fail(["/api/policy"]);
+  await evaluate("document.getElementById('merchant-select').value='mealkit-co';document.getElementById('merchant-select').dispatchEvent(new Event('change'))");
+  await wait("!document.getElementById('history-error').hidden", "failed history");
+  await restore();
+  await evaluate("document.getElementById('merchant-select').value='retail-co';document.getElementById('merchant-select').dispatchEvent(new Event('change'))");
+  await wait("document.getElementById('customer-history').getAttribute('aria-busy')==='false' && document.getElementById('history-error').hidden", "Retail history ready");
+  assert.equal(await text("decision"), "$28.00");
+  await evaluate("document.getElementById('merchant-select').value='mealkit-co';document.getElementById('merchant-select').dispatchEvent(new Event('change'))");
+  await wait("document.getElementById('customer-history').getAttribute('aria-busy')==='false' && document.getElementById('history-error').hidden", "MealKit history ready");
+  assert.equal(await text("decision"), "$10.80");
+  console.log("Chrome outage, reset, retry and merchant isolation checks passed.");
+}
+
 const profile = await mkdtemp(join(tmpdir(), "rewind-demo-chrome-"));
 const chrome = spawn(chromePath, [
   "--headless=new", "--no-first-run", "--no-default-browser-check", "--disable-background-networking",
@@ -1154,13 +1284,15 @@ try {
   const response = await fetch(`http://127.0.0.1:${port}/json/list`);
   const [tab] = await response.json();
   browser = await connect(tab.webSocketDebuggerUrl);
-  await verify(browser, baseUrl.endsWith("/") ? baseUrl : baseUrl + "/");
+  await verifyResilience(browser, baseUrl.endsWith("/") ? baseUrl : baseUrl + "/");
+  if (!process.env.REWIND_RESILIENCE_ONLY) await verify(browser, baseUrl.endsWith("/") ? baseUrl : baseUrl + "/");
   const mockUrl = await startServer(
     'import runpy, sys; sys.path.insert(0, "tests"); runpy.run_path("tests/mock_live_server.py", run_name="__main__")');
-  await verify(browser, mockUrl, { mockLive: true });
+  await verifyResilience(browser, mockUrl, {live:true});
+  if (!process.env.REWIND_RESILIENCE_ONLY) await verify(browser, mockUrl, { mockLive: true });
   const stripeMockUrl = await startServer(
     'import runpy, sys; sys.path.insert(0, "tests"); runpy.run_path("tests/mock_stripe_server.py", run_name="__main__")');
-  await verifyMockStripe(browser, stripeMockUrl);
+  if (!process.env.REWIND_RESILIENCE_ONLY) await verifyMockStripe(browser, stripeMockUrl);
 } finally {
   browser?.close();
   for (const server of servers) server.kill();
