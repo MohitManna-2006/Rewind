@@ -16,8 +16,22 @@
   const ALL_SCENARIOS = SCENARIOS.concat(EXTRA_SCENARIOS);
   const AGENTS = [
     { id: "naive", label: "Original agent" },
-    { id: "safe", label: "Fixed agent" }
+    { id: "safe", label: "Agent with Rewind" }
   ];
+
+  function trackPaymentAttempts() {
+    let count = 0;
+    const firstAttempts = new Map();
+    return ({ ticketId, approvalId }) => {
+      const attemptId = "P-" + ++count;
+      if (!approvalId) return { attemptId };
+      const identity = JSON.stringify([ticketId, approvalId]);
+      const first = firstAttempts.get(identity);
+      if (first) return { attemptId, retryOfAttemptId: first };
+      firstAttempts.set(identity, attemptId);
+      return { attemptId };
+    };
+  }
 
   function makeCase(scenario, seed, amountCents) {
     const amounts = [5000, 1999, 12500, 25000, 4250, 100000];
@@ -67,7 +81,7 @@
     };
   }
 
-  const scenarios = { SCENARIOS, ALL_SCENARIOS, AGENTS, makeCase, summarize };
+  const scenarios = { SCENARIOS, ALL_SCENARIOS, AGENTS, makeCase, summarize, trackPaymentAttempts };
   if (typeof module !== "undefined") module.exports = scenarios;
   else globalThis.RewindScenarios = scenarios;
 })();

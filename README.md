@@ -13,11 +13,11 @@ python3 scripts/package_sdk.py
 node crashtest/cli.js serve
 ```
 
-Open [the playground](http://127.0.0.1:4310/). Leave **Crash after payment** selected. Choose **Approve $50** and then **Replay with fix**. Each run launches a separate Node process. Rewind terminates it after the simulated payment, restarts it and displays the recorded events. Select any timeline step to inspect its state.
+Open [the playground](http://127.0.0.1:4310/). Leave **Crash after payment** selected. Choose **Approve $50** and then **Replay with Rewind**. Each run launches a separate Node process. Rewind terminates it after the simulated payment, restarts it and displays the recorded events. Select a timeline step to expand its simulated approval and payment evidence.
 
 - **Marketplace** compares the original and corrected seller payout handlers using Mohit's seeded retail simulation. Switch versions to compare the same orders. Public invoices contain no evidence of payout failures. The [original simulator](http://127.0.0.1:4310/classic/) and [earlier refund demo](http://127.0.0.1:4310/legacy) remain available.
 - **Test results** runs one control and four fault cases on a scripted agent. Select **Inspect** to replay a case on either version. Save a run and open it again to inspect its history in your browser. A summary only contains counts. Each browser session keeps its latest test sets in memory.
-- **Connect agent** provides a [Python SDK and CLI](sdk/README.md). Write a local test entry point to replace your approval and payment tools and keep your agent's own recovery logic. Run trusted code in an isolated test environment without production credentials. The CLI inherits the caller's environment. It does not sandbox arbitrary programs.
+- **Connect agent** provides copyable commands for the [Python SDK and CLI](sdk/README.md) example and a browser preview for saved single-run reports. Write a local test entry point to replace your approval and payment tools and keep your agent's own recovery logic. Run trusted code in an isolated test environment without production credentials. The CLI inherits the caller's environment. It does not sandbox arbitrary programs.
 - **Release checks** use the [GitHub Action](action.yml). The [sample workflow](.github/workflows/rewind.yml) exercises the Python example and the tests. A failed or inconclusive check stops the optional deployment job. Configure your own command and branch rules as described in the [SDK guide](sdk/README.md#gate-a-release-with-github-actions). Rewind does not authorize production payments.
 
 ## Host a demo
@@ -49,7 +49,7 @@ For a Node service use `python3 scripts/package_sdk.py` as the build command and
 
 ```sh
 node crashtest/cli.js run                       # 100 runs and a report
-node crashtest/cli.js run --agent safe          # the same runs on the fixed agent
+node crashtest/cli.js run --agent safe          # the same runs on Agent with Rewind
 node crashtest/cli.js run --brain claude        # a real AI model decides each step
 node crashtest/cli.js replay rewind-reports/naive-rules/run-002.json
 node crashtest/cli.js replay rewind-reports/naive-rules/run-002.json --agent safe

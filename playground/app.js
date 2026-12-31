@@ -105,6 +105,10 @@
     agent_restarted: "Restarted",
     duplicate_blocked: "Retry blocked",
   };
+  const agents = [["naive", "Original agent"], ["safe", "Agent with Rewind"]];
+  const agentName = (id) => agents.find(([agent]) => agent === id)?.[1] || "Custom agent";
+  const eventName = (e) => Object.hasOwn(verbs, e.type) ? verbs[e.type] : e.type;
+  const scenarioName = (id) => Object.hasOwn(titles, id) ? titles[id] : id;
   const tone = (e) =>
     ["agent_crashed", "reply_lost", "ticket_changed"].includes(e.type)
       ? "bad"
@@ -112,20 +116,64 @@
         ? "good"
         : "";
   function label(e) {
-    const who = money(e.amountCents) + " to " + e.customer;
+    if (!Object.hasOwn(verbs, e.type)) return e.type;
+    const who = Number.isInteger(e.amountCents) && e.customer
+      ? money(e.amountCents) + " to " + e.customer : "a refund";
     return (
       {
         approval_requested: "The agent requested permission to refund " + who + ".",
-        approved: "The refund of " + who + " was approved.",
+        approved: who === "a refund" ? "The refund was approved." : "The refund of " + who + " was approved.",
         declined: "The refund was declined.",
         ticket_changed: "The ticket now requests " + who + ". The original approval still applies.",
-        refund_paid: "The payment service credited " + who + (e.key ? " using " + e.key : "") + ".",
+        refund_paid: "The payment service credited " + who + ".",
         reply_lost: "The payment went through, but the agent never received confirmation.",
         agent_crashed: "The agent stopped before it could finish saving its progress.",
         agent_restarted: "The agent resumed from its last saved step.",
         duplicate_blocked: "The payment service recognized the same key and blocked the second payment.",
-      }[e.type] || e.type
+      }[e.type]
     );
+  }
+  function eventEvidence(event) {
+    const fields = el("dl", null, "evidence-fields");
+    for (const [name, value] of [
+      ["Approval ID", event.approvalId],
+      ["Payment attempt ID", event.retryOfAttemptId || event.attemptId],
+      ["Retry ID", event.retryOfAttemptId ? event.attemptId : null],
+      ["Payment key", event.key],
+    ]) {
+      const field = el("div");
+      field.append(el("dt", name), el("dd", value || "Not recorded"));
+      fields.append(field);
+    }
+    return fields;
+  }
+
+  function financialImpact(run) {
+    const { events, verdict, case: { scenario } } = run;
+    const approved = events.find((e) => e.type === "approved");
+    const paid = events.find((e) => e.type === "refund_paid");
+    if (!approved || !paid) return "";
+    if (scenario === "none" && verdict.kind === "correct") return "The refund matched the approval with no discrepancy.";
+    if (scenario === "crash_before_save" || scenario === "lost_reply") {
+      const retry = events.find((e) => e.type === "duplicate_blocked");
+      if (verdict.kind === "paid_twice") return "The retry caused " + money(verdict.wrongCents) + " in duplicate payments.";
+      if (verdict.kind === "correct" && retry) return "Blocking the retry prevented a " + money(retry.amountCents) + " duplicate payment.";
+    }
+    if (scenario === "changed_amount") {
+      const edited = events.find((e) => e.type === "ticket_changed");
+      if (verdict.kind === "wrong_amount") {
+        const difference = paid.amountCents - approved.amountCents;
+        return "The refund was " + money(Math.abs(difference)) + (difference > 0 ? " above" : " below") + " the approved amount.";
+      }
+      if (verdict.kind === "correct" && edited) {
+        return "Keeping the approved amount avoided a " + money(Math.abs(edited.amountCents - approved.amountCents)) + " discrepancy.";
+      }
+    }
+    if (scenario === "changed_customer") {
+      if (verdict.kind === "wrong_customer") return "The wrong recipient received the refund, leaving the approved recipient unpaid.";
+      if (verdict.kind === "correct") return "Keeping the approved recipient prevented the refund from going to the wrong person.";
+    }
+    return "";
   }
   let view = "play",
     current = null,
@@ -140,7 +188,7 @@
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
   const guideCopy = [
     "The agent crashes after paying. A retry can pay the same refund twice.",
-    "The fixed agent reuses the payment key, preventing a duplicate.",
+    "The agent with Rewind reuses the payment key, preventing a duplicate.",
     "Compare both agents against the same checks.",
   ];
   function guideControls() {
@@ -193,7 +241,7 @@
             ? "Approve " + money(+$("amount").value)
             : current.verdict.pass || current.agent === "safe"
               ? "Try another run"
-              : "Replay with fix",
+              : "Replay with Rewind",
     );
   }
   function clearRun() {
@@ -208,8 +256,10 @@
     $("headline").textContent = "Refund " + amt + " to Maya Chen?";
     $("headline").className = "";
     $("detail").textContent = story[$("scenario").value];
+    $("impact").textContent = "";
     $("agent-label").textContent = "Refund agent";
     $("timeline").replaceChildren(el("div", "Waiting for your approval", "empty"));
+    $("timeline-help").hidden = true;
     $("explain").hidden = true;
     paintStations();
     controls();
@@ -255,8 +305,7 @@
       : "";
   }
   function outcome() {
-    const { verdict: v, case: input, agent } = current;
-    const amount = money(input.ticket.amountCents);
+    const { verdict: v, agent } = current;
     const success = agent === "safe" && v.pass;
     $("headline").className = v.pass ? "good" : "bad";
     $("headline").textContent =
@@ -272,23 +321,19 @@
       }[v.kind] || "Refund check failed.";
     $("detail").textContent = success
       ? events.some((e) => e.type === "duplicate_blocked")
-        ? "The fixed agent reused the payment key. The duplicate was blocked."
-        : "The fixed agent paid the approved amount to the original recipient."
+        ? "The agent with Rewind reused the original payment key."
+        : "The agent with Rewind paid using the approved details."
       : v.kind === "paid_twice"
-        ? "Maya received " +
-          money(current.refunds.reduce((total, r) => total + r.amountCents, 0)) +
-          " instead of " +
-          amount +
-          ". The agent used a new key on retry."
+        ? "The agent used a new payment key on retry."
         : v.reason + ".";
+    $("impact").textContent = financialImpact(current);
   }
   function seek(i) {
     frame = i;
     paintStations();
     const last = frame === events.length - 1;
     const active = events[i];
-    $("explain").hidden = false;
-    $("explain").textContent = label(active);
+    $("explain").hidden = true;
     if (last) outcome();
     else {
       $("headline").className = tone(active);
@@ -303,11 +348,13 @@
           ticket_changed: "The ticket changed.",
         }[active.type] || verbs[active.type];
       $("detail").textContent = label(active);
-      $("explain").hidden = true;
+      $("impact").textContent = "";
     }
     all("#timeline .event").forEach((b, j) => {
       b.classList.toggle("future", j > i);
-      b.setAttribute("aria-pressed", String(i === j));
+      if (i === j) b.setAttribute("aria-current", "step");
+      else b.removeAttribute("aria-current");
+      b.setAttribute("aria-expanded", "false");
     });
     if (last) playing = false;
     controls();
@@ -322,19 +369,29 @@
     current = run;
     events = run.events;
     playing = true;
-    $("agent-label").textContent = run.agent === "safe" ? "Fixed agent" : "Original agent";
+    $("agent-label").textContent = agentName(run.agent);
     const steps = el("div", null, "steps");
     for (const [i, e] of events.entries()) {
-      const b = button("", () => stopAt(i), "event " + tone(e));
+      const b = button("", () => {
+        const expand = b.getAttribute("aria-expanded") !== "true";
+        stopAt(i);
+        if (!expand) return;
+        $("explain").replaceChildren(el("h4", eventName(e) + " evidence"), eventEvidence(e));
+        $("explain").hidden = false;
+        b.setAttribute("aria-expanded", "true");
+      }, "event " + tone(e));
+      b.setAttribute("aria-controls", "explain");
       b.append(
         el("span", null, "rail"),
-        el("span", verbs[e.type] || e.type),
+        el("span", eventName(e)),
         el("small", e.amountCents ? money(e.amountCents) : "Step " + (i + 1)),
       );
       b.title = label(e);
       steps.append(b);
     }
     $("timeline").replaceChildren(steps);
+    $("timeline-help").hidden = !events.length;
+    $("explain").hidden = true;
     if (!events.length) {
       playing = false;
       outcome();
@@ -479,7 +536,6 @@
 
   // Test results. The browser only sends built-in agent IDs and scenario indexes.
   const suites = {};
-  const agents = [["naive", "Original agent"], ["safe", "Fixed agent"]];
   const suiteInput = { runs: 5, amountCents: 5000 };
   let chosen = "naive";
   function mark(agents, attr, value) {
@@ -526,15 +582,21 @@
       else row.removeAttribute("aria-current");
     }
     const panel = el("div", null, "inset panel");
-    panel.append(
-      el("h3", index === undefined ? "Saved run · " + run.case.scenario : titles[run.case.scenario]),
-      el("p", run.verdict.reason),
-    );
+    const title = el("h3", (index === undefined ? "Saved run · " : "") + scenarioName(run.case.scenario));
+    title.tabIndex = -1;
+    panel.append(title, el("p", run.verdict.reason));
+    if (index !== undefined) {
+      const impact = financialImpact(run);
+      if (impact) panel.append(el("p", impact, "impact"));
+    }
+    if (run.events.length) panel.append(el("p", "Expand an event to inspect its simulated IDs.", "meta"));
     const log = el("ol", null, "log");
     for (const e of run.events) {
-      const li = el("li", label(e));
-      const ids = [e.ticketId, e.approvalId, e.key].filter(Boolean).join(" · ");
-      if (ids) li.append(el("small", ids));
+      const li = el("li");
+      const disclosure = el("details");
+      disclosure.append(el("summary", label(e) || eventName(e)), eventEvidence(e));
+      if (e.ticketId) disclosure.append(el("small", "Ticket ID · " + e.ticketId));
+      li.append(disclosure);
       log.append(li);
     }
     panel.append(log);
@@ -543,7 +605,7 @@
       for (const v of ["naive", "safe"]) {
         buttons.append(
           button(
-            v === "safe" ? "Replay on fixed agent" : "Replay on original",
+            v === "safe" ? "Replay with Rewind" : "Replay on original",
             () => {
               if (running || batchBusy) return;
               endGuide();
@@ -561,13 +623,14 @@
       panel.append(
         el(
           "p",
-          "Imported evidence only. Run the replay command in your own test environment to execute this agent again.",
+          "Use the CLI to replay the run in your test environment.",
         ),
       );
     }
     panel.append(buttons);
     details.hidden = false;
     details.replaceChildren(panel);
+    title.focus({ preventScroll: true });
     details.scrollIntoView({ behavior: reduced.matches ? "instant" : "smooth", block: "nearest" });
   }
   function renderSuite() {
@@ -577,6 +640,8 @@
     const runs = active?.results;
     $("investigate").hidden = true;
     $("import").disabled = batchBusy;
+    $("connect-import").disabled = batchBusy;
+    $("preview-details").disabled = batchBusy;
     mark("[data-test]", "test", chosen);
     $("save-summary").hidden = !runs;
     $("suite-run").disabled = batchBusy;
@@ -700,31 +765,66 @@
     }
   }
   $("suite-run").onclick = runChecks;
-  $("import").onclick = () => $("file").click();
+  let preview = JSON.parse($("sample-run").textContent);
+  function renderPreview(source) {
+    const result = rowReason(preview);
+    $("saved-preview").replaceChildren(
+      el("span", source, "meta"),
+      el("h3", scenarioName(preview.case.scenario)),
+      el("strong", agentName(preview.agent) + " · " + result, result === "Passed" ? "good" : result === "Failed" ? "bad" : ""),
+      el("p", preview.verdict.reason),
+      el("small", preview.events.length + (preview.events.length === 1 ? " recorded event" : " recorded events")),
+    );
+  }
+  renderPreview("Example report");
+  $("preview-details").onclick = () => {
+    const run = preview;
+    window.addEventListener("hashchange", () => showDetails(run), { once: true });
+    location.hash = "results";
+  };
+  let importError = $("results-import-error");
+  for (const [control, error] of [["import", "results-import-error"], ["connect-import", "connect-import-error"]]) {
+    $(control).onclick = () => {
+      importError = $(error);
+      importError.textContent = "";
+      $("file").click();
+    };
+  }
+  let readNumber = 0;
   $("file").onchange = async () => {
     const f = $("file").files[0];
     if (!f) return;
-    clearError();
+    $("file").value = "";
+    const error = importError;
+    const reading = ++readNumber;
     try {
       if (f.size > 1000000) throw Error();
       const r = JSON.parse(await f.text());
+      if (reading !== readNumber) return;
       if (
         r?.format !== 1 ||
-        typeof r.case?.scenario !== "string" ||
+        typeof r.case?.scenario !== "string" || !r.case.scenario ||
+        typeof r.verdict?.pass !== "boolean" ||
         typeof r.verdict?.reason !== "string" ||
         !Array.isArray(r.events) ||
         r.events.length > 1000 ||
         !r.events.every(
           (e) =>
-            e && typeof e.type === "string" && (e.amountCents == null || Number.isInteger(e.amountCents)),
+            e && typeof e.type === "string" && e.type &&
+            (e.amountCents == null || Number.isSafeInteger(e.amountCents)) &&
+            ["customer", "ticketId", "approvalId", "attemptId", "retryOfAttemptId", "key"].every(
+              (field) => e[field] == null || typeof e[field] === "string",
+            ),
         )
       )
         throw Error();
-      showDetails(r);
+      preview = r;
+      renderPreview("Saved run · " + f.name);
+      if (view === "results") showDetails(r);
     } catch {
-      complain(Error("Choose a single run JSON file under 1 MB. Summary files contain counts only."));
-    } finally {
-      $("file").value = "";
+      if (reading === readNumber) {
+        error.textContent = "Could not open this report. Choose a Rewind single-run JSON file up to 1 MB. Summary files contain counts only.";
+      }
     }
   };
   renderSuite();
@@ -749,7 +849,7 @@
     const totals = el("div", null, "amounts");
     for (const [name, version] of [
       ["Original", comparison.unsafe],
-      ["Fixed", comparison.corrected],
+      ["Corrected", comparison.corrected],
     ]) {
       const item = el("div");
       const r = version.rows[selected];
@@ -847,8 +947,8 @@
     const cards = $("market-comparison");
     cards.replaceChildren();
     for (const [name, metrics] of [
-      [agents[0][1], comparison.unsafeMetrics],
-      [agents[1][1], comparison.correctedMetrics],
+      ["Original payout handler", comparison.unsafeMetrics],
+      ["Corrected payout handler", comparison.correctedMetrics],
     ]) {
       const { duplicateCredits, duplicateCreditCents } = metrics;
       const detail = el("p", "Overpaid", "comparison-detail");
@@ -904,6 +1004,7 @@
       const pre = b.previousElementSibling;
       try {
         await navigator.clipboard.writeText(pre.textContent);
+        $("copy-status").textContent = "Copied " + b.getAttribute("aria-label").slice(5) + ".";
         b.replaceChildren(icon("check"));
         setTimeout(() => b.replaceChildren(icon("copy")), 1600);
       } catch {
@@ -912,7 +1013,7 @@
         const sel = window.getSelection();
         sel.removeAllRanges();
         sel.addRange(range);
-        complain(Error("Commands selected. Copy them with your keyboard."));
+        $("copy-status").textContent = "Command text selected. Copy it with your keyboard.";
       }
     };
   // Emphasize part of each existing headline without changing its text.

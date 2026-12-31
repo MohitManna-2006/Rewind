@@ -3,13 +3,14 @@
 // Static deployment only. All payments and checkpoints stay in this tab.
 // The agent executes in a worker so a crash really discards its unsaved state.
 (function () {
-  const { SCENARIOS, AGENTS, makeCase, summarize } = window.RewindScenarios;
+  const { SCENARIOS, AGENTS, makeCase, summarize, trackPaymentAttempts } = window.RewindScenarios;
   const { check } = window.RewindCheck;
 
   function trial(input, agent, signal, { events = [], approve } = {}) {
     const ticket = { ...input.ticket };
     const approvals = [], refunds = [], decisions = [];
     const paid = new Map();
+    const recordAttempt = trackPaymentAttempts();
     let worker, checkpoint, faultFired = false;
     const emit = (type, fields = {}) => events.push({ n: events.length + 1, type, ...fields });
 
@@ -82,14 +83,14 @@
         const prior = paid.get(token);
         if (prior) {
           if (Object.keys(body).some(k => prior.refund[k] !== body[k])) return send(null, "Key reused for a different refund");
-          emit("duplicate_blocked", { ...body, key: prior.key });
+          emit("duplicate_blocked", { ...body, key: prior.key, ...recordAttempt(body) });
           return send(prior.refund);
         }
         const refund = { id: "R-" + (refunds.length + 1), ...body };
         const key = token ? "key-" + (paid.size + 1) : "no key";
         refunds.push(refund);
         if (token) paid.set(token, { key, refund });
-        emit("refund_paid", { ...body, key });
+        emit("refund_paid", { ...body, key, ...recordAttempt(body) });
         if (!faultFired && input.scenario === "lost_reply") {
           faultFired = true;
           emit("reply_lost");

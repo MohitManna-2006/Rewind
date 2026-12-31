@@ -70,6 +70,15 @@ async function main() {
   assert.equal(crash.refunds[0].ticketId, crash.case.ticket.id);
   assert.equal(crash.refunds[0].approvalId, crash.approvals[0].id);
   assert.equal(crash.events.find(e => e.type === "approved").approvalId, crash.approvals[0].id);
+  const [firstPayment, retry] = crash.events.filter(e => e.type === "refund_paid");
+  assert.notEqual(firstPayment.attemptId, retry.attemptId);
+  assert.equal(retry.retryOfAttemptId, firstPayment.attemptId);
+  const blocked = (await replay(crash, { agent: "safe" })).run.events.at(-1);
+  assert.equal(blocked.type, "duplicate_blocked");
+  assert.equal(blocked.attemptId, retry.attemptId);
+  assert.equal(blocked.retryOfAttemptId, firstPayment.attemptId);
+  const oldEvents = crash.events.map(({ attemptId, retryOfAttemptId, ...event }) => event);
+  assert.equal((await replay({ ...crash, events: oldEvents })).identical, true);
 
   const declined = await runCase({ case: makeCase("lost_reply", 1), approve: function () { return false; } });
   assert.equal(declined.refunds.length, 0);

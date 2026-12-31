@@ -8,7 +8,7 @@ const path = require("path");
 const { spawn } = require("child_process");
 const { check } = require("./check");
 const { createBrain } = require("./brains");
-const { SCENARIOS, ALL_SCENARIOS, AGENTS, makeCase } = require("./scenarios");
+const { SCENARIOS, ALL_SCENARIOS, AGENTS, makeCase, trackPaymentAttempts } = require("./scenarios");
 
 function readJson(req) {
   return new Promise(function (resolve, reject) {
@@ -37,6 +37,7 @@ async function runCase(opts) {
   const decisions = [];
   const byKey = new Map();
   const keyNames = new Map();
+  const recordAttempt = trackPaymentAttempts();
   const brain = createBrain(opts);
   const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "rewind-agent-"));
   let faultFired = false;
@@ -142,13 +143,13 @@ async function runCase(opts) {
             earlier.customer !== body.customer || earlier.amountCents !== body.amountCents) {
           return send(409, { error: "key already used for a different refund" });
         }
-        emit("duplicate_blocked", { ...details, key: keyName });
+        emit("duplicate_blocked", { ...details, key: keyName, ...recordAttempt(details) });
         return send(200, earlier);
       }
       const refund = { id: "R-" + (refunds.length + 1), ...details };
       refunds.push(refund);
       if (key) byKey.set(key, refund);
-      emit("refund_paid", { ...details, key: keyName });
+      emit("refund_paid", { ...details, key: keyName, ...recordAttempt(details) });
 
       if (!faultFired && input.scenario === "lost_reply") {
         faultFired = true;
@@ -272,7 +273,11 @@ async function replay(saved, opts) {
     onEvent: opts.onEvent,
     signal: opts.signal
   });
-  return { run: run, identical: JSON.stringify(run.events) === JSON.stringify(saved.events) && run.verdict.kind === saved.verdict.kind };
+  // Older format 1 recordings cannot compare evidence the runner did not capture yet.
+  const replayedEvents = saved.events.some(e => e?.attemptId !== undefined)
+    ? run.events
+    : run.events.map(({ attemptId, retryOfAttemptId, ...event }) => event);
+  return { run: run, identical: JSON.stringify(replayedEvents) === JSON.stringify(saved.events) && run.verdict.kind === saved.verdict.kind };
 }
 
 module.exports = { SCENARIOS: SCENARIOS, ALL_SCENARIOS: ALL_SCENARIOS, AGENTS: AGENTS, makeCase: makeCase, runCase: runCase, replay: replay, readJson: readJson };
