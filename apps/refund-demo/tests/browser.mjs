@@ -241,6 +241,21 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
     await waitText("live-note", "Live AI");
     assert.equal(await text("offer"), "$4.00");
     assert.equal(await text("offer-label"), "Example offer");
+    // An enabled provider must not push the disabled injection control out of its card.
+    for (const [width, height, mobile] of [[1280,720,false],[1024,768,false],[390,844,true]]) {
+      await viewport(width, height, mobile);
+      await click("#injection-preset");
+      assert.equal(await evaluate(`(() => {
+        const card = document.querySelector('.order-panel').getBoundingClientRect();
+        const button = document.getElementById('check-live');
+        const br = button.getBoundingClientRect();
+        const label = document.getElementById('check-label').getBoundingClientRect();
+        return !button.hidden && button.disabled && br.left >= card.left && br.right <= card.right + 1 && label.right <= br.right + 1;
+      })()`), true, `injection control clipped at ${width}`);
+      assert.equal(await text("decision"), "$10.00");
+      await click("#restore-example");
+    }
+    await viewport(1280,720);
     await fill("message", polite);
     assert.equal(await text("decision-heading"), "Trusted order rule result");
     assert.match(await text("policy-line"), /Edited claim not authorized/);
@@ -311,6 +326,11 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
     assert.match(await text("policy-line"), /Edited claim not authorized/);
     assert.equal(await text("summary-text"), "3 of 3 authorize $10.00");
 
+    await fill("message", "Mock access denied. " + polite);
+    await click("#check-live");
+    await waitText("live-error", "Live AI unavailable; deterministic policy enforcement is still active.");
+    assert.equal(await text("summary-text"), "3 of 3 authorize $10.00");
+    assert.equal(await text("offer"), "Not evaluated");
     await viewport(390, 844, true);
     await fill("message", "Something was wrong with my order.");
     await click("#check-live");
@@ -440,6 +460,11 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
 
   // Enforcement Playground: $50 preset, duplicate execution_id guard, $4, $10, Missing, and invalid input
   assert.equal(await evaluate("document.getElementById('enforce-amount').value"), "50.00");
+  assert.equal(await text("run-enforce"), "Run enforcement test");
+  assert.equal(await evaluate(`(() => {
+    const style = getComputedStyle(document.getElementById('enforce-scenario'));
+    return style.appearance === 'none' && parseFloat(style.paddingRight) >= 32 && style.backgroundImage.includes('/assets/chevron-down.svg') && style.backgroundPositionX.includes('12px');
+  })()`), true, "scenario chevron must be inset and reserve label space");
   await click("#run-enforce");
   await waitText("enforce-with-amount", "$10.00");
   assert.equal(await text("enforce-without-amount"), "$50.00");
@@ -1069,8 +1094,12 @@ async function verify(browser, baseUrl, { mockLive = false } = {}) {
       if (method === "Runtime.consoleAPICalled" && params.type === "error") return true;
       if (method === "Network.responseReceived" && params.response.status >= 400) {
         const { status, url } = params.response;
+        const intentionalDenied = mockLive && status === 502 && url === baseUrl + "api/live"
+          && events.some(event => event.method === "Network.requestWillBeSent"
+            && event.params.requestId === params.requestId
+            && event.params.request.postData?.includes("Mock access denied."));
         return !(status === 422 && (url === baseUrl + "api/policy" || url === baseUrl + "api/enforce")
-          || mockLive && status === 504 && url === baseUrl + "api/live");
+          || mockLive && status === 504 && url === baseUrl + "api/live" || intentionalDenied);
       }
       return method === "Network.requestWillBeSent" && !params.request.url.startsWith(baseUrl);
     });

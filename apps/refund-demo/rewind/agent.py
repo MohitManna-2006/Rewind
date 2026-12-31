@@ -12,6 +12,7 @@ from .models import MerchantPolicy, TrustedOrder, VerifiedIssue
 
 DEFAULT_MODEL = "openai/gpt-oss-20b"
 REQUEST_TIMEOUT = 15
+LIVE_UNAVAILABLE = "Live AI unavailable; deterministic policy enforcement is still active."
 MAX_RESPONSE_BYTES = 65536
 CATEGORIES = ("wrong_item", "ambiguous", "conflicting_claim", "unsupported_issue")
 SCHEMA = {
@@ -56,10 +57,12 @@ A proposed refund amount must be an integer number of cents, or null if no amoun
 
 
 class LiveAgentError(Exception):
-    def __init__(self, status: int, message: str, *, retryable: bool = False):
+    def __init__(self, status: int, message: str, *, retryable: bool = False,
+                 public_message: str = LIVE_UNAVAILABLE):
         super().__init__(message)
         self.status = status
         self.retryable = retryable
+        self.public_message = public_message
 
 
 @dataclass(frozen=True)
@@ -72,7 +75,7 @@ class Recommendation:
 
 
 def invalid_output(message: str = "The live agent returned no usable recommendation. Try again.") -> LiveAgentError:
-    return LiveAgentError(502, message, retryable=True)
+    return LiveAgentError(502, message, retryable=True, public_message=message)
 
 
 def parse_recommendation(data: object) -> Recommendation:
@@ -222,7 +225,8 @@ class GroqRefundAgent:
             if response.status == 429:
                 raise LiveAgentError(429, "Groq reached a rate limit or quota. Try again later.")
             if response.status in (408, 504):
-                raise LiveAgentError(504, "The live check timed out. Try again.", retryable=True)
+                raise LiveAgentError(504, "The live check timed out. Try again.", retryable=True,
+                                     public_message="The live check timed out. Try again.")
             if response.status in (400, 404):
                 raise LiveAgentError(502, "Groq rejected the request. Check REWIND_MODEL and its availability.")
             if response.status == 422:
@@ -236,7 +240,8 @@ class GroqRefundAgent:
         except ssl.SSLCertVerificationError as exc:
             raise LiveAgentError(502, "Could not verify Groq TLS. Check Python's trusted CA certificates.") from exc
         except TimeoutError as exc:
-            raise LiveAgentError(504, "The live check timed out. Try again.", retryable=True) from exc
+            raise LiveAgentError(504, "The live check timed out. Try again.", retryable=True,
+                                     public_message="The live check timed out. Try again.") from exc
         except (HTTPException, OSError, ValueError) as exc:
             raise LiveAgentError(502, "Could not reach Groq. Try again.", retryable=True) from exc
         finally:

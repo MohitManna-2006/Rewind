@@ -255,7 +255,7 @@ h2 { font-size: 1.25rem; font-weight: 740; letter-spacing: -.02em; }
 .message-label { margin-bottom: 6px; font-size: .875rem; color: var(--secondary); }
 .message-label label { font-weight: 680; }
 #message-source, #live-note { color: var(--muted); font-size: .8125rem; }
-#live-note[data-live] { color: var(--violet-text); font-weight: 680; white-space: nowrap; }
+#live-note[data-live] { color: var(--violet-text); font-weight: 680; }
 #live-note[data-live]::before {
   content: "";
   display: inline-block;
@@ -276,8 +276,11 @@ textarea {
   line-height: 1.4;
   resize: vertical;
 }
-.order-actions { margin-top: 9px; }
-.live-action .button { min-height: 36px; padding-inline: 11px; }
+.order-actions { margin-top: 9px; flex-wrap: wrap; }
+.order-actions .pill { flex-shrink: 0; }
+.live-action { min-width: 0; flex: 1 1 auto; flex-wrap: wrap; justify-content: flex-end; }
+#live-note { min-width: 0; overflow-wrap: anywhere; }
+.live-action .button { min-height: 36px; padding-inline: 11px; flex-shrink: 0; white-space: nowrap; }
 .live-action .icon { width: 16px; height: 16px; }
 
 .comparison {
@@ -1112,7 +1115,21 @@ body:has(#editor[open]) { overflow: hidden; }
 .policy-code { margin: 12px 0; }
 .policy-code pre { background: #f8f6fc; font-size: 12px; padding: 12px; overflow: auto; max-height: 240px; }
 
-#enforce-scenario { display:block; max-width:100%; width:100%; margin: 8px 0 14px; border:1px solid #ddd3ee; border-radius:8px; padding:8px; background:white; color:#32234f; }
+#enforce-scenario {
+  appearance: none;
+  display: block;
+  max-width: 100%;
+  width: 100%;
+  margin: 8px 0 14px;
+  border: 1px solid #ddd3ee;
+  border-radius: 8px;
+  padding: 8px 36px 8px 10px;
+  background: white url("/assets/chevron-down.svg") no-repeat right 12px center / 16px 16px;
+  color: #32234f;
+}
+@media (forced-colors: active) {
+  #enforce-scenario { appearance: auto; background-image: none; }
+}
 
 .result-json { background:#f8f6fc; border:1px solid #e8e0f1; padding:12px; border-radius:8px; overflow:auto; max-height:280px; font-size:12px; white-space:pre-wrap; overflow-wrap:anywhere; }
 #projection-volume { padding:6px; border-radius:6px; border:1px solid #ddd3ee; margin:8px; }

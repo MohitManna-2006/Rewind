@@ -355,6 +355,34 @@ class LiveHTTPTests(unittest.TestCase):
                 self.assertEqual(result["decision"]["reason"], reason)
                 self.assertIsNone(result["decision"]["authorized_cents"])
 
+    def test_provider_failures_keep_investor_copy_free_of_internal_config(self):
+        expected = "Live AI unavailable; deterministic policy enforcement is still active."
+        for code, public_status in [(401, 502), (403, 502), (429, 429), (404, 502)]:
+            with self.subTest(code=code), patch("rewind.agent.HTTPSConnection") as connect:
+                connect.return_value.getresponse.return_value.status = code
+                for path, payload in [('/api/live', {'message': POLITE, 'active': BASE_POLICY}),
+                                      ('/api/consistency', {'active': BASE_POLICY})]:
+                    status, body = self.request(path, payload)
+                    self.assertEqual(status, public_status)
+                    self.assertEqual(body, {'error': expected})
+        with patch.object(self.agent, 'api_key', ''):
+            for path, payload in [('/api/live', {'message': POLITE, 'active': BASE_POLICY}),
+                                  ('/api/consistency', {'active': BASE_POLICY})]:
+                self.assertEqual(self.request(path, payload), (503, {'error': expected}))
+
+    def test_partial_consistency_failure_cannot_expose_adapter_diagnostics(self):
+        expected = "Live AI unavailable; deterministic policy enforcement is still active."
+        def respond(body):
+            msg = json.loads(json.loads(body)['input'])['customer_message']
+            if 'I ordered veggie.' in msg:
+                raise LiveAgentError(502, 'Private adapter config GROQ_API_KEY=synthetic-secret', retryable=True)
+            return raw_recommendation(msg)
+        with patch.object(self.agent, 'request', side_effect=respond):
+            status, result = self.request('/api/consistency', {'active': BASE_POLICY})
+            self.assertEqual(status, 200)
+            self.assertEqual(result['items'][1]['error'], expected)
+            self.assertNotIn('decision', result['items'][1])
+
     def test_model_failure_and_blank_message_return_no_authorization(self):
         with patch.object(self.agent, "request", return_value=b'{"status":"incomplete"}') as provider:
             self.assertEqual(self.live("   ")[0], 422)

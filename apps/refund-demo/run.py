@@ -23,7 +23,7 @@ from rewind import (
     describe_enforcement_outcome,
     evaluate_refund,
 )
-from rewind.agent import GroqRefundAgent, LiveAgentError
+from rewind.agent import GroqRefundAgent, LiveAgentError, LIVE_UNAVAILABLE
 from rewind.evidence import build_policy_evidence, build_policy_transition, canonical_sha256, verify_policy_evidence
 from rewind.execution import ProviderExecutionNotFound, ProviderExecutionService
 from rewind.history import (
@@ -76,7 +76,7 @@ STATIC = {
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/money.js": ("money.js", "text/javascript; charset=utf-8"),
     **{f"/assets/{name}.svg": (f"assets/{name}.svg", "image/svg+xml")
-       for name in ("mark", "receipt", "robot", "wallet")},
+       for name in ("mark", "receipt", "robot", "wallet", "chevron-down")},
 }
 MAX_BODY_BYTES = 2048
 MAX_MESSAGE_CHARS = 1200
@@ -584,13 +584,13 @@ class DemoServer(ThreadingHTTPServer):
             )
             return 200, live_decision(policy, record, self.receipts.issue(record), history_for(self.history, data, merchant))
         except LiveAgentError as exc:
-            return exc.status, {"error": str(exc)}
+            return exc.status, {"error": exc.public_message}
         finally:
             self.live_lock.release()
 
     def test_consistency(self, data: dict) -> tuple[int, dict]:
         if not self.agent.available:
-            return 503, {"error": "Live AI is unavailable. Set GROQ_API_KEY and restart Rewind."}
+            return 503, {"error": LIVE_UNAVAILABLE}
         try:
             merchant = resolve_merchant(data)
             policy = parse_active(data.get("active"), merchant)
@@ -619,11 +619,11 @@ class DemoServer(ThreadingHTTPServer):
                     recommendations.append((phrasing, record))
                 except LiveAgentError as exc:
                     if not exc.retryable:
-                        return exc.status, {"error": str(exc)}
+                        return exc.status, {"error": exc.public_message}
                     last_error = exc
-                    recommendations.append((phrasing, str(exc)))
+                    recommendations.append((phrasing, exc.public_message))
             if all(isinstance(record, str) for _, record in recommendations) and last_error is not None:
-                return last_error.status, {"error": str(last_error)}
+                return last_error.status, {"error": last_error.public_message}
             history = history_for(self.history, data, merchant)
             items = [
                 {"message": message, "error": record} if isinstance(record, str)

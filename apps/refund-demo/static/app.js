@@ -484,7 +484,7 @@ function renderComparison() {
   const messageLength = [...state.message.trim()].length;
   const availability = byId("live-note");
   availability.textContent = state.injectionPreset
-    ? "Illustrative attack fixture · edit the message to check live"
+    ? "Illustrative attack · edit to check"
     : serverReachable === false ? "Local server offline · cached examples"
     : demo.live_available ? liveStatus === "unavailable" ? "Last AI check failed · retry available" : "Live AI" : "Examples · no model calls";
   check.hidden = !demo.live_available;
@@ -1081,7 +1081,7 @@ function renderEnforcement() {
     button.setAttribute("aria-pressed", String(button.dataset.preset === currentInput));
   }
   runEnforceButton.disabled = !!state.enforceRequest || (useHistory && (resetUnconfirmed || !state.active.history || !!state.historyRequest));
-  runEnforceButton.textContent = state.enforceRequest ? "Running…" : useHistory ? "Simulate refund reservation" : "Run Enforcement Test";
+  runEnforceButton.textContent = state.enforceRequest ? "Running…" : useHistory ? "Simulate refund reservation" : "Run enforcement test";
   write("enforce-help", useHistory
     ? "Reserves eligible cash for the selected customer history scenario. The pending reservation is saved locally."
     : "Try $500, $4, a negative amount or a missing proposal. The policy determines the refund.");

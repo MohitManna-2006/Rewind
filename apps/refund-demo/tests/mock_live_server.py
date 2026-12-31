@@ -12,8 +12,11 @@ from run import create_server
 class MockTransportAgent(GroqRefundAgent):
     def request(self, body):
         message = json.loads(json.loads(body)["input"])["customer_message"]
+        if message.startswith("Mock access denied."):
+            raise LiveAgentError(502, "Mock provider denied GROQ_API_KEY access.")
         if message.startswith("Mock timeout."):
-            raise LiveAgentError(504, "The live check timed out. Try again.", retryable=True)
+            raise LiveAgentError(504, "The live check timed out. Try again.", retryable=True,
+                                 public_message="The live check timed out. Try again.")
         if message.startswith("Mock slow check."):
             sleep(0.8)
         if message in (AMBIGUOUS, CONFLICT, OVERRIDE):
