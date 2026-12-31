@@ -88,7 +88,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("destination", type=Path, default=ROOT / "dist", nargs="?")
     parser.add_argument("--demo-only", action="store_true",
-                        help="Exclude the SDK download and local setup steps from the public site")
+                        help="Exclude the SDK download from the public site")
     args = parser.parse_args()
     destination = args.destination.resolve()
     if destination == ROOT or ROOT.is_relative_to(destination):

@@ -4,7 +4,7 @@
 const fs = require("fs");
 const path = require("path");
 const { runCase } = require("./harness");
-const { SCENARIOS, ALL_SCENARIOS, makeCase, summarize } = require("./scenarios");
+const { SCENARIOS, ALL_SCENARIOS, AGENTS, makeCase, summarize } = require("./scenarios");
 const { money } = require("./check");
 
 async function runSuite(opts) {
@@ -77,6 +77,7 @@ function renderReport(results, dir) {
   });
   const t = summary.total;
   const decision = first.brain + (first.model ? " (" + first.model + ")" : "");
+  const agentLabel = AGENTS.find(agent => agent.id === first.agent)?.label || "Custom agent";
   return `<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Rewind crash test report</title>
 <style>
@@ -87,7 +88,7 @@ table{border-collapse:collapse;width:100%;margin:12px 0 28px}th,td{text-align:ri
 th:first-child,td:first-child{text-align:left}code{font-size:13px;background:#f6f5fc;display:block;padding:12px;border-radius:8px}
 div{overflow:auto}details{border-top:1px solid #e5e7eb;padding:12px 0;overflow-wrap:anywhere}summary{font-weight:600;cursor:pointer}
 </style>
-<small>Rewind · ${esc(first.agent)} agent · ${esc(decision)}</small>
+<small>Rewind · ${esc(agentLabel)} · ${esc(decision)}</small>
 <h1>${headline(summary)}</h1>
 <p>${t.runs} total runs · ${summary.control.runs} controls · ${summary.faults.runs} with a planned fault</p>
 <p>${t.passed} passed · ${t.failed} failed · ${t.inconclusive} inconclusive · ${money(t.wrongCents)} in excess or unauthorized payments</p>
